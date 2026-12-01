@@ -1,0 +1,92 @@
+name: Prepare immutable release artifacts (no deployment)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-artifacts-${{ github.sha }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  prepare:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      SOURCE_REF: ${{ github.ref }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      # Optional legacy overrides only; verify.ps1 supplies all confirmed defaults.
+      # No custom repository variables are required for normal preparation.
+      ERIO_WEB_DIRECTORY: ${{ vars.ERIO_WEB_DIRECTORY }}
+      ERIO_TEST_SQL_VARIABLE: ${{ vars.ERIO_TEST_SQL_VARIABLE }}
+      ERIO_DEMO_VARIABLE: ${{ vars.ERIO_DEMO_VARIABLE }}
+      ERIO_OPENAPI_CHECK_SCRIPT: ${{ vars.ERIO_OPENAPI_CHECK_SCRIPT }}
+    steps:
+      - name: Require deliberate dispatch of the trusted default branch
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:DEFAULT_BRANCH) -or
+              $env:SOURCE_REF -cne "refs/heads/$env:DEFAULT_BRANCH") {
+            throw 'Artifact preparation is restricted to the repository default branch. This is not a PR or arbitrary-ref promotion workflow.'
+          }
+
+      - name: Checkout the run commit without persisted credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install pinned stable .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.302'
+
+      - name: Install compatible Node 22 LTS and bundled npm 10
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.15.0'
+          check-latest: false
+
+      - name: Verify the commit and prepare Release-only payloads and checksums
+        run: |
+          $instance = "ERIOS-CI-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & ./scripts/verify.ps1 -LocalDbInstance $instance -CreateLocalDb -PrepareArtifacts
+          exit $LASTEXITCODE
+
+      - name: Upload one immutable bundle for this exact commit and run attempt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: erio-release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/artifacts/release/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+          overwrite: false
+
+      - name: Upload synthetic test diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-test-results-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/verification/TestResults/**/*.trx
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 3
+          overwrite: false
+
+      - name: Record the unconfigured deployment status
+        if: always()
+        run: |
+          @(
+            '## Deployment: UNCONFIGURED_NOT_AUTHORIZED'
+            'Artifact preparation is not a release approval, container build, infrastructure validation or deployment.'
+            'Only successful verification produces a bundle. Its manifest records the commit, toolchain, checks and unconfigured deployment status.'
+            'Future approved environments must verify checksums and reuse the exact immutable payload; do not rebuild during promotion.'
+            'No Azure login, hosted migration, worker execution, authenticated hosted smoke test or live-provider call occurs here.'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

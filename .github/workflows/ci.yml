@@ -1,0 +1,87 @@
+name: Local and CI verification
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+# No secrets, Azure login, OIDC token, PR writes, or pull_request_target execution.
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  infrastructure:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout without a persisted repository credential
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Compile dev Bicep and example parameters
+        run: |
+          az bicep install
+          ./scripts/validate-infra.ps1
+
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      # Optional legacy overrides only; unset repo variables use verify.ps1's
+      # confirmed defaults. A clean checkout needs no custom repository variables.
+      ERIO_WEB_DIRECTORY: ${{ vars.ERIO_WEB_DIRECTORY }}
+      ERIO_TEST_SQL_VARIABLE: ${{ vars.ERIO_TEST_SQL_VARIABLE }}
+      ERIO_DEMO_VARIABLE: ${{ vars.ERIO_DEMO_VARIABLE }}
+      ERIO_OPENAPI_CHECK_SCRIPT: ${{ vars.ERIO_OPENAPI_CHECK_SCRIPT }}
+    steps:
+      - name: Checkout without a persisted repository credential
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install pinned stable .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.302'
+
+      - name: Install compatible Node 22 LTS and bundled npm 10
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.15.0'
+          check-latest: false
+
+      - name: Required format, type, real-SQL tests, builds and contract synchronization
+        run: |
+          $instance = "ERIOS-CI-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & ./scripts/verify.ps1 -LocalDbInstance $instance -CreateLocalDb
+          exit $LASTEXITCODE
+
+      - name: Upload synthetic test diagnostics only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-results-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/verification/TestResults/**/*.trx
+          if-no-files-found: warn
+          include-hidden-files: true
+          retention-days: 3
+          overwrite: false
+
+      - name: Record deployment boundary even when verification fails
+        if: always()
+        run: |
+          @(
+            '## Deployment: UNCONFIGURED_NOT_AUTHORIZED'
+            'This is local/CI verification only. Check the preceding steps for actual pass/fail results.'
+            'No infrastructure, preview, Azure identity, deployment, hosted migration or live-provider check is configured.'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

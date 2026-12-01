@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Erio.Api/Erio.Api.csproj" />
+    <Project Path="src/Erio.Application/Erio.Application.csproj" />
+    <Project Path="src/Erio.Contracts/Erio.Contracts.csproj" />
+    <Project Path="src/Erio.Ports/Erio.Ports.csproj" />
+    <Project Path="src/Erio.Providers/Erio.Providers.csproj" />
+    <Project Path="src/Erio.Worker/Erio.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Erio.Api.Tests/Erio.Api.Tests.csproj" />
+    <Project Path="tests/Erio.Providers.Tests/Erio.Providers.Tests.csproj" />
+  </Folder>
+</Solution>

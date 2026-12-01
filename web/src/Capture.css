@@ -1,0 +1,39 @@
+.capture-page audio {
+  max-width: 100%;
+  width: 100%;
+}
+.capture-fieldset {
+  padding: 0;
+  border: 0;
+}
+.capture-policy > summary {
+  color: var(--ink);
+}
+.capture-suggestions,
+.capture-turns {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.capture-suggestions dd {
+  margin: 8px 0 20px;
+}
+.capture-suggestions dt {
+  font-size: 13px;
+  font-weight: 650;
+}
+.capture-file-name {
+  overflow-wrap: anywhere;
+}
+.capture-methods {
+  margin: 0;
+}
+.capture-recordings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+@media (max-width: 600px) {
+  .capture-methods .button {
+    flex: 1 1 100%;
+  }
+}

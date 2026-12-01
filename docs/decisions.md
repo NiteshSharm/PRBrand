@@ -1,0 +1,224 @@
+# Decision log
+
+## D001 - Copilot-native workspace agent configuration
+
+Status: bootstrap choice, based on installed VS Code 1.147.0 and official reference.
+
+- Use `.github/agents/*.agent.md`, `target: github-copilot`, explicit tools, and
+  separate `user-invocable` / `disable-model-invocation` fields.
+- Lead Developer alone is project-picker-visible. Specialists are model-invocable,
+  have no delegation tool, and report to Lead Developer. Read-only roles have only
+  `read` and `search`; implementers also have `edit` and `execute`.
+- Use `agent` on Lead Developer to enable Copilot's native `task` tool. Do not use
+  Local-only `agents` allowlists, `handoffs`, or `agent/runSubagent`.
+- No model pinning, user-wide setting changes, new extensions, or policy overrides.
+- Tradeoff: actual discovery and effective tool restrictions must be verified in
+  the target session; file validity alone cannot prove runtime behavior.
+
+## D002 - Local-first vertical slice, not release completion
+
+Status: first milestone retained; earlier local-only release limit superseded by D004.
+
+React/Vite frontend, ASP.NET Core/.NET backend, synthetic data, deterministic
+drafting, manual approved-text export. Azure, Azure AI Foundry, voice, monitoring,
+and optional Buffer draft handoff follow within the full release, not bootstrap
+dependencies. External deployment needs authorization; direct publishing is excluded.
+Tradeoff: deterministic content proves the editorial controls, not model quality
+or the commercial hypothesis.
+
+## D003 - SQLite for local persistence (superseded)
+
+Status: superseded by D004 before any implementation.
+
+Use a local SQLite database for profiles, private insights, specific excerpt
+clearances, signals, draft versions/evidence, and approvals. It requires no service
+or cloud account, persists across restarts, and supports transactions needed for
+version/approval consistency. Prefer a standard .NET persistence library once the
+available SDK and contract are established.
+
+Tradeoffs: not a production tenancy/authentication solution or a multi-instance
+deployment decision. All queries and workflow commands still require server-side
+workspace and permission enforcement. Revisit production persistence separately.
+
+## D004 - Full release and SQL Server correction
+
+Status: explicit user requirements on 2026-11-30, not specialist recommendations.
+
+The expanded release includes agency accounts/workspaces, OIDC/roles/invitations,
+voice/Speech/Foundry providers, library lifecycle/revocation, curated monitoring,
+matching, multiple formats, safe approval/handoff, queue/scorecard, Bicep, Actions,
+observability, runbooks, and release acceptance. The first local slice is not the
+delivery stopping point. [The brief](product-brief.md) preserves the complete scope.
+
+The user explicitly corrected the database to **SQL Server instead of PostgreSQL**.
+Use EF Core's SQL Server provider for durable application state in local development
+and release design. Do not implement PostgreSQL or retain provisional SQLite.
+Evaluate compatible Azure SQL hosting with Architect and Azure/DevOps Engineer;
+no cloud topology, licensing purchase, resource creation, or cost is authorized
+merely by the engine choice.
+
+Tradeoff: use real SQL Server semantics for database/concurrency verification; do
+not substitute an in-memory/SQLite provider and call SQL Server behavior verified.
+Document a local SQL Server setup compatible with the user's available environment.
+
+## D005 - Add Azure/DevOps Engineer and verify named delegation
+
+Status: named runtime invocation verified in the resumed delivery session.
+
+Add a hidden, model-invocable Azure/DevOps Engineer with read/search/edit/execute/web
+tools and no onward delegation. It owns assigned infra/workflow/operational files,
+coordinates hosting with Architect, and must not perform external actions without
+authorization. Architect may read public official documentation with the web tool;
+Product Owner and Security Reviewer retain read/search-only access.
+
+Historical bootstrap calls were interrupted and did not verify participation.
+In the resumed delivery session all six specialists appear by name in the native
+task inventory. Actual Product Owner, Architect, Security Reviewer, and
+Azure/DevOps Engineer calls returned read-only reports. These reports establish
+consultation, not implementation acceptance or tests. UI picker visibility and
+all runtime tool restrictions are not independently certified by those reports.
+
+## D006 - First implementation boundaries
+
+Status: Lead synthesis of returned Product Owner, Architect, Security Reviewer,
+and Azure/DevOps Engineer consultations; implementation and acceptance pending.
+
+- Use .NET 10 LTS, React/strict TypeScript/Vite, SQL Server and EF Core SQL Server.
+  The root SDK pin is stable 10.0.302. Backend owns contracts, persistence and
+  migrations; Frontend consumes those contracts; Lead owns shared root configuration.
+- Verified a separate project-owned LocalDB instance, `ERIOS-Development`, on
+  SQL Server 2025 Express 17.0.4025.3 using an actual SQL query. Do not modify the
+  user's existing `MSSQLLocalDB` instance or use substitute database providers.
+- Same-origin cookie/OIDC BFF with anti-CSRF checks on unsafe operations. Local
+  synthetic identities must require explicit Development-only, loopback-only
+  configuration and reject hosted environment markers. No identity-header bypass.
+- Explicit combined roles are allowed; admin alone is membership administration,
+  not private-content, clearance, editing, or approval authority. Private internal
+  access requires an executive grant. Public and internal retrieval stay distinct.
+- Immutable excerpt revisions and draft versions; clearance is exact-excerpt only.
+  Guard consequential workspace operations using a SQL transaction and consistent
+  workspace lock order. Recheck permissions/evidence/version on export and replay.
+  Revocation synchronously invalidates dependent approvals and pending transfers.
+- Use explicit integer expected-version commands and `409` stale-version failures
+  rather than ETags for the initial typed browser contract. This is a deliberate
+  simplification of Architect's proposed If-Match convention, not a relaxation of
+  database concurrency checks.
+- Adopt Container Apps web/API plus Container Apps Jobs as the preferred Azure
+  topology, with Azure SQL Database evaluated against actual volume/latency needs.
+  Both Architect and Azure/DevOps favored this over dedicated App Service capacity
+  and a separate Functions programming model for an intermittent pilot. No region,
+  price, resource provisioning, or deployment is verified or authorized.
+- Manual export stays independent of Buffer. An external transfer has an audited
+  in-flight authorization point; already-transmitted bytes cannot be recalled.
+  Uncertain provider outcomes require reconciliation, never blind retry. Keep
+  live transfer disabled unless configured and explicitly authorized.
+- Local transcription cannot pretend to recognize arbitrary audio. Use a known
+  labelled synthetic fixture or require a manually corrected transcript. Selected
+  live providers without configuration must return an explicit unavailable state.
+
+Product Owner's first acceptance gates require reproducible SQL setup and restart
+persistence, private capture/explicit clearance, claim-level evidence, immutable
+approval/exact export, API isolation/concurrency tests, and an actual browser
+journey. Full A-G release acceptance remains required after that slice.
+
+## D007 - Independent security findings before live integration
+
+Status: corrections in progress; no hosted integration accepted.
+
+The independent slice review found (1) SQL collation could alias distinct
+case-sensitive OIDC identities, and (2) ambiguous Buffer JSON/body-read outcomes
+could escape reconciliation classification. Backend implemented an exact persisted
+SHA256 identity key with ordinal verification and reported real-SQL backfill/
+case-distinction tests; Lead's independent verification/re-review is pending.
+Lead fixed Buffer object/type/body-read handling, with targeted tests passing.
+No live OIDC or Buffer account was exercised.
+
+## D008 - Scoped roles, durable generation, and provider ports
+
+Status: Architect returned read-only recommendations; Lead adopted the contracts.
+
+- Return real profile-scoped role grants, not only workspace-wide role unions.
+  Add compatible scoped request/response fields; reject ambiguous legacy writes
+  against heterogeneous assignments. Keep ownership/private-reference independent
+  of delegated editor/approver roles, and make membership deactivation explicit.
+- New generation/revision/opportunity UI uses durable jobs in both local and
+  production modes. Model calls are outside SQL workspace transactions; prepare,
+  fenced lease/dispatch, then revalidate permissions/all dependencies/base version/
+  tombstones before one immutable result commit.
+- Human-reviewed paraphrases need exact evidence-substring spans, a rationale,
+  and reviewer/time; literal-source equality is not semantic proof. Preserve
+  immutable review snapshots and unresolved/eligibility approval blockers.
+- SDK-free Erio.Ports owns typed public/private generation, revision, interview,
+  speech, audio, feed, queue and failure interfaces. Erio.Providers owns adapters;
+  Application/Worker orchestration need not depend on Azure SDKs.
+- Publication dates remain unknown when absent; Atom updated is not publication.
+  Format limits apply to exact stored output, not merely a preview or input.
+- Erasure is a narrow authorized purge under the workspace guard, with tombstones,
+  historical payload removal, retained non-content hashes/audit, and no late-job
+  resurrection. Do not relax ordinary immutability or promise instant backup erasure.
+
+The additive [HTTP contract](http-api.md) and shared DTOs are implementation targets,
+not evidence that every later module is built. Backend remains sole migration
+owner; Lead owns shared contracts/ports and integration.
+
+## D009 - Invitation withdrawal must outlive email changes
+
+Status: independent Medium finding; final model/test integration pending.
+
+Revoking only pending invitations addressed to an account's current email is
+insufficient: an issuer can change or omit email without changing subject/account.
+Use the existing SQL workspace guard and a monotonic workspace version counter
+for invitation issuance and authority withdrawal. Persist each invitation's issue
+version and each membership's invitation floor; acceptance rejects an invitation
+at or below that stable floor before reactivating or granting authority. Do not
+rely on client claims, mutable email, or wall-clock ordering for revocation.
+
+Verified-recipient checks still apply. A newly issued invitation after withdrawal
+is the deliberate restoration path. Legacy pending tokens without an issuance
+version must be revoked during the upgrade and explicitly reissued; accepted
+history remains. Backend is the sole schema/migration owner; Lead owns the service
+correction and regression tests. No release acceptance until the mutable-email,
+actual-admin-demotion, both SQL lock orders, and replay cases execute successfully.
+
+## Environment observed, not application verification
+
+On 2026-11-30: Node 22.15.0, npm 10.9.2, stable .NET SDKs 10.0.301/10.0.302
+(plus older/preview SDKs), and Azure CLI 2.93.0 are installed. Docker and standalone
+Bicep were not found on PATH. An equivalent local SQL Server setup and Bicep
+validation tooling remain unverified. No dependencies were installed and no
+Azure login, provisioning, deployment, remote repository action, or live provider
+test was performed.
+
+## Open assumptions to resolve with specialists
+
+- Exact roles, clearance/approval permissions, and a development-only synthetic
+  identity approach that cannot silently enable production access.
+- Clearance revocation is required in the release; settle exact timing within the
+  milestones, default-deny handling of revoked/deleted evidence, and transactional
+  invalidation across dependent drafts/approvals/queued handoffs.
+- Exact draft/evidence contract, unsupported-claim review UX, optimistic concurrency,
+  and atomic edit/approve/export semantics.
+- Local SQL Server setup (Docker is not on PATH), supported .NET LTS pin,
+  implementation layout, OpenAPI ownership, tests, and CI dependency strategy.
+- Hosting topology, Azure SQL option, region, model deployments, verified retention
+  behavior, OIDC provider registration, Buffer capabilities, and live credentials.
+- Product metrics and pilot targets need definition; no results have been observed.
+
+## D010 - Dev Azure foundation and staged runtime
+
+Status: locally compiled, not provisioned or live-verified (2026-12-01).
+
+Use one isolated dev resource group with a private SQL/Blob/Queue/Key Vault
+foundation and Container Apps VNet. An optional runtime module deploys the API,
+scheduled finite Worker, and a manual migration Job only after immutable images,
+OIDC and provider inputs are supplied. Three managed identities separate API,
+Worker and schema migration. Runtime SQL uses managed identity; SQL contained
+users and data-plane permissions require a deliberate Entra admin bootstrap.
+The API persists Data Protection keys to a private Blob and wraps them with a
+Key Vault key. Do not enable hosted demo sign-in.
+
+This dev-first split avoids inventing subscription, residency, model capacity,
+secret, OIDC or SQL bootstrap details. The Azure owner must review cost and
+what-if before deployment. Model/Speech roles, private-path secret creation,
+SQL grants, image build, migration, proxy behavior and live checks remain open.
+No staging or production deployment is implied. See [the dev runbook](../infra/README.md).

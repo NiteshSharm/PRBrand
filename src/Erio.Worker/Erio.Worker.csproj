@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Erio.Application\Erio.Application.csproj" />
+    <ProjectReference Include="..\Erio.Providers\Erio.Providers.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <Compile Include="..\Erio.Api\Infrastructure\CaptureComposition.cs" Link="Composition\CaptureComposition.cs" />
+    <Compile Include="..\Erio.Api\Infrastructure\EditorialGenerationComposition.cs" Link="Composition\EditorialGenerationComposition.cs" />
+  </ItemGroup>
+</Project>

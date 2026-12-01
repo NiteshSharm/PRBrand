@@ -1,0 +1,230 @@
+import type {
+  ApprovalDto,
+  ClaimDto,
+  DraftDto,
+  EvidenceDto,
+  ExecutiveCapabilitiesDto,
+  ExecutiveDto,
+  ExcerptDto,
+  ExportDto,
+  InsightDto,
+  PublicExcerptDto,
+  SessionDto,
+  SignalDto,
+  WorkspaceDto,
+} from '../api'
+
+// Synthetic test-only values. DemoIds mirror the Lead-owned C# fixture identifiers.
+export const ids = {
+  organization: '10000000-0000-0000-0000-000000000001',
+  workspace: '20000000-0000-0000-0000-000000000001',
+  otherWorkspace: '20000000-0000-0000-0000-000000000002',
+  executive: '30000000-0000-0000-0000-000000000001',
+  otherExecutive: '30000000-0000-0000-0000-000000000002',
+  foreignExecutive: '30000000-0000-0000-0000-000000000003',
+  owner: '40000000-0000-0000-0000-000000000001',
+  editor: '40000000-0000-0000-0000-000000000002',
+  approver: '40000000-0000-0000-0000-000000000003',
+  admin: '40000000-0000-0000-0000-000000000004',
+  outsider: '40000000-0000-0000-0000-000000000005',
+  insight: '50000000-0000-0000-0000-000000000001',
+  excerpt: '60000000-0000-0000-0000-000000000001',
+  signal: '70000000-0000-0000-0000-000000000001',
+  draft: '80000000-0000-0000-0000-000000000001',
+  version: '81000000-0000-0000-0000-000000000003',
+  nextVersion: '81000000-0000-0000-0000-000000000004',
+  approval: '82000000-0000-0000-0000-000000000001',
+  claim: '83000000-0000-0000-0000-000000000001',
+}
+export const date = '2026-11-30T12:00:00Z'
+export const ownerCapabilities: ExecutiveCapabilitiesDto = {
+  readPrivate: true,
+  manageKnowledge: true,
+  clear: true,
+  draft: true,
+  approve: true,
+  internalReference: true,
+}
+export const editorCapabilities: ExecutiveCapabilitiesDto = {
+  readPrivate: false,
+  manageKnowledge: false,
+  clear: false,
+  draft: true,
+  approve: false,
+  internalReference: false,
+}
+export const approverCapabilities: ExecutiveCapabilitiesDto = {
+  readPrivate: false,
+  manageKnowledge: false,
+  clear: false,
+  draft: false,
+  approve: true,
+  internalReference: false,
+}
+export const workspace: WorkspaceDto = {
+  id: ids.workspace,
+  organizationId: ids.organization,
+  organizationName: 'Meridian Communications (synthetic)',
+  name: 'Northstar Systems (synthetic)',
+  roles: ['executive', 'editor', 'approver'],
+  executiveIds: [ids.executive],
+  version: 1,
+}
+export const executive: ExecutiveDto = {
+  id: ids.executive,
+  workspaceId: ids.workspace,
+  ownerAccountId: ids.owner,
+  name: 'Avery Morgan',
+  title: 'CEO',
+  audience: 'Technology leaders',
+  positioning: 'Careful progress',
+  sensitiveTopics: 'PRIVATE PROFILE BOUNDARIES',
+  examples: 'PRIVATE VOICE EXAMPLES',
+  version: 4,
+  capabilities: ownerCapabilities,
+}
+export const anonymousSession: SessionDto = {
+  authenticated: false,
+  demoEnabled: true,
+  oidcConfigured: false,
+  csrfToken: 'anonymous-token',
+  user: null,
+  personas: [
+    { id: ids.owner, label: 'Avery Morgan · Executive + editor + approver' },
+    { id: ids.editor, label: 'Sam Rivera · Editor' },
+  ],
+  workspaces: [],
+  providers: [
+    {
+      name: 'Generation',
+      mode: 'deterministic',
+      status: 'ready',
+      detail: 'Synthetic local generation; not live Azure.',
+    },
+  ],
+}
+export const ownerSession: SessionDto = {
+  ...anonymousSession,
+  authenticated: true,
+  csrfToken: 'owner-token',
+  user: { id: ids.owner, name: 'Avery Morgan', email: 'avery@example.test' },
+  workspaces: [workspace],
+}
+export const insight: InsightDto = {
+  id: ids.insight,
+  executiveId: ids.executive,
+  text: '🔒 Private lead. Cleared perspective for leaders. PRIVATE TAIL.',
+  speaker: executive.name,
+  context: 'PRIVATE PARENT CONTEXT',
+  source: 'Synthetic written intake',
+  sourceDate: date,
+  topic: 'Strategy',
+  status: 'private',
+  version: 7,
+  createdAt: date,
+}
+export const excerpt: ExcerptDto = {
+  id: ids.excerpt,
+  executiveId: ids.executive,
+  insightId: ids.insight,
+  revision: 1,
+  text: 'Cleared perspective for leaders.',
+  speaker: executive.name,
+  source: insight.source,
+  sourceDate: date,
+  topic: insight.topic,
+  publicContext: 'A public reflection on strategy.',
+  cleared: false,
+  superseded: false,
+  version: 1,
+}
+export const publicExcerpt: PublicExcerptDto = {
+  id: ids.excerpt,
+  executiveId: ids.executive,
+  revision: 1,
+  text: excerpt.text,
+  speaker: executive.name,
+  source: insight.source,
+  sourceDate: date,
+  topic: insight.topic,
+  publicContext: excerpt.publicContext,
+}
+export const signal: SignalDto = {
+  id: ids.signal,
+  executiveId: ids.executive,
+  title: 'Synthetic industry report',
+  summary: 'A useful external perspective',
+  sourceUrl: 'https://example.test/report',
+  publisher: 'Synthetic publisher',
+  publishedAt: date,
+  supportingPassage:
+    'Investment is becoming more considered.\nThe synthetic report describes an increase in careful investment.',
+  topic: 'Strategy',
+  version: 2,
+  createdAt: date,
+}
+export const evidence: EvidenceDto = {
+  id: ids.signal,
+  kind: 'signal',
+  revision: 2,
+  text: signal.supportingPassage,
+  attribution: signal.publisher,
+  sourceUrl: signal.sourceUrl,
+  sourceDate: date,
+  eligible: true,
+}
+export const claim: ClaimDto = {
+  id: ids.claim,
+  text: 'Investment is becoming more considered.',
+  start: 0,
+  length: 38,
+  kind: 'externalFact',
+  evidenceIds: [ids.signal],
+  check: 'supported',
+  rationale: 'The passage explicitly describes careful investment.',
+  required: true,
+}
+export const approval: ApprovalDto = {
+  id: ids.approval,
+  versionId: ids.version,
+  approverId: ids.approver,
+  approverName: 'Quinn Taylor',
+  contentHash: 'synthetic-approved-hash',
+  approvedAt: date,
+}
+export const approvedDraft: DraftDto = {
+  id: ids.draft,
+  workspaceId: ids.workspace,
+  executiveId: ids.executive,
+  title: 'A considered direction',
+  format: 'linkedin',
+  audience: 'Technology leaders',
+  tone: 'Clear',
+  angle: 'Careful progress',
+  state: 'approved',
+  version: 17,
+  currentVersionId: ids.version,
+  currentVersionNumber: 3,
+  text: 'Investment is becoming more considered.\nA perspective worth discussing.',
+  contentUnavailableReason: null,
+  claims: [claim],
+  evidence: [evidence],
+  approval,
+  provider: 'deterministic',
+  promptVersion: 'local-v1',
+  createdAt: date,
+  updatedAt: date,
+  hadExternalTransfer: false,
+}
+export const exported: ExportDto = {
+  receiptId: '84000000-0000-0000-0000-000000000001',
+  draftId: ids.draft,
+  versionId: ids.version,
+  approvalId: ids.approval,
+  text: '  EXACT SERVER TEXT — do not trim.\r\nSecond line.\n',
+  contentHash: 'server-export-hash',
+  fileName: 'approved.txt',
+  exportedAt: date,
+}
+export const scope = { workspaceId: ids.workspace, executiveId: ids.executive }
+export const executivePath = `/api/workspaces/${ids.workspace}/executives/${ids.executive}`
