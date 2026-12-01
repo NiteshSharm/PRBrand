@@ -12,12 +12,13 @@ workflow, preview environment, or provisioned cloud resource.
 
 - One externally accessible Azure Container Apps (ACA) Consumption app serves the
   built React/Vite assets and ASP.NET Core API/cookie-OIDC BFF on one HTTPS origin.
-  Packaging those two outputs into a Linux image is **future work**; the current
-  API must not be assumed to serve the frontend artifact already.
-- A separate `Erio.Worker` image runs finite scheduled/event-driven ACA Jobs in
-  the same environment. Jobs consume durable Azure Storage Queue messages;
-  SQL is the authoritative job/outbox/idempotency/reconciliation ledger. Jobs have
-  no public ingress. An unimplemented worker is not included in an artifact.
+  `Dockerfile.api` now packages both outputs and local HTTP checks passed; no
+  Linux image has been built or deployed.
+- A separate `Erio.Worker` image runs finite scheduled ACA Jobs in the same
+  environment. Jobs consume durable Azure Storage Queue messages; SQL is the
+  authoritative job/outbox/idempotency/reconciliation ledger. Jobs have no public
+  ingress. The Worker publishes locally, but its image and hosted execution are
+  unverified.
 - Azure SQL Database, initially evaluate General Purpose serverless for an
   intermittent pilot. Confirm workload/latency and pause eligibility before
   choosing it over provisioned compute. Use the EF Core SQL Server provider.

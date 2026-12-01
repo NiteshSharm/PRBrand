@@ -12,6 +12,16 @@ param location string = resourceGroup().location
 param sqlAdminObjectId string
 param sqlAdminName string
 
+@description('Existing Foundry resource group and account that host the dev Azure OpenAI deployment.')
+param foundryResourceGroupName string
+param foundryResourceName string
+
+@description('Existing Speech account in the dev resource group.')
+param speechResourceName string
+
+@description('Assign API and Worker model/Speech inference roles to the existing provider accounts.')
+param deployProviderRoles bool = false
+
 @description('Container image references must be immutable digest references for a runtime deployment.')
 param apiImage string = ''
 param workerImage string = ''
@@ -61,6 +71,25 @@ module foundation './modules/foundation.bicep' = {
   }
 }
 
+module foundryRoles './modules/cognitive-roles.bicep' = if (deployProviderRoles) {
+  name: 'erio-dev-foundry-roles'
+  scope: resourceGroup(foundryResourceGroupName)
+  params: {
+    accountName: foundryResourceName
+    roleDefinitionGuid: '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd' // Cognitive Services OpenAI User
+    principalIds: [foundation.outputs.apiIdentityPrincipalId, foundation.outputs.workerIdentityPrincipalId]
+  }
+}
+
+module speechRoles './modules/cognitive-roles.bicep' = if (deployProviderRoles) {
+  name: 'erio-dev-speech-roles'
+  params: {
+    accountName: speechResourceName
+    roleDefinitionGuid: 'f2dc8367-1007-4938-bd23-fe263f013447' // Cognitive Services Speech User
+    principalIds: [foundation.outputs.apiIdentityPrincipalId, foundation.outputs.workerIdentityPrincipalId]
+  }
+}
+
 module runtime './modules/runtime.bicep' = if (deployRuntime) {
   name: 'erio-dev-runtime'
   params: {
@@ -100,7 +129,9 @@ output storageAccountName string = storageName
 output registryServer string = foundation.outputs.registryServer
 output keyVaultUri string = foundation.outputs.keyVaultUri
 output apiIdentityClientId string = foundation.outputs.apiIdentityClientId
+output apiIdentityPrincipalId string = foundation.outputs.apiIdentityPrincipalId
 output workerIdentityClientId string = foundation.outputs.workerIdentityClientId
+output workerIdentityPrincipalId string = foundation.outputs.workerIdentityPrincipalId
 output migrationIdentityClientId string = foundation.outputs.migrationIdentityClientId
 output migrationIdentityPrincipalId string = foundation.outputs.migrationIdentityPrincipalId
 output appFqdn string = deployRuntime ? runtime!.outputs.appFqdn : ''

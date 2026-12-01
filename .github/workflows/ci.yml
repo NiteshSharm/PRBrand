@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - name: Compile dev Bicep and example parameters
         run: |
-          az bicep install
+          az bicep install --version v0.49.2
           ./scripts/validate-infra.ps1
 
   verify:

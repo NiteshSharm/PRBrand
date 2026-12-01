@@ -217,8 +217,41 @@ users and data-plane permissions require a deliberate Entra admin bootstrap.
 The API persists Data Protection keys to a private Blob and wraps them with a
 Key Vault key. Do not enable hosted demo sign-in.
 
-This dev-first split avoids inventing subscription, residency, model capacity,
-secret, OIDC or SQL bootstrap details. The Azure owner must review cost and
+This dev-first split avoids inventing secret, OIDC or SQL bootstrap details.
+The Azure owner supplied the subscription, region and model deployment later;
+broader cost and policy design is deferred for dev at their request. Review
 what-if before deployment. Model/Speech roles, private-path secret creation,
 SQL grants, image build, migration, proxy behavior and live checks remain open.
 No staging or production deployment is implied. See [the dev runbook](../infra/README.md).
+
+## D011 - Use the owner's Foundry model and Speech resource for dev
+
+Status: configuration recorded and Bicep compiled; live calls unverified
+(2026-12-01).
+
+Use the existing Foundry deployment `gpt-6.1-sol` version `2026-09-29` and SQL
+administrator group `erio-dev-sql-admins` in the dev parameters. Microsoft's
+model documentation lists Chat Completions and structured outputs for this model,
+so retain the current `AzureOpenAIClient` chat adapter for the first live probe.
+The Foundry portal's Responses URL is not the endpoint passed to this adapter;
+use the Azure OpenAI resource root. The current SDK and request still need a live
+synthetic structured-output test before runtime acceptance.
+
+The owner's Speech S0 resource `branding-speech` supplies only a regional endpoint
+so far. Retain the app's managed-identity Speech adapter and require the actual
+custom-subdomain endpoint from its resource before setting `speechEndpoint`.
+Do not treat the regional URL as an interchangeable configuration value.
+
+## D012 - Model and Speech inference roles in a separate dev Bicep stage
+
+Status: locally compiled, not applied (2026-12-01).
+
+Use a reusable resource-group module to assign `Cognitive Services OpenAI User`
+on the existing Foundry account and `Cognitive Services Speech User` on the
+existing Speech account to both API and Worker managed identities. The Foundry
+module targets its existing resource group; it does not recreate the account.
+Keep `deployProviderRoles` off for the first foundation deployment, then enable
+it in a separate deployment after managed identities exist. This avoids making
+foundation creation depend on cross-resource-group role-assignment rights.
+The runtime remains a later stage. Live RBAC propagation and provider calls
+remain unverified.

@@ -2,17 +2,63 @@
 
 ## Dev infrastructure update — 2026-12-01
 
+- Completed an optional Bicep provider-role stage for existing
+  `ai-foundry-branding` (cross-resource-group) and `branding-speech` accounts.
+  It assigns the API and Worker managed identities the Azure OpenAI and Speech
+  inference roles without modifying the provider account definitions. The stage
+  defaults off for the first foundation deployment and is run separately before
+  runtime deployment. The main template now outputs API/Worker principal IDs.
+  Bicep and both example/local parameter files compiled after the change; no
+  Azure what-if or deployment ran because Azure CLI is not logged in.
+- Azure owner supplied the existing `erio-dev-sql-admins` group object ID,
+  `gpt-6.1-sol` deployment/version `2026-09-29`, and Speech S0 resource
+  `branding-speech` in Sweden Central. The example dev parameters now include
+  the SQL ID and model deployment name. Microsoft's current model catalog lists
+  Chat Completions and structured outputs for this model, but the installed
+  Azure.AI.OpenAI 2.1.0 adapter has not been exercised against it. The supplied
+  Speech regional endpoint does not meet the adapter's required custom-domain
+  endpoint for managed-identity authentication; the custom subdomain must be
+  confirmed before setting `speechEndpoint`.
+- Azure owner supplied tenant/subscription IDs, `rg-aibranding`, Sweden Central,
+  and existing `ai-foundry-branding` / `ai-foundery-aibranding-proj` in
+  `rg-ai-foundery-aibranding`. The dev Bicep example now uses these known values
+  and the Azure OpenAI **root** endpoint. The supplied `/openai/v1` URL is not
+  accepted by the current `AzureOpenAIClient` adapter. Example Bicep parameters
+  recompiled after this edit. The copy-to-`.local` `using` path and CLI deployment
+  command in the infra runbook were corrected. No live Azure access was available.
+- Still needed for hosted dev: Speech custom-domain endpoint and locales,
+  OIDC choice/client details and verified-email behavior, a private SQL/Key Vault
+  bootstrap path, immutable images and live RBAC/SQL grants. Cost/policy design
+  is deferred at the owner's request; no resource was provisioned.
+
 - Authored `infra/main.bicep`, network/foundation/runtime modules and example dev
   parameters. Local `./scripts/validate-infra.ps1` compiled both successfully.
   The foundation includes private SQL/Blob/Queue/Key Vault networking, isolated
   identities, ACR, monitoring and ACA; runtime is gated behind `deployRuntime`.
 - Added API/Worker Dockerfiles, API static-site serving, trusted proxy handling,
-  private Blob/Key Vault protected cookie keys, and an explicit hosted migration
+  private Blob/Key Vault protected cookie keys, API Azure Monitor export, and an explicit hosted migration
   CLI/manual Job. API Release build passed. No Docker engine was available to
   build or run images. No Azure resource or remote repository was changed.
 - A fresh frontend build exposed one missing `SafeSourceLink` child; fixed it.
-  Pending test/build outcomes and manual tenant steps belong to the current
-  [dev infrastructure runbook](../infra/README.md).
+  Debug OpenAPI was regenerated into `contracts/openapi.json` and the typed web
+  client; `npm.cmd --prefix web run api:check` and the web build then passed.
+- API Release build and publish, Worker Release publish, scoped `dotnet format`
+  check, Bicep/example-parameter compilation and packaged static-site HTTP checks
+  passed. The packaged API returned HTML for `/` and a UI route and a JSON 404
+  for an unknown `/api` route. An unconfigured `--migrate-hosted` command refused
+  to run, as intended.
+- The broad SQL API suite was started outside the sandbox against the existing
+  project LocalDB, then stopped after multiple failures in saved application
+  flows. It exposed stale migration-count assertions and several unexplained
+  `500 requestFailed` responses in access/operations tests. The migration test
+  assertions and deliberate legacy-token revocation expectation were corrected;
+  the two targeted migration tests passed independently (one in the two-test run,
+  then the other on rerun). The full SQL suite remains **not passing/not completed**.
+  Investigate the 500s before hosted validation; no claim of application release
+  health follows from the infra checks.
+- `npm.cmd --prefix web test` was stopped after two failures in the saved capture
+  auto-polling and private-grant UI tests; it did not reach a full-suite result.
+  These failures are separate from the dev Bicep/API packaging verification.
 - Before live dev deployment: select subscription/region/budget, OIDC provider,
   compatible model/Speech resources, private SQL bootstrap path, retention policy,
   approved feeds and immutable images. Run Azure what-if, grant SQL/provider roles,

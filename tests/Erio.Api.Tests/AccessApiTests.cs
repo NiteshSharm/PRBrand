@@ -235,10 +235,16 @@ public sealed class AccessApiTests
             var stored = await db.InvitationExecutives.ToArrayAsync();
             Assert.Equal(2, stored.Length);
             Assert.All(stored, s => { Assert.True(s.Editor && s.Approver); Assert.False(s.Executive); });
-            Assert.Equal((await db.Database.GetMigrationsAsync()).Count(),
+            Assert.Equal(db.Database.GetMigrations().Count(),
                 (await db.Database.GetAppliedMigrationsAsync()).Count());
         }
-        await recipient.PostAsync<WorkspaceDto>("/api/invitations/accept", new AcceptInvitationRequest(invitation.Token));
+        // The later invitation-floor migration deliberately revokes legacy
+        // pending tokens; authority must be reissued after the upgrade.
+        await ApiClient.ProblemAsync(await recipient.SendAsync(HttpMethod.Post, "/api/invitations/accept",
+            new AcceptInvitationRequest(invitation.Token)), HttpStatusCode.Conflict, "invitationUnavailable");
+        var reissued = await Invite(f, admin, "legacy-scoped@example.invalid",
+            [WorkspaceRole.Editor, WorkspaceRole.Approver], [DemoIds.Executive, DemoIds.OtherExecutive]);
+        await recipient.PostAsync<WorkspaceDto>("/api/invitations/accept", new AcceptInvitationRequest(reissued.Token));
         var token = await admin.PostAsync<CreatedInvitationDto>(W + "/invitations",
             new CreateInvitationRequest("rollback-scoped@example.invalid", [], [], f.Clock.GetUtcNow().AddHours(2))
             {
@@ -246,8 +252,7 @@ public sealed class AccessApiTests
             });
         await using var guarded = f.Db();
         await Assert.ThrowsAsync<SqlException>(() => guarded.GetService<IMigrator>().MigrateAsync("20261130222818_AccessModule"));
-        Assert.Equal((await guarded.Database.GetMigrationsAsync()).Count(),
-            (await guarded.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(3, (await guarded.Database.GetAppliedMigrationsAsync()).Count());
         var rows = await guarded.InvitationExecutives.Where(s => s.InvitationId == token.Invitation.Id).ToArrayAsync();
         Assert.True(rows.Single(s => s.ExecutiveId == DemoIds.Executive).Editor);
         Assert.False(rows.Single(s => s.ExecutiveId == DemoIds.Executive).Approver);
@@ -635,7 +640,7 @@ public sealed class AccessApiTests
                     """);
             await db.Database.MigrateAsync();
             await db.Database.MigrateAsync();
-            Assert.Equal((await db.Database.GetMigrationsAsync()).Count(),
+            Assert.Equal(db.Database.GetMigrations().Count(),
                 (await db.Database.GetAppliedMigrationsAsync()).Count());
             Assert.Single(await db.Drafts.ToArrayAsync());
             Assert.Single(await db.Insights.ToArrayAsync());
