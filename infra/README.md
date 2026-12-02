@@ -24,8 +24,10 @@ No additional GitHub Actions variable or secret is required for Azure login.
 The OIDC client secret remains in Key Vault as `branding-app-secret`; its value
 is not stored in GitHub or this JSON file. The GitHub environment must be
 named exactly `dev` because the Azure federated credential is bound to
-`repo:NiteshSharm/PRBrand:environment:dev`. The workflow is not yet run in
-GitHub, so its end-to-end result is unverified.
+`repo:NiteshSharm@14062718/PRBrand@1479233108:environment:dev`. The first
+GitHub login exposed this immutable subject; the previous name-only credential
+did not match and has been replaced. A successful GitHub login is still
+unverified.
 
 Before the first run, the owner must:
 

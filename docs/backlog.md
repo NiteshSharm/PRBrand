@@ -2,6 +2,15 @@
 
 ## Dev infrastructure update — through 2026-12-02
 
+- The GitHub dev deploy run reached `azure/login` but Entra rejected its OIDC
+  token: GitHub presented the immutable subject
+  `repo:NiteshSharm@14062718/PRBrand@1479233108:environment:dev`, while the
+  Azure credential used the older name-only subject. Updated
+  `infra/github-dev-identity.bicep`; Azure validate/what-if and create
+  succeeded. Read-back confirmed the exact immutable subject, issuer and
+  audience, then the obsolete name-only credential was removed. The next
+  GitHub run is needed to verify actual token exchange and later stages.
+
 - GitHub dev verification failed before restore because the runner resolved
   .NET SDK `10.0.303` while `verify.ps1` demanded `10.0.302` exactly.
   `global.json` already uses `latestPatch`, so the verification and local

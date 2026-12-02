@@ -343,3 +343,16 @@ The subsequent GitHub run passed backend and contract checks but found four
 frontend files with CRLF line endings on its Windows checkout. Keep Prettier's
 LF requirement and add explicit `.gitattributes` rules for HTML, CSS and MJS,
 matching the existing TypeScript rules. The follow-up GitHub run is pending.
+
+## D017 - Bind dev GitHub federation to immutable repository IDs
+
+Status: deployed and read back in Azure; GitHub login rerun pending
+(2026-12-02).
+
+GitHub presented an immutable OIDC subject with owner ID `14062718` and
+repository ID `1479233108`, followed by `environment:dev`. Bind the dev
+managed identity to that exact subject, issuer and audience in Bicep. A
+name-only credential cannot match the presented assertion; after the new
+credential was deployed and verified, remove the obsolete one. Keep the
+GitHub environment name `dev`. The next workflow run must confirm token
+exchange; Azure read-back alone is not a successful GitHub login.

@@ -1,7 +1,7 @@
 targetScope = 'resourceGroup'
 
-@description('GitHub repository allowed to deploy the dev environment, in owner/name form.')
-param repository string = 'NiteshSharm/PRBrand'
+@description('GitHub repository with immutable owner and repository IDs, as presented in the OIDC subject.')
+param repositorySubject string = 'NiteshSharm@14062718/PRBrand@1479233108'
 
 @description('GitHub environment bound to the federated token.')
 param githubEnvironment string = 'dev'
@@ -16,10 +16,10 @@ resource deployIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-0
 
 resource githubCredential 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = {
   parent: deployIdentity
-  name: 'github-dev'
+  name: 'github-dev-immutable'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${repository}:environment:${githubEnvironment}'
+    subject: 'repo:${repositorySubject}:environment:${githubEnvironment}'
     audiences: ['api://AzureADTokenExchange']
   }
 }
