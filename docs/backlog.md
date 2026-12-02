@@ -7,8 +7,11 @@
   `global.json` already uses `latestPatch`, so the verification and local
   startup guards now accept stable SDK `10.0.302` or a later `10.0.3xx`
   patch, rejecting older versions, a different feature band and previews.
-  Both scripts parse, and candidate-version checks passed. The GitHub workflow
-  must be rerun after these changes are pushed; its result is not yet known.
+  The GitHub rerun cleared this gate, passed 134 API tests, 58 provider tests,
+  and OpenAPI comparison, then failed Prettier on four HTML/CSS/MJS files.
+  Local Prettier passes; GitHub's Windows checkout was missing LF attributes
+  for those extensions. `.gitattributes` now forces LF for them. The next
+  GitHub run after this change remains unverified.
 
 - 2026-12-02: added a manual GitHub `Deploy dev` workflow, checked-in
   nonsecret dev JSON, ACR image build by digest, staged runtime deployment,

@@ -330,7 +330,7 @@ no new Speech service is needed for dev.
 
 ## D016 - Match SDK checks to global.json patch policy
 
-Status: local script checks updated; GitHub rerun pending (2026-12-02).
+Status: local script checks updated; GitHub rerun passed the SDK gate (2026-12-02).
 
 Keep `global.json` at stable `10.0.302` with `latestPatch` and
 `allowPrerelease=false`. Accept the selected stable SDK only within the
@@ -338,3 +338,8 @@ Keep `global.json` at stable `10.0.302` with `latestPatch` and
 runner's `10.0.303` while excluding older patches, previews and later feature
 bands. The previous exact-version check contradicted `global.json` and stopped
 the dev workflow before verification.
+
+The subsequent GitHub run passed backend and contract checks but found four
+frontend files with CRLF line endings on its Windows checkout. Keep Prettier's
+LF requirement and add explicit `.gitattributes` rules for HTML, CSS and MJS,
+matching the existing TypeScript rules. The follow-up GitHub run is pending.
