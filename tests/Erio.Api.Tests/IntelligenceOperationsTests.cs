@@ -283,8 +283,11 @@ public sealed class IntelligenceOperationsTests
         var reader = new TestFeed(async (_, ct) =>
         {
             var feed = await FeedAsync(ct);
-            return feed with { Articles = feed.Articles.Select(a => a.CanonicalUrl == signal.SourceUrl
-                ? a with { Summary = "&lt;b&gt;Corrected synthetic source passage.&lt;/b&gt;" } : a).ToArray() };
+            return feed with
+            {
+                Articles = feed.Articles.Select(a => a.CanonicalUrl == signal.SourceUrl
+                ? a with { Summary = "&lt;b&gt;Corrected synthetic source passage.&lt;/b&gt;" } : a).ToArray()
+            };
         });
         using var workers = Workers(f, reader);
         Assert.True(await ProcessAsync(workers));
@@ -378,18 +381,32 @@ public sealed class IntelligenceOperationsTests
         {
             db.BackgroundJobs.Add(new BackgroundJob
             {
-                Id = Guid.NewGuid(), WorkspaceId = DemoIds.Workspace, ExecutiveId = DemoIds.Executive,
-                ActorId = DemoIds.Owner, ResourceId = privateResourceId, ResourceVersion = 1,
-                Kind = "capture.transcription", Provider = "deterministic", Status = "failed",
-                ErrorCode = "syntheticPrivateFailure", InputPayload = Canary, CreatedAt = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                WorkspaceId = DemoIds.Workspace,
+                ExecutiveId = DemoIds.Executive,
+                ActorId = DemoIds.Owner,
+                ResourceId = privateResourceId,
+                ResourceVersion = 1,
+                Kind = "capture.transcription",
+                Provider = "deterministic",
+                Status = "failed",
+                ErrorCode = "syntheticPrivateFailure",
+                InputPayload = Canary,
+                CreatedAt = DateTimeOffset.UtcNow
             });
             for (var i = 0; i < 105; i++)
                 db.BackgroundJobs.Add(new BackgroundJob
                 {
-                    Id = Guid.NewGuid(), WorkspaceId = DemoIds.Workspace, ExecutiveId = DemoIds.Executive,
-                    ActorId = DemoIds.Editor, ResourceId = Guid.NewGuid(), ResourceVersion = 1,
-                    Kind = FeedIngestionJobHandler.JobKind, Provider = "fixture-feed",
-                    Status = i == 0 ? "needsReconciliation" : "failed", ErrorCode = "syntheticFailure",
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = DemoIds.Workspace,
+                    ExecutiveId = DemoIds.Executive,
+                    ActorId = DemoIds.Editor,
+                    ResourceId = Guid.NewGuid(),
+                    ResourceVersion = 1,
+                    Kind = FeedIngestionJobHandler.JobKind,
+                    Provider = "fixture-feed",
+                    Status = i == 0 ? "needsReconciliation" : "failed",
+                    ErrorCode = "syntheticFailure",
                     CreatedAt = DateTimeOffset.UtcNow.AddMinutes(i)
                 });
             await db.SaveChangesAsync();
@@ -562,8 +579,11 @@ public sealed class IntelligenceOperationsTests
     {
         var start = new ProcessStartInfo("dotnet")
         {
-            WorkingDirectory = CaptureTestOptions.ProjectRoot, UseShellExecute = false,
-            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
+            WorkingDirectory = CaptureTestOptions.ProjectRoot,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
         };
         start.ArgumentList.Add(typeof(WorkerAssemblyMarker).Assembly.Location); start.ArgumentList.Add(command);
         start.Environment["DOTNET_ENVIRONMENT"] = "Development";

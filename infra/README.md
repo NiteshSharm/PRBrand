@@ -1,158 +1,241 @@
-# Dev Azure infrastructure
+# Azure infrastructure: dev and prod
 
-This is a **dev-only, two-stage** resource-group Bicep deployment. It has not been
-run against Azure. `main.bicep` creates an isolated VNet and Container Apps
-environment, private Azure SQL Database, private Blob/Queue Storage, private Key
-Vault and Data Protection key, ACR, monitoring, and separate API/Worker/migration
-identities. The optional runtime creates the API app, scheduled Worker Job, and
-manual migration Job. It does not create a model, Speech resource, OIDC app, SQL
-users, or Key Vault secret. An optional provider-roles stage grants the API and
-Worker identities inference access on the existing Foundry and Speech accounts.
-It does not publish content.
+`subscription.bicep` is the deployment entry point. It creates the selected
+resource group if absent, then deploys `main.bicep` into it. Azure Resource
+Manager incremental deployments reconcile resources with the declared state;
+they do not perform a check-then-create operation. Always inspect **what-if**
+before applying changes to existing resources. The template does not delete
+resources or use complete deployment mode.
 
-## Local validation
+## GitHub dev deployment
 
-Run `./scripts/validate-infra.ps1`. It compiles the main template and example
-parameters without Azure login. The CI workflow runs the same check. Docker was
-not available in the authoring workspace, so the two Dockerfiles have not been
-built or run as images. `Dockerfile.api` copies the built Vite site into the API's
-`wwwroot`; `Dockerfile.worker` runs the finite Worker.
+`infra/dev.pipeline.json` contains the nonsecret dev resource names and Azure
+identity IDs. After pushing these files to the default branch, run **Actions >
+Deploy dev > Run workflow** on that branch. The workflow uses the GitHub
+environment named `dev` and the federated identity
+`id-aibrand-swc-deploy-dev`. It runs the real-SQL and frontend verification
+gate, builds immutable API and Worker images in the existing ACR, validates
+and previews the runtime Bicep, deploys with the API at zero replicas, runs
+the SQL migration Job while the Worker is on a once-yearly bootstrap schedule,
+then enables the normal Worker schedule, scales the API and checks SQL readiness
+and the served web root.
 
-## Known Sweden Central dev configuration
+No additional GitHub Actions variable or secret is required for Azure login.
+The OIDC client secret remains in Key Vault as `branding-app-secret`; its value
+is not stored in GitHub or this JSON file. The GitHub environment must be
+named exactly `dev` because the Azure federated credential is bound to
+`repo:NiteshSharm/PRBrand:environment:dev`. The workflow is not yet run in
+GitHub, so its end-to-end result is unverified.
 
-The Azure owner supplied subscription `8d03b2a8-27a0-440c-af30-300d4dc54460`
-(tenant `d69cd215-cd24-4c0b-afd3-7f029755b0b9`) and app resource group
-`rg-aibranding`. The existing Foundry resource is `ai-foundry-branding` in
-`rg-ai-foundery-aibranding`; its project is `ai-foundery-aibranding-proj`.
-`dev.example.bicepparam` now uses `swedencentral` and the app-compatible Azure
-OpenAI root endpoint `https://ai-foundry-branding.openai.azure.com/`. The supplied
-`/openai/v1` URL is for another API style; this application's `AzureOpenAIClient`
-rejects any non-root endpoint path. The Foundry project URL is not consumed by
-the current model adapter. The owner deployed `gpt-6.1-sol` version `2026-09-29`
-with deployment name `gpt-6.1-sol`. Microsoft's model documentation lists both
-Chat Completions and structured outputs for this version; the Foundry portal's
-Responses URL does not itself establish that the current SDK request succeeds.
-This remains a live verification gap.
+Before the first run, the owner must:
 
-The SQL administrator is the existing Entra security group
-`erio-dev-sql-admins` (`bc89294b-de7d-4b03-8999-a499690057ed`). The owner also
-created Speech S0 resource `branding-speech` in `rg-aibranding`, Sweden Central.
-Its supplied `https://swedencentral.api.cognitive.microsoft.com/` endpoint is
-regional. The current Speech adapter requires the resource's custom-subdomain
-endpoint (`https://<subdomain>.cognitiveservices.azure.com/`) for managed-identity
-authentication. Generate/confirm that domain on the Speech resource, then set
-`speechEndpoint` in the local parameter file. Do not infer the domain from the
-resource name without checking the actual endpoint.
+1. Connect to the private SQL endpoint as a member of `erio-dev-sql-admins`
+   and run `infra/dev-sql-users.sql` against `sqldb-aibrand-swc-dev`. Check
+   its final role rows. SQL contained-user creation is not performed by the
+   GitHub identity.
 
-`deployProviderRoles` is off in the dev example for the initial foundation
-deployment. Once the identities exist, set it to `true` to assign `Cognitive
-Services OpenAI User` on `ai-foundry-branding` in
-`rg-ai-foundery-aibranding` and `Cognitive Services Speech User` on
-`branding-speech` in `rg-aibranding`, for both API and Worker. This modifies
-only role assignments on the two existing provider accounts. The deploying
-principal needs role-assignment permission in both resource groups. The runtime
-must be deployed in a later operation after the role stage completes.
+Azure read-back on 2026-12-02 confirmed that the existing `branding-speech`
+account has custom subdomain `branding-speech`, endpoint
+`https://branding-speech.cognitiveservices.azure.com/`, and provisioning state
+`Succeeded`. The dev pipeline uses this endpoint and does not create another
+Speech service.
 
-No live Azure resource has been inventoried. Existing names and access require
-confirmation in the Azure portal before deployment. The Foundry Application
-Insights resource is separate from the app Application Insights created here.
+The existing enabled `branding-app-secret` and the Entra registration's dev
+callback were already read back. After the workflow succeeds, sign in with a
+synthetic account and check the actual OIDC token behavior. Invitation flows
+require a validated `email_verified=true` claim and remain unverified.
 
-## Required choices from the Azure owner
+The dev API deliberately stores its Data Protection key ring in the private
+`dpkeys` blob container without Key Vault wrapping. This is enabled only when
+`Deployment__Environment=dev`; any other environment that requests this
+setting fails startup. The prepared prod path still requires the Key Vault
+`data-protection` key. Do not copy the dev exception to prod.
 
-1. Use the supplied dev subscription, `rg-aibranding`, `swedencentral` and
-   `erio` prefix. Confirm the selected structured-output model is deployable
-   on the existing Foundry resource and has available quota.
-2. Confirm the supplied Entra SQL administrator group is in the subscription's
-   tenant and includes the person who will administer the dev database from a trusted path into
-   the VNet. The private SQL/Storage/Key Vault endpoints are inaccessible from a
-   normal public laptop or GitHub-hosted runner.
-3. Configure an OIDC confidential web application with verified-email behavior.
-   Register `https://<expectedAppFqdn>/api/auth/callback`, where
-   `expectedAppFqdn` is a foundation deployment output. Confirm the provider
-   actually emits the validated `email_verified=true` claim needed for invitations.
-4. Confirm the deployed `gpt-6.1-sol` Chat Completions path and structured-output
-   request with a live synthetic probe after identity assignment. Confirm Speech
-   fast transcription in the required locales and record its custom-domain root.
-   The app uses the `*.openai.azure.com` endpoint, not a Foundry project URL.
-5. Before enabling the runtime Worker, supply any approved RSS hostnames. The
-   template's 7-day Blob soft-delete and 30-day Log Analytics retention are dev
-   defaults, not a deletion SLA. Broader policy and cost decisions are deferred
-   for this dev setup.
+## Environment parameters and names
 
-## Provisioning sequence (owner executed; billable)
+Choose `environment = 'dev'` or `'prod'` in the parameter file. Both use Sweden
+Central (`swedencentral`, name code `swc`) and workload code `aibrand`.
 
-1. Copy `infra/dev.example.bicepparam` to `.local/dev.bicepparam`. In the copy,
-   change the first line to `using '../infra/main.bicep'`, because `using` is
-   relative to the parameter file. Replace the example SQL group object ID, and
-   keep `deployRuntime = false`. Register the required resource providers if the subscription has not
-   already done so (`Microsoft.App`, `Microsoft.ContainerRegistry`,
-   `Microsoft.CognitiveServices`, `Microsoft.Insights`, `Microsoft.KeyVault`,
-   `Microsoft.ManagedIdentity`, `Microsoft.Network`,
-   `Microsoft.OperationalInsights`, `Microsoft.Sql`, `Microsoft.Storage`).
-2. Confirm `rg-aibranding` exists in the supplied subscription (create it in
-   `swedencentral` if absent). Run a group deployment **what-if** with the
-   parameter file, which already points to `infra/main.bicep`. Review region,
-   names and changes. Deploy the foundation only when
-   authorized. The deployment outputs identify the private services and identities.
-3. Through an approved private network path, connect as the SQL Entra admin and
-   create separate contained database users for API, Worker and migrator. Give API
-   and Worker only `db_datareader` and `db_datawriter`; give the migration identity
-   `db_owner` for deliberate schema changes. Confirm these grants in the actual
-   database. Azure RBAC assignments alone do not grant SQL data-plane access.
-4. Set `deployProviderRoles = true`, run a second what-if and deployment to grant
-   API and Worker `Cognitive Services OpenAI User` on the existing Foundry resource
-   and `Cognitive Services Speech User` on Speech. Both account names and resource
-   groups are explicit parameters, not inferred from endpoint URLs. Check model
-   and Speech network access from the VNet. The existing provider accounts are
-   referenced, not recreated.
-5. Through the private Key Vault path, store the OIDC client secret under the
-   chosen name. Do not place it in Bicep parameters, GitHub variables, logs, or
-   chat. The API identity has Key Vault secret-read and crypto permissions;
-   the Worker and migrator do not.
-6. Build both Dockerfiles against the exact reviewed source commit, push to the
-   new ACR and record their immutable `@sha256:` image references. This step
-   requires an authorized build identity with `AcrPush`; ACR admin credentials
-   are disabled. The repository currently has no Git remote or deploy workflow.
-7. Fill runtime parameters (images, OIDC, model, Speech, curated hosts) and set
-   `deployRuntime = true`. Run another what-if and deploy after review. The API
-   scales to zero in dev; the Worker runs on a five-minute **UTC** cron by default.
-   Run the manual migration Job once, inspect its exit status, then verify the
-   API `/health/readiness`, OIDC sign-in and a synthetic capture/generation path.
-   Never seed demo identities in hosted dev.
+| Environment | Resource group | Speech | Foundry |
+| --- | --- | --- | --- |
+| dev | Existing `rg-aibranding` | References existing `branding-speech` | References existing `ai-foundry-branding` in `rg-ai-foundery-aibranding` |
+| prod | New `rg-aibranding-prod` | Creates separate Speech S0 with a custom subdomain | References a separate `-prod` Foundry account that the owner will create |
 
-Example command shape after the local parameter file is edited:
+New resources follow Azure's type prefix, workload, region, instance and
+environment pattern: for example `vnet-aibrand-swc-01-dev`,
+`cae-aibrand-swc-01-prod`, and `id-aibrand-swc-api-prod`. Prod names end in
+`-prod` wherever Azure permits hyphens. Globally unique names include a stable
+six-character suffix derived from the subscription and resource group:
+`staibrandswc<suffix>dev`, `craibrandswc<suffix>prod`,
+`sql-aibrand-swc-<suffix>-prod`, and `kv-aibrand-<suffix>-prod`. Storage and
+Registry allow no hyphens, so their names end in `prod` without one. The Key
+Vault format fits Azure's 24-character limit. The existing dev resource
+group, Foundry account and Speech account retain their owner-selected names.
+
+Dev and prod have separate VNets (`10.90.0.0/16` and `10.91.0.0/16`). The
+Container Apps subnet and private-endpoint subnet are explicit parameters.
+Check these ranges against any network you intend to peer or reach by VPN.
+Dev uses a serverless SQL database; the manual example permits API
+scale-to-zero, while the GitHub workflow scales to one replica after migration.
+The prepared prod
+parameters use provisioned `GP_Gen5_2` SQL and one minimum API replica; no prod
+deployment is planned now.
+
+The foundation creates Azure SQL, private Blob and Queue Storage, private Key
+Vault, ACR, Log Analytics, Application Insights, an
+external-ingress Container Apps environment, private DNS/endpoints, and
+separate API, Worker and migration managed identities. Prod also creates its
+own Speech resource. Dev Speech and both Foundry accounts are referenced as
+existing resources; Bicep does not recreate or reconfigure them.
+
+The Data Protection key has a separate `createDataProtectionKey` switch,
+defaulting to false. Creating a Key Vault key through ARM requires the vault's
+trusted Azure services bypass, even when public network access is disabled.
+That is a security-boundary change requiring explicit approval. With the
+switch true, Bicep enables the bypass and creates `data-protection`; the
+deployment script also requires `-AllowTrustedKeyVaultBypass`. With the switch
+false, keep `bypass: None` and create the key later from an authorized private
+network path before deploying the runtime. No key material belongs in a
+parameter file.
+
+The prod Speech account has a custom subdomain, S0 tier, local-key auth disabled
+and a public endpoint protected by Entra authentication/RBAC. Microsoft's
+Speech private-endpoint guidance warns that bearer-token calls can fail when
+network access is restricted; the current app uses a managed-identity bearer
+token. This networking choice needs a live synthetic transcription check before
+the app runtime is accepted. No private customer content is needed for it.
+
+## Deployment stages
+
+1. **Foundation:** Copy `dev.example.bicepparam` or
+   `prod.example.bicepparam` to an ignored `.local/<environment>.bicepparam`
+   file and change its first line to `using '../infra/subscription.bicep'`.
+   Confirm the resource group, network ranges and SQL administrator group.
+   Leave `createDataProtectionKey = false` unless the trusted-services bypass
+   has been approved.
+   Prod references the owner's future `ai-foundry-branding-prod` in
+   `rg-ai-foundery-aibranding-prod` and uses the same SQL administrator group
+   supplied for dev. Leave `deployProviderRoles` and `deployRuntime` false. The
+   subscription template creates the resource group if necessary.
+2. **Provider roles:** After the foundation identities exist, set
+   `deployProviderRoles = true`, run a new what-if and deploy. This creates
+   `Cognitive Services OpenAI User` assignments for API/Worker on the
+   environment's Foundry account, and `Cognitive Services Speech User`
+   assignments on its Speech account. The deploying principal needs nested
+   deployment and role-assignment rights in both provider resource groups.
+   Prod Foundry must exist with its actual group/name entered first.
+3. **Runtime:** For non-dev, confirm the `data-protection` RSA key exists in
+   Key Vault. Dev uses the private-Blob exception above. Create SQL contained
+   users for API, Worker and migrator from a
+   private network path. Give API/Worker `db_datareader` and `db_datawriter`,
+   and migrator `db_owner`. Store an OIDC client secret in Key Vault through a
+   private path. Build and push API/Worker images to ACR and use immutable
+   `@sha256:` image references. Enter OIDC authority/client ID/secret name,
+   model endpoint/deployment, Speech custom-domain endpoint, images and any
+   approved feed hosts. Set `deployRuntime = true`, run what-if and deploy.
+   The runtime creates an API Container App, scheduled Worker Job and manual
+   migration Job. Run the migration Job once, inspect its exit, then check API
+   readiness, OIDC sign-in and synthetic capture/generation. Hosted demo auth
+   remains disabled.
+
+The current runtime module creates the API and Worker with the migration Job.
+API readiness can fail until the migration Job completes; do not treat a
+successful ARM deployment as application readiness. Dev Speech's regional URL
+`https://swedencentral.api.cognitive.microsoft.com/` is not accepted by the
+app adapter: supply its confirmed custom-domain root. The current model adapter
+uses `https://ai-foundry-branding.openai.azure.com/` for the dev deployment
+`gpt-6.1-sol`; the Foundry Responses URL is not the adapter's endpoint.
+
+## Commands
+
+From `C:\AIPRBuilder` in PowerShell, after logging into the supplied tenant,
+run the staged script. It requires `-Environment` and `-Stage`, checks the
+subscription and parameters, then runs Azure validate and what-if. `-Execute`
+runs create after those checks:
 
 ```powershell
-az login --tenant d69cd215-cd24-4c0b-afd3-7f029755b0b9
-az account set --subscription 8d03b2a8-27a0-440c-af30-300d4dc54460
-az deployment group what-if --resource-group rg-aibranding --parameters .local/dev.bicepparam
-az deployment group create --resource-group rg-aibranding --parameters .local/dev.bicepparam
-az containerapp job start --resource-group rg-aibranding --name <migration-job-name>
+./scripts/validate-infra.ps1
+./scripts/deploy-infra.ps1 -Environment dev -Stage foundation
+./scripts/deploy-infra.ps1 -Environment dev -Stage foundation -Execute
 ```
 
-## Boundaries and checks
+After changing the local flags, repeat with `-Stage roles` and then
+`-Stage runtime`. The prod parameter file and `-Environment prod` are prepared,
+but the owner requested no prod deployment yet. The Bicep parameter file's
+`using` declaration supplies the template; do not also pass `--template-file`.
+`subscription.bicep` requires subscription
+scope deployment permission and the main module requires rights in its target
+resource group. The foundation also assigns Azure RBAC roles, so the deploying
+principal needs role-assignment rights there.
 
-- The API and Worker use separate managed identities. The migration job is manual
-  and uses a third identity. Runtime connection strings use Entra managed identity,
-  encryption and certificate validation. Private DNS zones are linked to the ACA
-  VNet. SQL, Storage and Key Vault public network access is disabled.
-- The API uses the same HTTPS origin for UI and cookie/OIDC. It trusts forwarded
-  protocol headers only from the configured ACA subnet. Verify the actual proxy
-  source range and OIDC callback during the first live dev smoke. The API stores
-  its Data Protection key ring in a private Blob container and wraps it with a
-  Key Vault key; preserve both across image updates.
-- The API exports ASP.NET telemetry and the content-free `Erio.CaptureJobs` meter
-  to Application Insights when configured; ACA container logs go to Log Analytics.
-  The Worker currently relies on its console logs and ACA log forwarding; a
-  Worker metrics exporter and alert rules remain release work.
-- Model/Speech RBAC, network routing, image pulls, migration, SQL grants,
-  provider requests and authentication have **not** been live tested. Bicep
-  compilation alone does not establish a successful Azure deployment.
-- No GitHub federation or automated deployment is configured because the
-  repository owner/name, protected environment and authorization are unknown.
-  CI only compiles Bicep. No production or staging resources are described here.
+The SQL, Storage and Key Vault endpoints are private. A normal public laptop or
+GitHub-hosted runner cannot perform SQL user creation or Key Vault secret
+entry through them. Plan a VPN, Bastion-connected VM or private runner before
+runtime activation. The OIDC provider must issue a validated
+`email_verified=true` claim for invitations. Do not put secret values in Bicep,
+GitHub variables, logs or chat.
 
-References: [Container Apps scheduled jobs](https://learn.microsoft.com/en-us/azure/container-apps/jobs),
-[Azure SQL Entra-only authentication](https://learn.microsoft.com/en-us/azure/azure-sql/database/authentication-azure-ad-only-authentication),
-[managed-identity SQL users](https://learn.microsoft.com/en-us/azure/azure-sql/database/azure-sql-passwordless-migration),
-and [ASP.NET Core Data Protection with Blob and Key Vault](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview?view=aspnetcore-10.0).
+## Verification status
+
+`./scripts/validate-infra.ps1` compiles the subscription and workload Bicep
+files and both example parameter files without Azure login. Compilation does
+not verify subscription permissions, provider availability, naming collisions,
+deployment success or application health. Record each live stage separately;
+an ARM deployment success does not verify the application.
+
+On 2026-12-01, dev foundation and provider-role Azure deployments succeeded.
+Read-back confirmed SQL and Storage public access disabled, all four private
+endpoints provisioned, the Container Apps environment succeeded, and both
+API/Worker inference roles present on Foundry and Speech. The Key Vault remains
+private with `bypass: None`; the Data Protection key was deferred after an ARM
+`ForbiddenByConnection` failure. The Foundry deployment `gpt-6.1-sol`
+version `2026-09-29` was read back as succeeded. Dev runtime and prod were not
+deployed.
+
+## Current dev handoff
+
+1. The existing `branding-speech` resource now has the custom domain
+   `branding-speech.cognitiveservices.azure.com`. Keep that endpoint in dev
+   parameters; the regional endpoint is not used by the managed-identity
+   adapter.
+2. The GitHub dev workflow uses the private-Blob Data Protection exception;
+   no Key Vault encryption key is needed for this dev rollout. For a future
+   protected-key rollout, create an RSA key named `data-protection` through a
+   private path or explicitly approve the trusted-services bypass and key
+   stage. The bypass remains in effect after deployment.
+3. Dev OIDC parameters now use the tenant-specific v2 authority, the
+   `branding-app` client ID, and the `branding-app-secret` Key Vault reference.
+   Azure read-back confirmed the app's single-tenant registration and exact
+   callback `https://ca-aibrand-swc-api-dev.happycliff-bf2a2ec3.swedencentral.azurecontainerapps.io/api/auth/callback`.
+   The secret exists and is enabled in the dev vault; its value was not read.
+   The app has no configured optional ID-token claims. Its current onboarding
+   code accepts a verified email only when the token contains exactly
+   `email_verified=true`; an actual sign-in must confirm that claim before
+   invitation flows can be accepted.
+4. Arrange a private connection to the VNet and, as a member of
+   `erio-dev-sql-admins`, create contained users for
+   `id-aibrand-swc-api-dev`, `id-aibrand-swc-worker-dev` and
+   `id-aibrand-swc-migration-dev` in `sqldb-aibrand-swc-dev`. Grant API and
+   Worker `db_datareader`/`db_datawriter`, and migrator `db_owner`.
+5. Build and push API/Worker images to `craibrandswclfligcdev.azurecr.io`.
+   Supply immutable `@sha256:` references in the dev parameter file. Once
+   items 1–4 are complete, run the runtime stage, start the migration Job,
+   and perform synthetic OIDC, Speech, Foundry and application smoke checks.
+
+No secret values should be placed in the repository or chat.
+
+On 2026-12-02, Azure read-back showed the dev Key Vault's public network access
+had been changed outside this Bicep deployment to `Enabled`, with `Deny` as the
+default action, `bypass: None`, and one public `/32` IP allow rule. The current
+Bicep still declares `publicNetworkAccess: Disabled` and no IP allow rules.
+**Do not run the next deployment until that difference is reviewed:** the next
+incremental run would restore the Bicep private setting and remove the manual
+IP allow rule. This may be desirable after bootstrap but must be deliberate.
+
+References: [Azure naming convention](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/naming-and-tagging),
+[subscription-scope Bicep](https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/deploy-to-subscription),
+[Speech Entra authentication and custom domains](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/how-to-configure-azure-ad-auth),
+[Key Vault network security](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security),
+[Azure SQL Entra contained users](https://learn.microsoft.com/en-us/azure/azure-sql/database/authentication-aad-configure),
+[Speech private-endpoint guidance](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/speech-services-private-link),
+and [Container Apps jobs](https://learn.microsoft.com/en-us/azure/container-apps/jobs).

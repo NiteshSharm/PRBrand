@@ -840,7 +840,9 @@ describe('audio upload, jobs, manual correction and exact resource revisions', (
       return undefined
     })
     await selectRecording()
+    expect(await screen.findByText(/Job state:/)).toBeVisible()
     vi.useFakeTimers()
+    fireEvent(document, new Event('visibilitychange'))
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000)
     })

@@ -31,10 +31,18 @@ public sealed class SourceService(
                 throw EditorialException.Conflict("duplicateSource", "This source already exists in this executive scope.");
             var source = new Source
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, ActorId = actor.AccountId,
-                Name = r.Name, Url = r.Url, UrlHash = hash, Quality = r.Quality,
-                TopicsJson = JsonSerializer.Serialize(topics, Json), FrequencyMinutes = r.FrequencyMinutes,
-                Enabled = false, CreatedAt = time.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                ActorId = actor.AccountId,
+                Name = r.Name,
+                Url = r.Url,
+                UrlHash = hash,
+                Quality = r.Quality,
+                TopicsJson = JsonSerializer.Serialize(topics, Json),
+                FrequencyMinutes = r.FrequencyMinutes,
+                Enabled = false,
+                CreatedAt = time.GetUtcNow()
             };
             db.Sources.Add(source);
             IntelligenceData.Audit(db, actor, w, e, "source.created.disabled", "source", source.Id);
@@ -67,8 +75,12 @@ public sealed class SourceService(
             RequireEligible(source);
             var fingerprint = Validation.Hash(JsonSerializer.Serialize(new
             {
-                operation = "sourceRun", workspaceId = w, executiveId = e, actorId = actor.AccountId,
-                sourceId = id, expectedVersion = r.ExpectedVersion
+                operation = "sourceRun",
+                workspaceId = w,
+                executiveId = e,
+                actorId = actor.AccountId,
+                sourceId = id,
+                expectedVersion = r.ExpectedVersion
             }, Json));
             if (await ledger.ReplayAsync(w, e, actor.AccountId, key, "enqueue", fingerprint, ct) is { } replay)
                 return JobLedger.Dto(replay);

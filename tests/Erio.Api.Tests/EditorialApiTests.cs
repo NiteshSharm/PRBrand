@@ -423,6 +423,10 @@ public sealed class EditorialApiTests
             var approved = await ApproveAsync(editor, owner, m.Draft);
             draftId = approved.Id; request = Export(approved);
             receipt = await editor.PostAsync<ExportDto>($"{E}/drafts/{draftId}/export", request, key);
+            var privateAccess = (await owner.GetAsync<PrivateAccessDto[]>(E + "/private-access"))
+                .Single(x => x.AccountId == DemoIds.Editor);
+            await owner.PutAsync<PrivateAccessDto>(E + "/private-access",
+                new SetPrivateAccessRequest(DemoIds.Editor, true, privateAccess.Version));
             var memo = await editor.PostAsync<DraftDto>(E + "/drafts", DraftRequest(m.Excerpt, m.Signal, ContentFormat.InternalMemo));
             memo = await ApproveAsync(editor, owner, memo);
             await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Post, $"{E}/drafts/{memo.Id}/export", Export(memo), Guid.NewGuid()), HttpStatusCode.Conflict, "internalExportBlocked");

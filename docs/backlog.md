@@ -1,15 +1,84 @@
 # Delivery log and release backlog
 
-## Dev infrastructure update — 2026-12-01
+## Dev infrastructure update — through 2026-12-02
 
-- Completed an optional Bicep provider-role stage for existing
-  `ai-foundry-branding` (cross-resource-group) and `branding-speech` accounts.
-  It assigns the API and Worker managed identities the Azure OpenAI and Speech
-  inference roles without modifying the provider account definitions. The stage
-  defaults off for the first foundation deployment and is run separately before
-  runtime deployment. The main template now outputs API/Worker principal IDs.
-  Bicep and both example/local parameter files compiled after the change; no
-  Azure what-if or deployment ran because Azure CLI is not logged in.
+- 2026-12-02: added a manual GitHub `Deploy dev` workflow, checked-in
+  nonsecret dev JSON, ACR image build by digest, staged runtime deployment,
+  migration execution and readiness probe. The dev GitHub federated managed
+  identity was deployed with scoped Reader, Container Apps, Jobs, ACR and
+  identity-operator roles. GitHub federation and the workflow have not been
+  executed from GitHub yet. No additional GitHub variable/secret is required.
+- Dev startup now permits private Blob-persisted Data Protection keys without
+  Key Vault wrapping only when `Deployment__Environment=dev`. A focused policy
+  test and Bicep compilation are being checked. The production path remains
+  Key Vault protected. This removes the missing Key Vault key from the dev
+  deployment prerequisites; it remains a production prerequisite.
+- Dev Speech custom domain is now configured on the existing resource as
+  `https://branding-speech.cognitiveservices.azure.com/`; Azure read-back
+  confirmed it succeeded. The earlier proposed new name is discarded. Dev
+  remains blocked on SQL contained-user bootstrap. An idempotent
+  `infra/dev-sql-users.sql` is prepared for an
+  Entra SQL administrator to run through a private network path. No runtime
+  has been deployed.
+- After updating the dev JSON and Bicep example to the existing Speech domain,
+  Bicep compilation and live runtime ARM validate/what-if passed again. The
+  preview still predicts three runtime resources to create and no foundation
+  changes; no resources were deployed by this preview.
+- Verification in this turn: isolated backend SQL regression passed 1/1;
+  isolated frontend capture regression passed 1/1; full frontend suite passed
+  88/88; new Data Protection policy tests passed 5/5. The previously failing
+  backend format gate reported 6,859 whitespace diagnostics in 59 C# files;
+  the formatter changed 21 files and a subsequent format verification passed.
+  Full local CI verification passed its backend segment: 134/134 real-SQL API
+  tests, 58/58 provider tests, Debug build and OpenAPI comparison. The full
+  script then stopped at Prettier: seven existing frontend files needed
+  formatting. They were formatted; a direct rerun passed Prettier, TypeScript,
+  88/88 frontend tests, production build and generated API type sync. The
+  entire script was not rerun after this correction. Bicep compilation passed for
+  subscription/workload and dev/prod examples. Live dev runtime ARM validate
+  and what-if succeeded with placeholder image digests, predicting three
+  runtime resources to create; no runtime resource was deployed.
+- The observed local `npm ci` took about 24 minutes. CI, dev deployment and
+  artifact-preparation verification jobs now allow 90 minutes and use the
+  npm lockfile cache. Actual GitHub runner timing remains unverified.
+
+- 2026-12-02: owner supplied the `branding-app` client and Key Vault secret
+  names. Azure read-back matched the app/object IDs, single-tenant audience,
+  and exact dev callback. Secret metadata confirmed it exists and is enabled;
+  no value was read. Dev example/local Bicep parameters now include the
+  tenant-specific authority, client ID and secret name; local compilation
+  passed. The app registration has no optional ID-token claims configured, so
+  the application's required `email_verified=true` claim remains a live
+  sign-in verification gap. No runtime was deployed.
+- 2026-12-02: the dev Key Vault now has public network access enabled with one
+  IP allow rule, a manual change outside Bicep. Its template still declares
+  private-only access. Review this drift before the next deployment, which
+  would close the public route and remove that allow rule.
+
+- Added subscription-scope `infra/subscription.bicep`, dev/prod example
+  parameters, standard `dev`/`prod` names and staged deployment script. Local
+  Bicep compilation and live Azure validation/what-if passed for dev foundation.
+  The first foundation create failed at the Key Vault Data Protection key
+  (`ForbiddenByConnection`). Automatic approval review rejected enabling the
+  trusted Azure services bypass. A retry with that key deferred succeeded.
+  Prod is compiled but not deployed at the owner's request.
+- The dev foundation now contains SQL database, private Storage/queues, Key
+  Vault, ACR, monitoring, VNet/private endpoints, Container Apps environment,
+  and API/Worker/migration identities. The `data-protection` key is absent;
+  the dev private-Blob exception permits runtime without it. Prod still
+  requires a protected key ring.
+- The optional provider-role stage targets existing `ai-foundry-branding`
+  (cross-resource-group) and `branding-speech` accounts without modifying the
+  accounts. Live Azure validate/what-if and create succeeded. Read-back showed
+  two `Cognitive Services OpenAI User` and two `Cognitive Services Speech User`
+  assignments for the API/Worker principals. The Key Vault still has
+  `publicNetworkAccess=Disabled`, `defaultAction=Deny`, `bypass=None`; SQL and
+  Storage public access are disabled; all four private endpoints succeeded.
+- Dev runtime is not deployed. Remaining inputs are the OIDC verified-email
+  claim test, private SQL contained users, immutable API/Worker image digests,
+  and successful migration plus
+  synthetic provider/auth smoke checks. Foundry account and Speech S0 are
+  existing resources; `branding-speech` now has its custom subdomain.
 - Azure owner supplied the existing `erio-dev-sql-admins` group object ID,
   `gpt-6.1-sol` deployment/version `2026-09-29`, and Speech S0 resource
   `branding-speech` in Sweden Central. The example dev parameters now include
@@ -17,8 +86,8 @@
   Chat Completions and structured outputs for this model, but the installed
   Azure.AI.OpenAI 2.1.0 adapter has not been exercised against it. The supplied
   Speech regional endpoint does not meet the adapter's required custom-domain
-  endpoint for managed-identity authentication; the custom subdomain must be
-  confirmed before setting `speechEndpoint`.
+  endpoint for managed-identity authentication; the account's custom-domain
+  endpoint was later confirmed and entered in the dev parameters.
 - Azure owner supplied tenant/subscription IDs, `rg-aibranding`, Sweden Central,
   and existing `ai-foundry-branding` / `ai-foundery-aibranding-proj` in
   `rg-ai-foundery-aibranding`. The dev Bicep example now uses these known values
@@ -29,7 +98,7 @@
 - Still needed for hosted dev: Speech custom-domain endpoint and locales,
   OIDC choice/client details and verified-email behavior, a private SQL/Key Vault
   bootstrap path, immutable images and live RBAC/SQL grants. Cost/policy design
-  is deferred at the owner's request; no resource was provisioned.
+  is deferred at the owner's request.
 
 - Authored `infra/main.bicep`, network/foundation/runtime modules and example dev
   parameters. Local `./scripts/validate-infra.ps1` compiled both successfully.
@@ -38,7 +107,7 @@
 - Added API/Worker Dockerfiles, API static-site serving, trusted proxy handling,
   private Blob/Key Vault protected cookie keys, API Azure Monitor export, and an explicit hosted migration
   CLI/manual Job. API Release build passed. No Docker engine was available to
-  build or run images. No Azure resource or remote repository was changed.
+  build or run images. No remote repository was changed.
 - A fresh frontend build exposed one missing `SafeSourceLink` child; fixed it.
   Debug OpenAPI was regenerated into `contracts/openapi.json` and the typed web
   client; `npm.cmd --prefix web run api:check` and the web build then passed.

@@ -22,12 +22,12 @@ public sealed partial class EditorialService
                 .OrderByDescending(insight => insight.CreatedAt).ThenBy(insight => insight.Id)
                 .Take(100).ToArrayAsync(cancellationToken);
             var citations = library.Select(insight => new
-                {
-                    Insight = insight,
-                    Rank = terms.Count(term =>
-                        insight.Text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                        insight.Topic.Contains(term, StringComparison.OrdinalIgnoreCase))
-                })
+            {
+                Insight = insight,
+                Rank = terms.Count(term =>
+                    insight.Text.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    insight.Topic.Contains(term, StringComparison.OrdinalIgnoreCase))
+            })
                 .Where(match => match.Rank > 0).OrderByDescending(match => match.Rank)
                 .ThenBy(match => match.Insight.Id).Take(5)
                 .Select(match => new InternalCitationDto(match.Insight.Id, ReferenceExcerpt(match.Insight.Text, terms),

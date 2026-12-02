@@ -32,8 +32,12 @@ public sealed class JobService(EditorialDbContext db, WorkspaceGate gate, JobLed
             Authorize(scope, job);
             var fingerprint = Validation.Hash(JsonSerializer.Serialize(new
             {
-                operation = "retry", workspaceId = w, executiveId = e, actorId = actor.AccountId,
-                jobId = id, expectedVersion = r.ExpectedVersion
+                operation = "retry",
+                workspaceId = w,
+                executiveId = e,
+                actorId = actor.AccountId,
+                jobId = id,
+                expectedVersion = r.ExpectedVersion
             }));
             if (await ledger.ReplayAsync(w, e, actor.AccountId, key, "retry", fingerprint, ct) is { } replay)
                 return JobLedger.Dto(replay);

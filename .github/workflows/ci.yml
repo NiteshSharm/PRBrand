@@ -33,7 +33,7 @@ jobs:
 
   verify:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
@@ -59,6 +59,8 @@ jobs:
         with:
           node-version: '22.15.0'
           check-latest: false
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Required format, type, real-SQL tests, builds and contract synchronization
         run: |

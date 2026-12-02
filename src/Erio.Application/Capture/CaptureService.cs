@@ -36,10 +36,15 @@ public sealed partial class CaptureService(
             runtime.Interview.Require("interview");
             var interview = new Interview
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, ActorId = actor.AccountId,
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                ActorId = actor.AccountId,
                 QuestionsJson = JsonSerializer.Serialize(GuidedQuestions, Json),
-                Provider = runtime.Interview.Provider, Model = runtime.Interview.Model,
-                ConsentAt = time.GetUtcNow(), CreatedAt = time.GetUtcNow()
+                Provider = runtime.Interview.Provider,
+                Model = runtime.Interview.Model,
+                ConsentAt = time.GetUtcNow(),
+                CreatedAt = time.GetUtcNow()
             };
             db.Interviews.Add(interview);
             Audit(actor, w, e, "interview.consent.created.private", "interview", interview.Id);
@@ -154,9 +159,17 @@ public sealed partial class CaptureService(
         var executive = await db.Executives.SingleAsync(x => x.WorkspaceId == w && x.Id == e, ct);
         var insight = new Insight
         {
-            Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, Text = correctedTranscript,
-            Speaker = executive.Name, Context = context, Topic = topic, Source = source,
-            SourceDate = sourceDate.ToUniversalTime(), CreatedAt = time.GetUtcNow(), Status = "private"
+            Id = Guid.NewGuid(),
+            WorkspaceId = w,
+            ExecutiveId = e,
+            Text = correctedTranscript,
+            Speaker = executive.Name,
+            Context = context,
+            Topic = topic,
+            Source = source,
+            SourceDate = sourceDate.ToUniversalTime(),
+            CreatedAt = time.GetUtcNow(),
+            Status = "private"
         };
         db.Insights.Add(insight);
         Audit(actor, w, e, "insight.created.private.captureAccepted", "insight", insight.Id);

@@ -49,8 +49,17 @@ public sealed partial class EditorialService
             var now = DateTimeOffset.UtcNow;
             var draft = new Draft
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, Title = r.Title, Format = r.Format,
-                Audience = r.Audience, Tone = r.Tone, Angle = r.Angle, State = DraftState.Draft, CreatedAt = now, UpdatedAt = now
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                Title = r.Title,
+                Format = r.Format,
+                Audience = r.Audience,
+                Tone = r.Tone,
+                Angle = r.Angle,
+                State = DraftState.Draft,
+                CreatedAt = now,
+                UpdatedAt = now
             };
             db.Drafts.Add(draft);
             var versions = excerpts.ToDictionary(x => x.Id, x => x.Version);
@@ -140,8 +149,12 @@ public sealed partial class EditorialService
             }
             claims[index] = claims[index] with
             {
-                Check = r.Check, EvidenceIds = r.EvidenceIds.ToArray(), Rationale = r.Rationale,
-                Supports = supports, ReviewedBy = actor.AccountId, ReviewedAt = time.GetUtcNow()
+                Check = r.Check,
+                EvidenceIds = r.EvidenceIds.ToArray(),
+                Rationale = r.Rationale,
+                Supports = supports,
+                ReviewedBy = actor.AccountId,
+                ReviewedAt = time.GetUtcNow()
             };
             await CopySnapshotAsync(draft, current, current.Text, claims, "", ct);
             InvalidateSignoff(actor, draft);
@@ -178,17 +191,31 @@ public sealed partial class EditorialService
     {
         var version = new DraftVersion
         {
-            Id = Guid.NewGuid(), WorkspaceId = draft.WorkspaceId, DraftId = draft.Id,
-            Number = draft.CurrentVersionNumber + 1, Text = text, ContentHash = Validation.Hash(text),
-            ClaimsJson = JsonSerializer.Serialize(claims, SnapshotJson), EvidenceJson = JsonSerializer.Serialize(evidence, SnapshotJson),
-            RevisionInstruction = instruction, Provider = provider, PromptVersion = promptVersion, CreatedAt = DateTimeOffset.UtcNow
+            Id = Guid.NewGuid(),
+            WorkspaceId = draft.WorkspaceId,
+            DraftId = draft.Id,
+            Number = draft.CurrentVersionNumber + 1,
+            Text = text,
+            ContentHash = Validation.Hash(text),
+            ClaimsJson = JsonSerializer.Serialize(claims, SnapshotJson),
+            EvidenceJson = JsonSerializer.Serialize(evidence, SnapshotJson),
+            RevisionInstruction = instruction,
+            Provider = provider,
+            PromptVersion = promptVersion,
+            CreatedAt = DateTimeOffset.UtcNow
         };
         db.DraftVersions.Add(version);
         foreach (var ev in evidence)
             db.DraftEvidence.Add(new DraftEvidence
             {
-                WorkspaceId = draft.WorkspaceId, ExecutiveId = draft.ExecutiveId, DraftId = draft.Id,
-                VersionId = version.Id, SourceId = ev.Id, Kind = ev.Kind, Revision = ev.Revision, SourceVersion = sourceVersions[ev.Id]
+                WorkspaceId = draft.WorkspaceId,
+                ExecutiveId = draft.ExecutiveId,
+                DraftId = draft.Id,
+                VersionId = version.Id,
+                SourceId = ev.Id,
+                Kind = ev.Kind,
+                Revision = ev.Revision,
+                SourceVersion = sourceVersions[ev.Id]
             });
         draft.CurrentVersionId = version.Id; draft.CurrentVersionNumber = version.Number;
     }

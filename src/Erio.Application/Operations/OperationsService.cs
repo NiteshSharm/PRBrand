@@ -80,8 +80,13 @@ public sealed class OperationsService(
                 throw EditorialException.Missing();
             var entry = new ActiveTime
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, DraftId = r.DraftId,
-                ActorId = actor.AccountId, Minutes = r.Minutes, CreatedAt = time.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                DraftId = r.DraftId,
+                ActorId = actor.AccountId,
+                Minutes = r.Minutes,
+                CreatedAt = time.GetUtcNow()
             };
             db.ActiveTimes.Add(entry);
             IntelligenceData.Audit(db, actor, w, e, "operations.activeTime.recorded", "activeTime", entry.Id);

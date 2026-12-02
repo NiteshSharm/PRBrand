@@ -123,9 +123,15 @@ public sealed partial class EditorialService
             var request = current.Payload.Request;
             draft = new Draft
             {
-                Id = current.Payload.DraftId, WorkspaceId = w, ExecutiveId = e,
-                Title = request.Title, Format = request.Format, Audience = request.Audience, Tone = request.Tone,
-                Angle = request.Angle, CreatedAt = time.GetUtcNow()
+                Id = current.Payload.DraftId,
+                WorkspaceId = w,
+                ExecutiveId = e,
+                Title = request.Title,
+                Format = request.Format,
+                Audience = request.Audience,
+                Tone = request.Tone,
+                Angle = request.Angle,
+                CreatedAt = time.GetUtcNow()
             };
             db.Drafts.Add(draft);
         }

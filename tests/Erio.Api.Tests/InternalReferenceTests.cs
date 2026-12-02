@@ -17,9 +17,14 @@ public sealed class InternalReferenceTests
         {
             db.Insights.AddRange(Enumerable.Range(0, 101).Select(index => new Insight
             {
-                Id = Guid.NewGuid(), WorkspaceId = DemoIds.Workspace, ExecutiveId = DemoIds.Executive,
-                Text = $"Private synthetic statement {index}.", Source = "Synthetic fixture",
-                Speaker = "Synthetic executive", SourceDate = DateTimeOffset.UtcNow, CreatedAt = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                WorkspaceId = DemoIds.Workspace,
+                ExecutiveId = DemoIds.Executive,
+                Text = $"Private synthetic statement {index}.",
+                Source = "Synthetic fixture",
+                Speaker = "Synthetic executive",
+                SourceDate = DateTimeOffset.UtcNow,
+                CreatedAt = DateTimeOffset.UtcNow
             }));
             await db.SaveChangesAsync();
         }

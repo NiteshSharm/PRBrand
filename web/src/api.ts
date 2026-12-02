@@ -361,7 +361,13 @@ export class EditorialApi {
       signal,
     })
   }
-  transcribeRecording(scope: Scope, id: string, body: VersionRequest, idempotencyKey: string, signal?: AbortSignal) {
+  transcribeRecording(
+    scope: Scope,
+    id: string,
+    body: VersionRequest,
+    idempotencyKey: string,
+    signal?: AbortSignal,
+  ) {
     return this.request<JobDto>(
       `${scopePath(scope)}/recordings/${encodeURIComponent(id)}/transcribe`,
       { method: 'POST', body: versioned(body), idempotencyKey, signal },
@@ -411,14 +417,24 @@ export class EditorialApi {
     })
   }
   generationJob(scope: Scope, body: CreateDraftRequest, key: string) {
-    return this.request<JobDto>(`${scopePath(scope)}/generation-jobs`, { method: 'POST', body, idempotencyKey: key })
+    return this.request<JobDto>(`${scopePath(scope)}/generation-jobs`, {
+      method: 'POST',
+      body,
+      idempotencyKey: key,
+    })
   }
   internalGenerationJob(scope: Scope, body: CreateInternalDraftRequest, key: string) {
-    return this.request<JobDto>(`${scopePath(scope)}/internal/generation-jobs`, { method: 'POST', body, idempotencyKey: key })
+    return this.request<JobDto>(`${scopePath(scope)}/internal/generation-jobs`, {
+      method: 'POST',
+      body,
+      idempotencyKey: key,
+    })
   }
   revisionJob(scope: Scope, id: string, body: ReviseDraftRequest, key: string) {
-    return this.request<JobDto>(`${scopePath(scope)}/drafts/${encodeURIComponent(id)}/revision-jobs`,
-      { method: 'POST', body: versioned(body), idempotencyKey: key })
+    return this.request<JobDto>(
+      `${scopePath(scope)}/drafts/${encodeURIComponent(id)}/revision-jobs`,
+      { method: 'POST', body: versioned(body), idempotencyKey: key },
+    )
   }
   sources(scope: Scope, signal?: AbortSignal) {
     return this.request<SourceDto[]>(`${scopePath(scope)}/sources`, { signal })
@@ -427,21 +443,31 @@ export class EditorialApi {
     return this.request<SourceDto>(`${scopePath(scope)}/sources`, { method: 'POST', body })
   }
   updateSource(scope: Scope, id: string, body: UpdateSourceRequest) {
-    return this.request<SourceDto>(`${scopePath(scope)}/sources/${encodeURIComponent(id)}`, { method: 'PUT', body: versioned(body) })
+    return this.request<SourceDto>(`${scopePath(scope)}/sources/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: versioned(body),
+    })
   }
   runSource(scope: Scope, id: string, expectedVersion: number, key: string) {
-    return this.request<JobDto>(`${scopePath(scope)}/sources/${encodeURIComponent(id)}/run`,
-      { method: 'POST', body: { expectedVersion }, idempotencyKey: key })
+    return this.request<JobDto>(`${scopePath(scope)}/sources/${encodeURIComponent(id)}/run`, {
+      method: 'POST',
+      body: { expectedVersion },
+      idempotencyKey: key,
+    })
   }
   opportunities(scope: Scope, signal?: AbortSignal) {
     return this.request<OpportunityDto[]>(`${scopePath(scope)}/opportunities`, { signal })
   }
   matchOpportunities(scope: Scope) {
-    return this.request<OpportunityDto[]>(`${scopePath(scope)}/opportunities/match`, { method: 'POST' })
+    return this.request<OpportunityDto[]>(`${scopePath(scope)}/opportunities/match`, {
+      method: 'POST',
+    })
   }
   opportunityAction(scope: Scope, id: string, body: OpportunityActionRequest) {
-    return this.request<OpportunityDto>(`${scopePath(scope)}/opportunities/${encodeURIComponent(id)}/action`,
-      { method: 'POST', body: versioned(body) })
+    return this.request<OpportunityDto>(
+      `${scopePath(scope)}/opportunities/${encodeURIComponent(id)}/action`,
+      { method: 'POST', body: versioned(body) },
+    )
   }
   queue(scope: Scope, signal?: AbortSignal) {
     return this.request<EditorialQueueDto>(`${scopePath(scope)}/queue`, { signal })
@@ -450,14 +476,19 @@ export class EditorialApi {
     return this.request<MetricsDto>(`${scopePath(scope)}/metrics`, { signal })
   }
   activeTime(scope: Scope, draftId: string, minutes: number) {
-    return this.request<unknown>(`${scopePath(scope)}/active-time`, { method: 'POST', body: { draftId, minutes } })
+    return this.request<unknown>(`${scopePath(scope)}/active-time`, {
+      method: 'POST',
+      body: { draftId, minutes },
+    })
   }
   scorecard(scope: Scope, signal?: AbortSignal) {
     return this.request<PilotMetricDto[]>(`${scopePath(scope)}/scorecard`, { signal })
   }
   updateScorecard(scope: Scope, key: string, body: UpdatePilotMetricRequest) {
-    return this.request<PilotMetricDto>(`${scopePath(scope)}/scorecard/${encodeURIComponent(key)}`,
-      { method: 'PUT', body: versioned(body) })
+    return this.request<PilotMetricDto>(
+      `${scopePath(scope)}/scorecard/${encodeURIComponent(key)}`,
+      { method: 'PUT', body: versioned(body) },
+    )
   }
   excerpts(scope: Scope, signal?: AbortSignal) {
     return this.request<ExcerptDto[]>(`${scopePath(scope)}/excerpts`, { signal })
@@ -548,8 +579,10 @@ export class EditorialApi {
     })
   }
   exportInternalDraft(scope: Scope, id: string, body: ExportRequest, idempotencyKey: string) {
-    return this.request<ExportDto>(`${scopePath(scope)}/internal/drafts/${encodeURIComponent(id)}/export`,
-      { method: 'POST', body: versioned(body), idempotencyKey })
+    return this.request<ExportDto>(
+      `${scopePath(scope)}/internal/drafts/${encodeURIComponent(id)}/export`,
+      { method: 'POST', body: versioned(body), idempotencyKey },
+    )
   }
 }
 

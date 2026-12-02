@@ -25,10 +25,19 @@ public sealed partial class EditorialService
                 throw EditorialException.Conflict("duplicateSignal", "A signal with this canonical URL already exists in this executive scope.");
             var signal = new Signal
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, Title = r.Title, Summary = r.Summary, SourceUrl = r.SourceUrl,
-                Publisher = r.Publisher, PublishedAt = r.PublishedAt?.ToUniversalTime(), SupportingPassage = r.SupportingPassage,
-                CanonicalUrlHash = hash, OriginalUrl = r.SourceUrl,
-                Topic = r.Topic, CreatedAt = DateTimeOffset.UtcNow
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                Title = r.Title,
+                Summary = r.Summary,
+                SourceUrl = r.SourceUrl,
+                Publisher = r.Publisher,
+                PublishedAt = r.PublishedAt?.ToUniversalTime(),
+                SupportingPassage = r.SupportingPassage,
+                CanonicalUrlHash = hash,
+                OriginalUrl = r.SourceUrl,
+                Topic = r.Topic,
+                CreatedAt = DateTimeOffset.UtcNow
             };
             db.Signals.Add(signal);
             Audit(actor, w, e, "signal.created.manual", "signal", signal.Id);

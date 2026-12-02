@@ -1,25 +1,29 @@
 param baseName string
+param environment string
 param location string
 param tags object
+param vnetAddressPrefix string
+param acaSubnetPrefix string
+param privateEndpointSubnetPrefix string
 
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
-  name: '${baseName}-vnet'
+  name: 'vnet-${baseName}-01-${environment}'
   location: location
   tags: tags
   properties: {
-    addressSpace: { addressPrefixes: ['10.90.0.0/16'] }
+    addressSpace: { addressPrefixes: [vnetAddressPrefix] }
     subnets: [
       {
         name: 'container-apps'
         properties: {
-          addressPrefix: '10.90.0.0/23'
+          addressPrefix: acaSubnetPrefix
           delegations: [{ name: 'container-apps', properties: { serviceName: 'Microsoft.App/environments' } }]
         }
       }
       {
         name: 'private-endpoints'
         properties: {
-          addressPrefix: '10.90.2.0/27'
+          addressPrefix: privateEndpointSubnetPrefix
           privateEndpointNetworkPolicies: 'Disabled'
         }
       }

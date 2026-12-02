@@ -28,9 +28,16 @@ public sealed partial class CaptureService
         {
             var recording = new Recording
             {
-                Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, ActorId = actor.AccountId,
-                FileName = name, ContentType = type, Size = buffer.Length, Provider = runtime.Speech.Provider,
-                ConsentAt = time.GetUtcNow(), CreatedAt = time.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = w,
+                ExecutiveId = e,
+                ActorId = actor.AccountId,
+                FileName = name,
+                ContentType = type,
+                Size = buffer.Length,
+                Provider = runtime.Speech.Provider,
+                ConsentAt = time.GetUtcNow(),
+                CreatedAt = time.GetUtcNow()
             };
             db.Recordings.Add(recording);
             Audit(actor, w, e, "recording.consent.uploadStarted.private", "recording", recording.Id);
@@ -66,8 +73,12 @@ public sealed partial class CaptureService
             var recording = await RecordingAsync(w, e, id, ct);
             var fingerprint = Validation.Hash(JsonSerializer.Serialize(new
             {
-                operation = "transcribe", workspaceId = w, executiveId = e, actorId = actor.AccountId,
-                recordingId = id, expectedVersion = r.ExpectedVersion
+                operation = "transcribe",
+                workspaceId = w,
+                executiveId = e,
+                actorId = actor.AccountId,
+                recordingId = id,
+                expectedVersion = r.ExpectedVersion
             }, Json));
             if (await ledger.ReplayAsync(w, e, actor.AccountId, key, "enqueue", fingerprint, ct) is { } replay)
                 return JobLedger.Dto(replay);

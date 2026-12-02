@@ -20,7 +20,15 @@ import { OperationsPage } from './Operations'
 import { Empty, ErrorNotice, Loading, Notice, Providers } from './ui'
 
 export type EditorialPage =
-  'overview' | 'capture' | 'library' | 'signals' | 'intelligence' | 'editor' | 'review' | 'operations' | 'access'
+  | 'overview'
+  | 'capture'
+  | 'library'
+  | 'signals'
+  | 'intelligence'
+  | 'editor'
+  | 'review'
+  | 'operations'
+  | 'access'
 const sections: { id: EditorialPage; label: string; detail: string }[] = [
   { id: 'overview', label: 'Overview', detail: 'Profile & positioning' },
   { id: 'capture', label: 'Capture', detail: 'Interview, voice & text' },
@@ -614,8 +622,24 @@ function EditorialWorkspace({
         />
       )}
       {page === 'signals' && <SignalsPage executive={executive} scope={scope} />}
-      {page === 'intelligence' && <IntelligencePage executive={executive} scope={scope} onBrief={opportunity => { setBrief(opportunity); setDraftId(null); navigate('editor') }} />}
-      {page === 'operations' && <OperationsPage executive={executive} scope={scope} onDraft={id => openDraft(id, 'review')} />}
+      {page === 'intelligence' && (
+        <IntelligencePage
+          executive={executive}
+          scope={scope}
+          onBrief={(opportunity) => {
+            setBrief(opportunity)
+            setDraftId(null)
+            navigate('editor')
+          }}
+        />
+      )}
+      {page === 'operations' && (
+        <OperationsPage
+          executive={executive}
+          scope={scope}
+          onDraft={(id) => openDraft(id, 'review')}
+        />
+      )}
       {(page === 'editor' || page === 'review') && (
         <DraftDesk
           key={`${page}:${brief?.id ?? 'manual'}`}

@@ -79,7 +79,13 @@ public static class DemoSeeder
     private static void AddAudit(EditorialDbContext db, Guid w, Guid actor, string action, Guid resource) =>
         db.AuditEvents.Add(new()
         {
-            Id = Guid.NewGuid(), WorkspaceId = w, ActorId = actor, Action = action, ResourceType = "syntheticFixture",
-            ResourceId = resource, At = DateTimeOffset.UtcNow, CorrelationId = "explicit-local-seed"
+            Id = Guid.NewGuid(),
+            WorkspaceId = w,
+            ActorId = actor,
+            Action = action,
+            ResourceType = "syntheticFixture",
+            ResourceId = resource,
+            At = DateTimeOffset.UtcNow,
+            CorrelationId = "explicit-local-seed"
         });
 }

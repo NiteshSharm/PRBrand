@@ -1,9 +1,16 @@
 param baseName string
+param environment string
+param suffix string
 param storageName string
+param registryName string
+param keyVaultName string
 param location string
 param tags object
 param sqlAdminObjectId string
 param sqlAdminName string
+param sqlDatabaseSkuName string
+param sqlServerless bool
+param createDataProtectionKey bool
 param privateEndpointSubnetId string
 param acaSubnetId string
 param vnetId string
@@ -15,23 +22,23 @@ var vaultSecretsUser = subscriptionResourceId('Microsoft.Authorization/roleDefin
 var vaultCryptoUser = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '12338af0-0e69-4776-bea7-57ae8d297424')
 
 resource apiIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: '${baseName}-api-id'
+  name: 'id-${baseName}-api-${environment}'
   location: location
   tags: tags
 }
 resource workerIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: '${baseName}-worker-id'
+  name: 'id-${baseName}-worker-${environment}'
   location: location
   tags: tags
 }
 resource migrationIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: '${baseName}-migration-id'
+  name: 'id-${baseName}-migration-${environment}'
   location: location
   tags: tags
 }
 
 resource sql 'Microsoft.Sql/servers@2023-08-01' = {
-  name: '${baseName}-sql'
+  name: 'sql-${baseName}-${suffix}-${environment}'
   location: location
   tags: tags
   properties: {
@@ -49,15 +56,14 @@ resource sql 'Microsoft.Sql/servers@2023-08-01' = {
 }
 resource database 'Microsoft.Sql/servers/databases@2023-08-01' = {
   parent: sql
-  name: 'erio-dev'
+  name: 'sqldb-${baseName}-${environment}'
   location: location
   tags: tags
-  sku: { name: 'GP_S_Gen5_1' }
-  properties: {
-    autoPauseDelay: 60
-    minCapacity: json('0.5')
-    requestedBackupStorageRedundancy: 'Local'
-  }
+  sku: { name: sqlDatabaseSkuName }
+  properties: union(
+    { requestedBackupStorageRedundancy: 'Local' },
+    sqlServerless ? { autoPauseDelay: 60, minCapacity: json('0.5') } : {}
+  )
 }
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
@@ -110,7 +116,7 @@ resource poisonQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@202
 }
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: '${baseName}-kv'
+  name: keyVaultName
   location: location
   tags: tags
   properties: {
@@ -120,10 +126,10 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
     enablePurgeProtection: true
     softDeleteRetentionInDays: 7
     publicNetworkAccess: 'Disabled'
-    networkAcls: { defaultAction: 'Deny', bypass: 'None' }
+    networkAcls: { defaultAction: 'Deny', bypass: createDataProtectionKey ? 'AzureServices' : 'None' }
   }
 }
-resource dpKey 'Microsoft.KeyVault/vaults/keys@2023-07-01' = {
+resource dpKey 'Microsoft.KeyVault/vaults/keys@2023-07-01' = if (createDataProtectionKey) {
   parent: vault
   name: 'data-protection'
   properties: {
@@ -133,27 +139,27 @@ resource dpKey 'Microsoft.KeyVault/vaults/keys@2023-07-01' = {
   }
 }
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: replace('${baseName}acr', '-', '')
+  name: registryName
   location: location
   tags: tags
   sku: { name: 'Basic' }
   properties: { adminUserEnabled: false }
 }
 resource logs 'Microsoft.OperationalInsights/workspaces@2022-10-01' = {
-  name: '${baseName}-logs'
+  name: 'log-${baseName}-01-${environment}'
   location: location
   tags: tags
   properties: { sku: { name: 'PerGB2018' }, retentionInDays: 30 }
 }
 resource insights 'Microsoft.Insights/components@2020-02-02' = {
-  name: '${baseName}-ai'
+  name: 'appi-${baseName}-01-${environment}'
   location: location
   kind: 'web'
   tags: tags
   properties: { Application_Type: 'web', WorkspaceResourceId: logs.id }
 }
-resource environment 'Microsoft.App/managedEnvironments@2025-01-01' = {
-  name: '${baseName}-env'
+resource acaEnvironment 'Microsoft.App/managedEnvironments@2025-01-01' = {
+  name: 'cae-${baseName}-01-${environment}'
   location: location
   tags: tags
   properties: {
@@ -221,7 +227,7 @@ resource apiVaultCrypto 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
 }
 
 var zoneNames = [
-  'privatelink.${az.environment().suffixes.sqlServerHostname}'
+  'privatelink.${substring(az.environment().suffixes.sqlServerHostname, 1)}'
   'privatelink.blob.${az.environment().suffixes.storage}'
   'privatelink.queue.${az.environment().suffixes.storage}'
   'privatelink.vaultcore.azure.net'
@@ -233,7 +239,7 @@ resource zones 'Microsoft.Network/privateDnsZones@2024-06-01' = [for name in zon
 }]
 resource links 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = [for (name, i) in zoneNames: {
   parent: zones[i]
-  name: '${baseName}-link'
+  name: '${baseName}-link-${environment}'
   location: 'global'
   properties: { registrationEnabled: false, virtualNetwork: { id: vnetId } }
 }]
@@ -244,7 +250,7 @@ var endpointTargets = [
   { name: 'vault', id: vault.id, group: 'vault' }
 ]
 resource endpoints 'Microsoft.Network/privateEndpoints@2024-05-01' = [for target in endpointTargets: {
-  name: '${baseName}-${target.name}-pe'
+  name: 'pe-${baseName}-${target.name}-${environment}'
   location: location
   tags: tags
   properties: {
@@ -265,8 +271,8 @@ resource zoneGroups 'Microsoft.Network/privateEndpoints/privateDnsZoneGroups@202
 
 output logWorkspaceId string = logs.id
 output logWorkspaceCustomerId string = logs.properties.customerId
-output environmentId string = environment.id
-output environmentDomain string = environment.properties.defaultDomain
+output environmentId string = acaEnvironment.id
+output environmentDomain string = acaEnvironment.properties.defaultDomain
 output appInsightsConnectionString string = insights.properties.ConnectionString
 output registryId string = registry.id
 output registryServer string = registry.properties.loginServer

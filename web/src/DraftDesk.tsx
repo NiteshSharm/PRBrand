@@ -1,5 +1,12 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { api, type ContentFormat, type ExecutiveDto, type Scope, type ProviderDto, type JobDto } from './api'
+import {
+  api,
+  type ContentFormat,
+  type ExecutiveDto,
+  type Scope,
+  type ProviderDto,
+  type JobDto,
+} from './api'
 import type { OpportunityBrief } from './Intelligence'
 import { GenerationProgress, InternalMemoForm } from './AsyncDrafting'
 import { DraftDetail } from './DraftDetail'
@@ -94,13 +101,28 @@ function AuthorizedDraftDesk({
               className="button primary new-draft"
               type="button"
               aria-pressed={creating}
-              onClick={() => { setInternalMemo(false); setCreating(true) }}
+              onClick={() => {
+                setInternalMemo(false)
+                setCreating(true)
+              }}
             >
               + New evidence-grounded draft
             </button>
           )}
-          {executive.capabilities.draft && executive.capabilities.readPrivate && view === 'editor' &&
-            <button type="button" className="button secondary" onClick={() => { setInternalMemo(true); setCreating(false) }}>+ New private internal memo</button>}
+          {executive.capabilities.draft &&
+            executive.capabilities.readPrivate &&
+            view === 'editor' && (
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => {
+                  setInternalMemo(true)
+                  setCreating(false)
+                }}
+              >
+                + New private internal memo
+              </button>
+            )}
           {remote.status === 'loading' && <Loading label="Loading draft collection…" />}
           {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
           {remote.status === 'ready' &&
@@ -142,7 +164,16 @@ function AuthorizedDraftDesk({
             ))}
         </aside>
         <div className="desk-document">
-          {internalMemo ? <InternalMemoForm scope={scope} onCreated={id => { setInternalMemo(false); onOpen(id); reload() }} /> : creating && executive.capabilities.draft ? (
+          {internalMemo ? (
+            <InternalMemoForm
+              scope={scope}
+              onCreated={(id) => {
+                setInternalMemo(false)
+                onOpen(id)
+                reload()
+              }}
+            />
+          ) : creating && executive.capabilities.draft ? (
             <CreateDraft
               scope={scope}
               executive={executive}
@@ -210,7 +241,10 @@ function CreateDraft({
   const [angle, setAngle] = useState(brief?.connection ?? '')
   const [excerptIds, setExcerptIds] = useState<string[]>(brief ? [brief.excerptId] : [])
   const [signalIds, setSignalIds] = useState<string[]>(brief ? [brief.signalId] : [])
-  const [durable, setDurable] = useState(providers?.some(provider => provider.name === 'drafting' && /azure/i.test(provider.mode)) ?? false)
+  const [durable, setDurable] = useState(
+    providers?.some((provider) => provider.name === 'drafting' && /azure/i.test(provider.mode)) ??
+      false,
+  )
   const [job, setJob] = useState<JobDto | null>(null)
   const [generationKey] = useState(() => crypto.randomUUID())
   const task = useTask()
@@ -246,7 +280,10 @@ function CreateDraft({
         if (durable) return { job: await api.generationJob(scope, request, generationKey) }
         return { draft: await api.createDraft(scope, request) }
       },
-      (result) => { if ('job' in result) setJob(result.job); else onCreated(result.draft.id) },
+      (result) => {
+        if ('job' in result) setJob(result.job)
+        else onCreated(result.draft.id)
+      },
     )
   }
   if (job) return <GenerationProgress scope={scope} initial={job} onComplete={onCreated} />
@@ -266,7 +303,14 @@ function CreateDraft({
       {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
       {remote.status === 'ready' && (
         <form className="stack" onSubmit={submit} aria-label="Generate evidence-grounded draft">
-          <label className="check-label"><input type="checkbox" checked={durable} onChange={event => setDurable(event.target.checked)} />Use the configured background drafting provider (requires the separate worker)</label>
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={durable}
+              onChange={(event) => setDurable(event.target.checked)}
+            />
+            Use the configured background drafting provider (requires the separate worker)
+          </label>
           <Field label="Draft title">
             {(id) => (
               <input

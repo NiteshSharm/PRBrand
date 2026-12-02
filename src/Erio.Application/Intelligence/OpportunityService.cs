@@ -38,8 +38,13 @@ public sealed class OpportunityService(EditorialDbContext db, WorkspaceGate gate
                 {
                     opportunity = new Opportunity
                     {
-                        Id = Guid.NewGuid(), WorkspaceId = w, ExecutiveId = e, SignalId = signal.Id, ExcerptId = excerpt.Id,
-                        CreatedAt = time.GetUtcNow(), UpdatedAt = time.GetUtcNow()
+                        Id = Guid.NewGuid(),
+                        WorkspaceId = w,
+                        ExecutiveId = e,
+                        SignalId = signal.Id,
+                        ExcerptId = excerpt.Id,
+                        CreatedAt = time.GetUtcNow(),
+                        UpdatedAt = time.GetUtcNow()
                     };
                     db.Opportunities.Add(opportunity);
                     SetProposal(opportunity, proposal, signal.Version, excerpt.Version);

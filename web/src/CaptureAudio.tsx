@@ -99,8 +99,16 @@ export function RecordingCapture({
   }
   function transcribe() {
     if (!selected) return
-    if (!transcriptionIntent.current || transcriptionIntent.current.id !== selected.id || transcriptionIntent.current.version !== selected.version)
-      transcriptionIntent.current = { id: selected.id, version: selected.version, key: crypto.randomUUID() }
+    if (
+      !transcriptionIntent.current ||
+      transcriptionIntent.current.id !== selected.id ||
+      transcriptionIntent.current.version !== selected.version
+    )
+      transcriptionIntent.current = {
+        id: selected.id,
+        version: selected.version,
+        key: crypto.randomUUID(),
+      }
     const key = transcriptionIntent.current.key
     markUnconfirmed(selected.id)
     void task.run(

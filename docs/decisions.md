@@ -206,7 +206,8 @@ test was performed.
 
 ## D010 - Dev Azure foundation and staged runtime
 
-Status: locally compiled, not provisioned or live-verified (2026-12-01).
+Status: foundation deployed and resource state read back in dev; runtime not
+deployed or application-verified (2026-12-01).
 
 Use one isolated dev resource group with a private SQL/Blob/Queue/Key Vault
 foundation and Container Apps VNet. An optional runtime module deploys the API,
@@ -220,8 +221,9 @@ Key Vault key. Do not enable hosted demo sign-in.
 This dev-first split avoids inventing secret, OIDC or SQL bootstrap details.
 The Azure owner supplied the subscription, region and model deployment later;
 broader cost and policy design is deferred for dev at their request. Review
-what-if before deployment. Model/Speech roles, private-path secret creation,
-SQL grants, image build, migration, proxy behavior and live checks remain open.
+what-if before deployment. Model/Speech roles are assigned and read back;
+private-path secret creation, SQL grants, image build, migration, proxy
+behavior and live application checks remain open.
 No staging or production deployment is implied. See [the dev runbook](../infra/README.md).
 
 ## D011 - Use the owner's Foundry model and Speech resource for dev
@@ -237,14 +239,15 @@ The Foundry portal's Responses URL is not the endpoint passed to this adapter;
 use the Azure OpenAI resource root. The current SDK and request still need a live
 synthetic structured-output test before runtime acceptance.
 
-The owner's Speech S0 resource `branding-speech` supplies only a regional endpoint
-so far. Retain the app's managed-identity Speech adapter and require the actual
-custom-subdomain endpoint from its resource before setting `speechEndpoint`.
-Do not treat the regional URL as an interchangeable configuration value.
+At this decision point the owner's Speech S0 resource `branding-speech` supplied
+only a regional endpoint. Retain the app's managed-identity Speech adapter and
+require the actual custom-subdomain endpoint; the regional URL is not an
+interchangeable configuration value. The later Azure read-back confirmed
+`https://branding-speech.cognitiveservices.azure.com/`.
 
 ## D012 - Model and Speech inference roles in a separate dev Bicep stage
 
-Status: locally compiled, not applied (2026-12-01).
+Status: deployed and role assignments read back in dev (2026-12-01).
 
 Use a reusable resource-group module to assign `Cognitive Services OpenAI User`
 on the existing Foundry account and `Cognitive Services Speech User` on the
@@ -253,5 +256,74 @@ module targets its existing resource group; it does not recreate the account.
 Keep `deployProviderRoles` off for the first foundation deployment, then enable
 it in a separate deployment after managed identities exist. This avoids making
 foundation creation depend on cross-resource-group role-assignment rights.
-The runtime remains a later stage. Live RBAC propagation and provider calls
-remain unverified.
+The runtime remains a later stage. Azure read-back showed the four expected
+role assignments. Actual token acquisition, role propagation and provider
+calls remain unverified.
+
+## D013 - Subscription-scope dev/prod naming and Key Vault key bootstrap
+
+Status: dev foundation deployed on 2026-12-01; prod templates compiled only.
+
+Use a subscription-scope Bicep entry point that creates the selected resource
+group if absent, then reconciles workload resources in incremental mode. Both
+environments use `aibrand`/`swc` naming; new hyphen-capable names end in `-dev`
+or `-prod`. Storage and Registry names end in `dev`/`prod` without a hyphen.
+Keep separate dev/prod groups and address spaces. The owner will create a
+separate Foundry account with `-prod` names and has not authorized prod
+deployment. Prod SQL reuses the supplied Entra admin group.
+
+The first dev foundation deployment failed only on the ARM-created Key Vault
+`data-protection` key: the vault denies non-private connections and has no
+trusted-services bypass. Microsoft documents that the bypass remains effective
+with public network access disabled. An automatic approval review rejected
+enabling this bypass without explicit security-boundary approval. Leave it off
+by default, condition key creation on `createDataProtectionKey`, and require an
+explicit script switch when enabling it. The foundation retry succeeded with
+the key deferred. Before runtime, create the key through an approved private
+network path or explicitly approve the bypass and deploy the key stage. The
+key is not present merely because the foundation succeeded.
+
+## D014 - Dev OIDC registration and manual Key Vault network drift
+
+Status: configuration recorded and locally compiled; hosted sign-in unverified
+(2026-12-02).
+
+Use the owner's `branding-app` registration in the existing Entra tenant for
+dev only. Its Azure read-back showed the expected client/object IDs,
+`AzureADMyOrg` audience and exact API callback. The `branding-app-secret`
+reference exists and is enabled in the dev vault; no secret value was read.
+The app's ID-token optional claims are unset. Current onboarding trusts only
+an exact validated `email_verified=true` claim for verified-email invitations,
+so test a real dev token before claiming invitation compatibility. This
+single-tenant workforce registration does not establish a customer sign-in
+solution for production.
+
+The dev vault now has public access enabled with one explicit `/32` IP allow
+rule, whereas Bicep declares public access disabled and no IP rules. This was
+an external manual change after the foundation deployment. Do not silently
+overwrite it: review the next what-if and decide whether the temporary access
+can be closed before redeploying. This change did not enable the trusted Azure
+services bypass and did not create the Data Protection key.
+
+## D015 - Dev GitHub runtime deployment and key storage exception
+
+Status: code and dev GitHub identity prepared; GitHub workflow and live runtime
+not yet executed (2026-12-02).
+
+Use a manual workflow tied to the `dev` GitHub environment and a federated
+user-assigned identity. Store only nonsecret Azure IDs and names in
+`infra/dev.pipeline.json`. Build API/Worker images in ACR and deploy by digest.
+Give the identity scoped Reader, Container Apps and Jobs Contributor, ACR task
+and push, plus Managed Identity Operator on the three runtime identities. It
+does not deploy the foundation or prod. Deploy the API at zero replicas until
+the migration Job succeeds, then scale it up and probe SQL readiness.
+
+For dev only, persist the ASP.NET Data Protection key ring in a private Blob
+container without Key Vault wrapping. The hosted app rejects this option
+unless `Deployment:Environment` is exactly `dev`. This allows the requested
+early dev rollout without the currently absent Key Vault key; prod still
+requires that key. The dev risk is that principals with blob data access can
+read the unwrapped key ring, so keep blob RBAC narrowly scoped. The initial
+SQL contained users remain a manual prerequisite. Azure later confirmed that
+the existing `branding-speech` account already has its custom subdomain;
+no new Speech service is needed for dev.

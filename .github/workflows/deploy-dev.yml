@@ -1,0 +1,102 @@
+name: Deploy dev
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Require the repository default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ($env:GITHUB_REF -cne "refs/heads/$env:DEFAULT_BRANCH") {
+            throw 'Dev deployment must run from the repository default branch.'
+          }
+      - name: Checkout the exact commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.302'
+      - name: Install Node 22 LTS
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22.15.0'
+          check-latest: false
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Run real-SQL and frontend verification
+        run: |
+          $instance = "ERIOS-CI-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & ./scripts/verify.ps1 -LocalDbInstance $instance -CreateLocalDb
+          exit $LASTEXITCODE
+
+  deploy:
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout the verified commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Read checked-in dev Azure configuration
+        id: azure-config
+        run: |
+          $config = Get-Content -LiteralPath infra/dev.pipeline.json -Raw | ConvertFrom-Json
+          if ($config.subscriptionId -ne '8d03b2a8-27a0-440c-af30-300d4dc54460' -or
+              $config.tenantId -ne 'd69cd215-cd24-4c0b-afd3-7f029755b0b9' -or
+              $config.resourceGroup -ne 'rg-aibranding') {
+            throw 'The checked-in config no longer targets the authorized dev subscription and group.'
+          }
+          "clientId=$($config.deploymentClientId)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tenantId=$($config.tenantId)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "subscriptionId=$($config.subscriptionId)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Sign in with the dev GitHub federated identity
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ steps.azure-config.outputs.clientId }}
+          tenant-id: ${{ steps.azure-config.outputs.tenantId }}
+          subscription-id: ${{ steps.azure-config.outputs.subscriptionId }}
+      - name: Install pinned Bicep
+        run: az bicep install --version v0.49.2
+      - name: Build both images once in ACR and resolve immutable digests
+        id: images
+        run: |
+          $config = Get-Content -LiteralPath infra/dev.pipeline.json -Raw | ConvertFrom-Json
+          $tag = "$($env:GITHUB_SHA)-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          az acr build --registry $config.registry --file Dockerfile.api --image "erio-api:$tag" . --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw 'API ACR build failed.' }
+          az acr build --registry $config.registry --file Dockerfile.worker --image "erio-worker:$tag" . --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw 'Worker ACR build failed.' }
+          $apiDigest = (az acr manifest show-metadata -r $config.registry -n "erio-api:$tag" --query digest -o tsv --only-show-errors | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $apiDigest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'API digest lookup failed.' }
+          $workerDigest = (az acr manifest show-metadata -r $config.registry -n "erio-worker:$tag" --query digest -o tsv --only-show-errors | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $workerDigest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Worker digest lookup failed.' }
+          "apiImage=$($config.registryServer)/erio-api@$apiDigest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "workerImage=$($config.registryServer)/erio-worker@$workerDigest" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Validate, preview and deploy dev runtime, then migrate and probe readiness
+        run: |
+          & ./scripts/deploy-dev-runtime.ps1 -ApiImage '${{ steps.images.outputs.apiImage }}' `
+            -WorkerImage '${{ steps.images.outputs.workerImage }}' -Execute
+          exit $LASTEXITCODE

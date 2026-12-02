@@ -148,12 +148,11 @@ describe('owner-only private-reference grants', () => {
     render(<App />)
     expect(await screen.findByText('Private intake hidden for this role')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No editorial scope for this executive.',
-    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('heading', { name: 'Private-reference access' }),
     ).not.toBeInTheDocument()
+    expect(requests.some((request) => request.url.endsWith('/excerpts/eligible'))).toBe(false)
     expect(requests.some((request) => request.url.includes('/private-access'))).toBe(false)
     expect(requests.some((request) => request.url.endsWith('/insights'))).toBe(false)
   })

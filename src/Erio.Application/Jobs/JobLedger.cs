@@ -51,11 +51,20 @@ public sealed class JobLedger(EditorialDbContext db, JobHandlerRegistry handlers
         Validation.Text(r.PrivatePayload, "job input", 262144);
         var job = new BackgroundJob
         {
-            Id = Guid.NewGuid(), WorkspaceId = r.WorkspaceId, ExecutiveId = r.ExecutiveId,
-            ActorId = r.ActorId, ResourceId = r.ResourceId, ResourceVersion = r.ResourceVersion,
-            Kind = r.Kind, Provider = r.Provider, Model = r.Model, PromptVersion = r.PromptVersion,
-            InputPayload = r.PrivatePayload, CorrelationId = Guid.NewGuid().ToString("N"),
-            CreatedAt = DateTimeOffset.UtcNow, NotificationPending = true
+            Id = Guid.NewGuid(),
+            WorkspaceId = r.WorkspaceId,
+            ExecutiveId = r.ExecutiveId,
+            ActorId = r.ActorId,
+            ResourceId = r.ResourceId,
+            ResourceVersion = r.ResourceVersion,
+            Kind = r.Kind,
+            Provider = r.Provider,
+            Model = r.Model,
+            PromptVersion = r.PromptVersion,
+            InputPayload = r.PrivatePayload,
+            CorrelationId = Guid.NewGuid().ToString("N"),
+            CreatedAt = DateTimeOffset.UtcNow,
+            NotificationPending = true
         };
         db.BackgroundJobs.Add(job);
         AddReceipt(job, r.ActorId, r.IdempotencyKey, "enqueue", r.Fingerprint);
@@ -68,8 +77,14 @@ public sealed class JobLedger(EditorialDbContext db, JobHandlerRegistry handlers
         RequireTransaction();
         db.JobCommandReceipts.Add(new()
         {
-            Id = Guid.NewGuid(), WorkspaceId = job.WorkspaceId, ExecutiveId = job.ExecutiveId,
-            ActorId = actor, JobId = job.Id, IdempotencyKey = key, Operation = operation, Fingerprint = fingerprint
+            Id = Guid.NewGuid(),
+            WorkspaceId = job.WorkspaceId,
+            ExecutiveId = job.ExecutiveId,
+            ActorId = actor,
+            JobId = job.Id,
+            IdempotencyKey = key,
+            Operation = operation,
+            Fingerprint = fingerprint
         });
     }
 

@@ -1,9 +1,18 @@
 targetScope = 'resourceGroup'
 
-@description('Short lowercase project prefix. This deployment is for one isolated dev environment.')
+@description('Short lowercase workload code used in resource names.')
 @minLength(3)
-@maxLength(7)
-param prefix string
+@maxLength(8)
+param workload string
+
+@description('Deployment environment used in resource names and tags.')
+@allowed(['dev', 'prod'])
+param environment string
+
+@description('Short Azure region code used in resource names, for example swc for Sweden Central.')
+@minLength(2)
+@maxLength(4)
+param regionCode string
 
 @description('Azure region selected after checking SQL, Container Apps, Speech and model availability.')
 param location string = resourceGroup().location
@@ -12,12 +21,26 @@ param location string = resourceGroup().location
 param sqlAdminObjectId string
 param sqlAdminName string
 
+@description('Non-overlapping address ranges for this environment.')
+param vnetAddressPrefix string
+param acaSubnetPrefix string
+param privateEndpointSubnetPrefix string
+param sqlDatabaseSkuName string
+param sqlServerless bool
+
+@description('Opt in to ARM key creation and trusted Azure services Key Vault bypass. Requires separate security approval before use.')
+param createDataProtectionKey bool = false
+
 @description('Existing Foundry resource group and account that host the dev Azure OpenAI deployment.')
 param foundryResourceGroupName string
 param foundryResourceName string
 
-@description('Existing Speech account in the dev resource group.')
-param speechResourceName string
+@description('Existing Speech account and resource group used by this environment.')
+param speechResourceGroupName string
+param speechResourceName string = ''
+
+@description('Create an isolated Speech S0 account with a custom subdomain and Entra-only authentication in this resource group.')
+param createSpeech bool = false
 
 @description('Assign API and Worker model/Speech inference roles to the existing provider accounts.')
 param deployProviderRoles bool = false
@@ -45,34 +68,64 @@ param deployRuntime bool = false
 
 @description('Five-field UTC cron. The worker polls the authoritative SQL ledger and drains a finite batch.')
 param workerSchedule string = '*/5 * * * *'
+param apiMinReplicas int = 0
+param apiMaxReplicas int = 2
 
-var suffix = take(uniqueString(subscription().id, resourceGroup().id), 8)
-var baseName = '${prefix}-dev-${suffix}'
-var storageName = take(replace('${prefix}dev${suffix}', '-', ''), 24)
-var tags = { application: 'erio', environment: 'dev', managedBy: 'bicep' }
+var suffix = take(uniqueString(subscription().id, resourceGroup().id), 6)
+var baseName = '${workload}-${regionCode}'
+var storageName = 'st${replace(baseName, '-', '')}${suffix}${environment}'
+var registryName = 'cr${replace(baseName, '-', '')}${suffix}${environment}'
+var keyVaultName = 'kv-${workload}-${suffix}-${environment}'
+var resolvedSpeechName = createSpeech ? 'spch-${baseName}-${suffix}-${environment}' : speechResourceName
+var resolvedSpeechEndpoint = createSpeech ? 'https://${resolvedSpeechName}.cognitiveservices.azure.com/' : speechEndpoint
+var tags = { application: 'erio', workload: workload, environment: environment, region: location, managedBy: 'bicep' }
 
 module network './modules/network.bicep' = {
-  name: 'erio-dev-network'
-  params: { baseName: baseName, location: location, tags: tags }
+  name: 'network-${baseName}-${environment}'
+  params: {
+    baseName: baseName
+    environment: environment
+    location: location
+    tags: tags
+    vnetAddressPrefix: vnetAddressPrefix
+    acaSubnetPrefix: acaSubnetPrefix
+    privateEndpointSubnetPrefix: privateEndpointSubnetPrefix
+  }
 }
 
 module foundation './modules/foundation.bicep' = {
-  name: 'erio-dev-foundation'
+  name: 'foundation-${baseName}-${environment}'
   params: {
     baseName: baseName
+    environment: environment
+    suffix: suffix
     storageName: storageName
+    registryName: registryName
+    keyVaultName: keyVaultName
     location: location
     tags: tags
     sqlAdminObjectId: sqlAdminObjectId
     sqlAdminName: sqlAdminName
+    sqlDatabaseSkuName: sqlDatabaseSkuName
+    sqlServerless: sqlServerless
+    createDataProtectionKey: createDataProtectionKey
     privateEndpointSubnetId: network.outputs.privateEndpointSubnetId
     acaSubnetId: network.outputs.acaSubnetId
     vnetId: network.outputs.vnetId
   }
 }
 
+module speech './modules/speech.bicep' = if (createSpeech) {
+  name: 'speech-${baseName}-${environment}'
+  params: {
+    accountName: resolvedSpeechName
+    location: location
+    tags: tags
+  }
+}
+
 module foundryRoles './modules/cognitive-roles.bicep' = if (deployProviderRoles) {
-  name: 'erio-dev-foundry-roles'
+  name: 'foundry-roles-${baseName}-${environment}'
   scope: resourceGroup(foundryResourceGroupName)
   params: {
     accountName: foundryResourceName
@@ -82,18 +135,20 @@ module foundryRoles './modules/cognitive-roles.bicep' = if (deployProviderRoles)
 }
 
 module speechRoles './modules/cognitive-roles.bicep' = if (deployProviderRoles) {
-  name: 'erio-dev-speech-roles'
+  name: 'speech-roles-${baseName}-${environment}'
+  scope: resourceGroup(speechResourceGroupName)
   params: {
-    accountName: speechResourceName
+    accountName: resolvedSpeechName
     roleDefinitionGuid: 'f2dc8367-1007-4938-bd23-fe263f013447' // Cognitive Services Speech User
     principalIds: [foundation.outputs.apiIdentityPrincipalId, foundation.outputs.workerIdentityPrincipalId]
   }
 }
 
 module runtime './modules/runtime.bicep' = if (deployRuntime) {
-  name: 'erio-dev-runtime'
+  name: 'runtime-${baseName}-${environment}'
   params: {
     baseName: baseName
+    environment: environment
     location: location
     tags: tags
     environmentId: foundation.outputs.environmentId
@@ -109,6 +164,7 @@ module runtime './modules/runtime.bicep' = if (deployRuntime) {
     sqlServerFqdn: foundation.outputs.sqlServerFqdn
     sqlDatabaseName: foundation.outputs.sqlDatabaseName
     storageName: storageName
+    acaSubnetPrefix: acaSubnetPrefix
     keyVaultUri: foundation.outputs.keyVaultUri
     apiImage: apiImage
     workerImage: workerImage
@@ -117,15 +173,21 @@ module runtime './modules/runtime.bicep' = if (deployRuntime) {
     oidcClientSecretName: oidcClientSecretName
     modelEndpoint: modelEndpoint
     modelDeployment: modelDeployment
-    speechEndpoint: speechEndpoint
+    speechEndpoint: resolvedSpeechEndpoint
     curatedHosts: curatedHosts
     workerSchedule: workerSchedule
+    apiMinReplicas: apiMinReplicas
+    apiMaxReplicas: apiMaxReplicas
   }
 }
 
 output sqlServerFqdn string = foundation.outputs.sqlServerFqdn
 output sqlDatabaseName string = foundation.outputs.sqlDatabaseName
 output storageAccountName string = storageName
+output registryName string = registryName
+output keyVaultName string = keyVaultName
+output speechAccountName string = resolvedSpeechName
+output speechEndpoint string = resolvedSpeechEndpoint
 output registryServer string = foundation.outputs.registryServer
 output keyVaultUri string = foundation.outputs.keyVaultUri
 output apiIdentityClientId string = foundation.outputs.apiIdentityClientId
@@ -135,4 +197,4 @@ output workerIdentityPrincipalId string = foundation.outputs.workerIdentityPrinc
 output migrationIdentityClientId string = foundation.outputs.migrationIdentityClientId
 output migrationIdentityPrincipalId string = foundation.outputs.migrationIdentityPrincipalId
 output appFqdn string = deployRuntime ? runtime!.outputs.appFqdn : ''
-output expectedAppFqdn string = '${baseName}-api.${foundation.outputs.environmentDomain}'
+output expectedAppFqdn string = 'ca-${baseName}-api-${environment}.${foundation.outputs.environmentDomain}'

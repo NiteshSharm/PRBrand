@@ -41,14 +41,19 @@ if (hosted && !migrateHosted)
     var keyId = builder.Configuration["DataProtection:KeyVaultKeyId"];
     var appName = builder.Configuration["DataProtection:ApplicationName"];
     var clientId = builder.Configuration["Capture:ManagedIdentityClientId"];
+    var unencryptedDevKeys = HostedDataProtectionPolicy.AllowUnencryptedKeys(builder.Configuration);
     if (!Uri.TryCreate(blobUri, UriKind.Absolute, out var blob) || blob.Scheme != Uri.UriSchemeHttps ||
-        !Uri.TryCreate(keyId, UriKind.Absolute, out var key) || key.Scheme != Uri.UriSchemeHttps ||
         string.IsNullOrWhiteSpace(appName) || !Guid.TryParse(clientId, out _))
-        throw new InvalidOperationException("Hosted Data Protection needs the private Blob URI, Key Vault key ID, application name and API managed identity client ID.");
+        throw new InvalidOperationException("Hosted Data Protection needs the private Blob URI, application name and API managed identity client ID.");
     var credential = new ManagedIdentityCredential(ManagedIdentityId.FromUserAssignedClientId(clientId));
-    builder.Services.AddDataProtection().SetApplicationName(appName)
-        .PersistKeysToAzureBlobStorage(blob, credential)
-        .ProtectKeysWithAzureKeyVault(key, credential);
+    var dataProtection = builder.Services.AddDataProtection().SetApplicationName(appName)
+        .PersistKeysToAzureBlobStorage(blob, credential);
+    if (!unencryptedDevKeys)
+    {
+        if (!Uri.TryCreate(keyId, UriKind.Absolute, out var key) || key.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidOperationException("Hosted Data Protection needs a Key Vault key ID outside dev.");
+        dataProtection.ProtectKeysWithAzureKeyVault(key, credential);
+    }
 }
 builder.Services.ConfigureHttpJsonOptions(o =>
 {

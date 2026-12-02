@@ -75,9 +75,14 @@ public sealed class FeedIngestionJobHandler(
             {
                 signal = new Signal
                 {
-                    Id = Guid.NewGuid(), WorkspaceId = job.WorkspaceId, ExecutiveId = job.ExecutiveId,
-                    SourceUrl = article.CanonicalUrl, OriginalUrl = article.CanonicalUrl, CanonicalUrlHash = hash,
-                    SourceId = source.Id, CreatedAt = time.GetUtcNow()
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = job.WorkspaceId,
+                    ExecutiveId = job.ExecutiveId,
+                    SourceUrl = article.CanonicalUrl,
+                    OriginalUrl = article.CanonicalUrl,
+                    CanonicalUrlHash = hash,
+                    SourceId = source.Id,
+                    CreatedAt = time.GetUtcNow()
                 };
                 SetArticle(signal, article, expected.Topic);
                 db.Signals.Add(signal);

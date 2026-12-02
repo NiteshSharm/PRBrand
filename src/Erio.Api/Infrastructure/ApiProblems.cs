@@ -11,8 +11,13 @@ internal static class ApiProblems
         Results.Problem(statusCode: status,
             title: status switch
             {
-                400 => "Invalid request", 401 => "Authentication required", 403 => "Permission denied",
-                404 => "Not found", 409 => "Conflict", 503 => "Not configured", _ => "Request failed"
+                400 => "Invalid request",
+                401 => "Authentication required",
+                403 => "Permission denied",
+                404 => "Not found",
+                409 => "Conflict",
+                503 => "Not configured",
+                _ => "Request failed"
             },
             detail: detail,
             extensions: new Dictionary<string, object?>

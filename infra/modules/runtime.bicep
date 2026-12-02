@@ -1,8 +1,10 @@
 param baseName string
+param environment string
 param location string
 param tags object
 param environmentId string
 param environmentDomain string
+@secure()
 param appInsightsConnectionString string
 param registryServer string
 param apiIdentityId string
@@ -14,6 +16,7 @@ param migrationIdentityClientId string
 param sqlServerFqdn string
 param sqlDatabaseName string
 param storageName string
+param acaSubnetPrefix string
 param keyVaultUri string
 @minLength(1)
 param apiImage string
@@ -33,13 +36,16 @@ param modelDeployment string
 param speechEndpoint string
 param curatedHosts array
 param workerSchedule string
+param apiMinReplicas int
+param apiMaxReplicas int
 
-var appName = '${baseName}-api'
+var appName = 'ca-${baseName}-api-${environment}'
 var appFqdn = '${appName}.${environmentDomain}'
 var common = [
   { name: 'DOTNET_ENVIRONMENT', value: 'Production' }
   { name: 'LocalDemo__Enabled', value: 'false' }
   { name: 'ErioHosted', value: 'true' }
+  { name: 'Deployment__Environment', value: environment }
   { name: 'ConnectionStrings__Editorial', value: 'Server=tcp:${sqlServerFqdn},1433;Database=${sqlDatabaseName};Authentication=Active Directory Managed Identity;User Id=IDENTITY_CLIENT_ID;Encrypt=True;TrustServerCertificate=False;' }
   { name: 'Generation__Provider', value: 'azurefoundry' }
   { name: 'Capture__InterviewProvider', value: 'azurefoundry' }
@@ -71,10 +77,11 @@ var apiEnv = concat(apiCommon, feedHosts, [
   { name: 'AllowedHosts', value: appFqdn }
   { name: 'Capture__ManagedIdentityClientId', value: apiIdentityClientId }
   { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsightsConnectionString }
-  { name: 'DataProtection__ApplicationName', value: baseName }
+  { name: 'DataProtection__ApplicationName', value: '${baseName}-${environment}' }
   { name: 'DataProtection__BlobUri', value: 'https://${storageName}.blob.${az.environment().suffixes.storage}/dpkeys/keys.xml' }
   { name: 'DataProtection__KeyVaultKeyId', value: '${keyVaultUri}keys/data-protection' }
-  { name: 'Proxy__TrustedNetwork', value: '10.90.0.0/23' }
+  { name: 'DataProtection__AllowUnencryptedKeysForDevelopment', value: environment == 'dev' ? 'true' : 'false' }
+  { name: 'Proxy__TrustedNetwork', value: acaSubnetPrefix }
   { name: 'Oidc__Authority', value: oidcAuthority }
   { name: 'Oidc__ClientId', value: oidcClientId }
   { name: 'Oidc__ClientSecret', secretRef: 'oidc-client-secret' }
@@ -111,13 +118,13 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
           { type: 'Readiness', httpGet: { path: '/health/readiness', port: 8080 }, initialDelaySeconds: 10, periodSeconds: 30 }
         ]
       }]
-      scale: { minReplicas: 0, maxReplicas: 2 }
+      scale: { minReplicas: apiMinReplicas, maxReplicas: apiMaxReplicas }
     }
   }
 }
 
 resource job 'Microsoft.App/jobs@2025-01-01' = {
-  name: '${baseName}-worker'
+  name: 'caj-${baseName}-worker-${environment}'
   location: location
   tags: tags
   identity: { type: 'UserAssigned', userAssignedIdentities: { '${workerIdentityId}': {} } }
@@ -143,7 +150,7 @@ resource job 'Microsoft.App/jobs@2025-01-01' = {
 }
 
 resource migrationJob 'Microsoft.App/jobs@2025-01-01' = {
-  name: '${baseName}-migrate'
+  name: 'caj-${baseName}-migrate-${environment}'
   location: location
   tags: tags
   identity: { type: 'UserAssigned', userAssignedIdentities: { '${migrationIdentityId}': {} } }
