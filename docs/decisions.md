@@ -327,3 +327,14 @@ read the unwrapped key ring, so keep blob RBAC narrowly scoped. The initial
 SQL contained users remain a manual prerequisite. Azure later confirmed that
 the existing `branding-speech` account already has its custom subdomain;
 no new Speech service is needed for dev.
+
+## D016 - Match SDK checks to global.json patch policy
+
+Status: local script checks updated; GitHub rerun pending (2026-12-02).
+
+Keep `global.json` at stable `10.0.302` with `latestPatch` and
+`allowPrerelease=false`. Accept the selected stable SDK only within the
+`10.0.3xx` feature band at patch 302 or later. This includes the GitHub
+runner's `10.0.303` while excluding older patches, previews and later feature
+bands. The previous exact-version check contradicted `global.json` and stopped
+the dev workflow before verification.

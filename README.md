@@ -43,8 +43,9 @@ verifies changes, and reports back through one point of entry.
 
 ### Prerequisites
 
-Windows, .NET SDK 10.0.302, Node 22.15 or a compatible Node 22 LTS, npm 10, and
-SQL Server Express LocalDB. A separate project instance `ERIOS-Development`
+Windows, stable .NET SDK 10.0.302 or a later 10.0.3xx patch, Node 22.15 or a
+compatible Node 22 LTS, npm 10, and SQL Server Express LocalDB. A separate
+project instance `ERIOS-Development`
 (SQL Server 2025 Express 17.0.4025.3) was created and queried successfully here.
 On a new machine, inspect `SqlLocalDB versions` and create only that project
 instance with an installed engine; see [local prerequisites](docs/operations.md#local-prerequisites).

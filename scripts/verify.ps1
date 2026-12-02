@@ -198,8 +198,16 @@ try {
     $nodeVersion = Get-CheckedOutput $node @('--version')
     $npmVersion = Get-CheckedOutput $npm @('--version')
     $globalJson = Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw | ConvertFrom-Json
-    if ($globalJson.sdk.version -ne '10.0.302' -or $sdk -ne '10.0.302') {
-        throw "Expected stable SDK 10.0.302 from global.json; resolved $sdk. Install/use the pinned SDK rather than a preview."
+    $minimumSdk = [version]$globalJson.sdk.version
+    if ($globalJson.sdk.rollForward -ne 'latestPatch' -or $globalJson.sdk.allowPrerelease -ne $false -or
+        $sdk -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Expected a stable SDK under global.json latestPatch policy; resolved $sdk."
+    }
+    $resolvedSdk = [version]$sdk
+    if ($resolvedSdk -lt $minimumSdk -or $resolvedSdk.Major -ne $minimumSdk.Major -or
+        $resolvedSdk.Minor -ne $minimumSdk.Minor -or
+        [math]::Floor($resolvedSdk.Build / 100) -ne [math]::Floor($minimumSdk.Build / 100)) {
+        throw "Expected stable SDK $minimumSdk or a later patch in its feature band; resolved $sdk."
     }
     if ([version]$nodeVersion.TrimStart('v') -lt [version]'22.15.0' -or
         [version]$nodeVersion.TrimStart('v') -ge [version]'23.0.0' -or

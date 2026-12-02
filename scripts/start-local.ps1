@@ -266,7 +266,19 @@ try {
         $failure.Data['ExitCode'] = $code
         throw $failure
     }
-    if ($sdk.Trim() -ne '10.0.302') { throw "Expected stable .NET SDK 10.0.302; found $sdk." }
+    $globalJson = Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw | ConvertFrom-Json
+    $minimumSdk = [version]$globalJson.sdk.version
+    $sdk = $sdk.Trim()
+    if ($globalJson.sdk.rollForward -ne 'latestPatch' -or $globalJson.sdk.allowPrerelease -ne $false -or
+        $sdk -notmatch '^\d+\.\d+\.\d+$') {
+        throw "Expected a stable SDK under global.json latestPatch policy; found $sdk."
+    }
+    $resolvedSdk = [version]$sdk
+    if ($resolvedSdk -lt $minimumSdk -or $resolvedSdk.Major -ne $minimumSdk.Major -or
+        $resolvedSdk.Minor -ne $minimumSdk.Minor -or
+        [math]::Floor($resolvedSdk.Build / 100) -ne [math]::Floor($minimumSdk.Build / 100)) {
+        throw "Expected stable SDK $minimumSdk or a later patch in its feature band; found $sdk."
+    }
     $nodeVersion = (& $node --version)
     $code = $LASTEXITCODE
     if ($code -ne 0) {

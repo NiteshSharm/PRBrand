@@ -2,6 +2,14 @@
 
 ## Dev infrastructure update — through 2026-12-02
 
+- GitHub dev verification failed before restore because the runner resolved
+  .NET SDK `10.0.303` while `verify.ps1` demanded `10.0.302` exactly.
+  `global.json` already uses `latestPatch`, so the verification and local
+  startup guards now accept stable SDK `10.0.302` or a later `10.0.3xx`
+  patch, rejecting older versions, a different feature band and previews.
+  Both scripts parse, and candidate-version checks passed. The GitHub workflow
+  must be rerun after these changes are pushed; its result is not yet known.
+
 - 2026-12-02: added a manual GitHub `Deploy dev` workflow, checked-in
   nonsecret dev JSON, ACR image build by digest, staged runtime deployment,
   migration execution and readiness probe. The dev GitHub federated managed

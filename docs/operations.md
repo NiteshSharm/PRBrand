@@ -7,8 +7,9 @@ migrations remain with their assigned owners.
 
 ## Local prerequisites
 
-- Windows; Windows PowerShell 5.1 or PowerShell 7; stable .NET SDK **10.0.302**
-  selected by `global.json`; Node **22 LTS, at least 22.15.0**, with npm **10**.
+- Windows; Windows PowerShell 5.1 or PowerShell 7; stable .NET SDK **10.0.302
+  or a later 10.0.3xx patch** selected by `global.json`; Node **22 LTS, at least
+  22.15.0**, with npm **10**.
   Workflows pin Node 22.15.0. Use a normal user shell, not a hosted/container shell.
 - SQL Server Express LocalDB. The verified project instance is
   **`ERIOS-Development`**, SQL Server 2025 Express 17.0.4025.3. Never start, alter,
