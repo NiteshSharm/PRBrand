@@ -2,6 +2,15 @@
 
 ## Dev pipeline update — 2026-12-04
 
+- The GitHub rerun reached ACR build `dt2` and correctly reported a failed API
+  image build. Azure's saved raw log shows the frontend stage completed, then
+  `dotnet restore` failed: `global.json` requests SDK `10.0.302`, while the
+  floating `mcr.microsoft.com/dotnet/sdk:10.0` image had `10.0.404` and cannot
+  roll back to the `10.0.3xx` feature band. Both Docker build stages now use
+  `sdk:10.0.302`; the public registry reports that tag and a Linux amd64
+  manifest. The verification script now rejects SDK tags that differ from
+  `global.json`; its matching and mismatched cases passed locally. API/Worker
+  image builds and runtime deployment need a GitHub rerun.
 - The latest GitHub dev run passed local verification and Azure OIDC login, then
   Azure CLI on the Windows runner crashed while streaming an ACR build log:
   cp1252 could not encode a checkmark character. The CLI exception does not

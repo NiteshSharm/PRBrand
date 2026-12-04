@@ -356,3 +356,14 @@ name-only credential cannot match the presented assertion; after the new
 credential was deployed and verified, remove the obsolete one. Keep the
 GitHub environment name `dev`. The next workflow run must confirm token
 exchange; Azure read-back alone is not a successful GitHub login.
+
+## D018 - Keep Docker build SDK in the pinned feature band
+
+Status: Dockerfiles updated; ACR rebuild pending (2026-12-04).
+
+The dev ACR API build `dt2` failed because `sdk:10.0` had advanced to SDK
+`10.0.404`, while `global.json` requires `10.0.302` with `latestPatch` within
+the `10.0.3xx` feature band. Pin both API and Worker build stages to the
+published `sdk:10.0.302` tag. The runtime base images can continue to float
+within .NET 10's runtime patch line. A new GitHub run must verify both image
+builds and the subsequent deployment.

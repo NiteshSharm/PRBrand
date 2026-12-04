@@ -198,6 +198,7 @@ try {
     $nodeVersion = Get-CheckedOutput $node @('--version')
     $npmVersion = Get-CheckedOutput $npm @('--version')
     $globalJson = Get-Content -LiteralPath (Join-Path $root 'global.json') -Raw | ConvertFrom-Json
+    & (Join-Path $root 'scripts\check-docker-sdk.ps1')
     $minimumSdk = [version]$globalJson.sdk.version
     if ($globalJson.sdk.rollForward -ne 'latestPatch' -or $globalJson.sdk.allowPrerelease -ne $false -or
         $sdk -notmatch '^\d+\.\d+\.\d+$') {
