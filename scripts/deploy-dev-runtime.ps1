@@ -89,6 +89,8 @@ try {
         # Keep the API scaled to zero until the schema migration succeeds.
         apiMinReplicas = 0
         apiMaxReplicas = [int]$config.apiMaxReplicas
+        # The schema does not exist until the migration Job has completed.
+        apiReadinessPath = '/health/live'
     }
     $parameters = [ordered]@{}
     foreach ($name in $values.Keys) { $parameters[$name] = @{ value = $values[$name] } }
@@ -129,6 +131,7 @@ try {
     if (-not $migrationPassed) { throw "Dev migration job $($execution.name) did not finish in ten minutes." }
 
     $parameters.apiMinReplicas.value = [int]$config.apiMinReplicas
+    $parameters.apiReadinessPath.value = '/health/readiness'
     $parameters.workerSchedule.value = $config.workerSchedule
     [ordered]@{
         '$schema' = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#'

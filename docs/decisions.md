@@ -367,3 +367,16 @@ the `10.0.3xx` feature band. Pin both API and Worker build stages to the
 published `sdk:10.0.302` tag. The runtime base images can continue to float
 within .NET 10's runtime patch line. A new GitHub run must verify both image
 builds and the subsequent deployment.
+
+## D019 - Probe the hosted API with its allowed host and stage SQL readiness
+
+Status: Bicep and script prepared; live deployment rerun pending (2026-12-04).
+
+The first dev runtime ARM deployment failed. Container Apps system logs showed
+HTTP 400 for liveness and readiness, then liveness restarts. The application
+accepts only its public FQDN as Host, so each HTTP probe now sends that Host
+header. During bootstrap, use `/health/live` for readiness while the schema
+does not exist; after the migration Job succeeds, switch the readiness probe
+to `/health/readiness` and require the script's external SQL readiness check.
+The two Container Apps Jobs failed provisioning with empty provider details;
+their exact cause remains unverified until a rerun or more diagnostic evidence.

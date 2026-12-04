@@ -38,6 +38,8 @@ param curatedHosts array
 param workerSchedule string
 param apiMinReplicas int
 param apiMaxReplicas int
+@allowed(['/health/live', '/health/readiness'])
+param apiReadinessPath string = '/health/readiness'
 
 var appName = 'ca-${baseName}-api-${environment}'
 var appFqdn = '${appName}.${environmentDomain}'
@@ -114,8 +116,8 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
         env: apiEnv
         resources: { cpu: json('0.5'), memory: '1Gi' }
         probes: [
-          { type: 'Liveness', httpGet: { path: '/health/live', port: 8080 }, initialDelaySeconds: 10, periodSeconds: 30 }
-          { type: 'Readiness', httpGet: { path: '/health/readiness', port: 8080 }, initialDelaySeconds: 10, periodSeconds: 30 }
+          { type: 'Liveness', httpGet: { path: '/health/live', port: 8080, httpHeaders: [{ name: 'Host', value: appFqdn }] }, initialDelaySeconds: 10, periodSeconds: 30 }
+          { type: 'Readiness', httpGet: { path: apiReadinessPath, port: 8080, httpHeaders: [{ name: 'Host', value: appFqdn }] }, initialDelaySeconds: 10, periodSeconds: 30 }
         ]
       }]
       scale: { minReplicas: apiMinReplicas, maxReplicas: apiMaxReplicas }

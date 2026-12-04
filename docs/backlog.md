@@ -2,6 +2,20 @@
 
 ## Dev pipeline update — 2026-12-04
 
+- The latest GitHub run built both images, but bootstrap ARM deployment failed
+  while provisioning the API and both jobs. Live Container Apps system events
+  showed the API image pulling and starting, followed by HTTP 400 on both
+  health probes and repeated liveness restarts. The app allows only its public
+  FQDN; Container Apps probes use the pod IP unless given a `Host` header.
+  Runtime Bicep now sets the public FQDN as the probe Host. The bootstrap
+  readiness probe uses `/health/live` until the migration Job succeeds, then
+  switches to SQL-backed `/health/readiness`. Local Bicep compilation,
+  PowerShell parsing, compiled probe inspection and live Azure validate/what-if
+  passed without applying the revised deployment. Both jobs remain in Failed
+  provisioning state with no persisted identity, image or registry fields; ARM
+  returned no specific cause and system logs yielded no job events. Their
+  behavior must be checked on the next GitHub run. No migration or readiness
+  success has been observed.
 - GitHub dev verification run `47408745960` passed 134 API and 58 provider
   tests, then failed one of 88 frontend tests. The recorded-file upload test
   checked preview URL revocation immediately after the uploaded status appeared;

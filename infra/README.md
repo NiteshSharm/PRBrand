@@ -26,8 +26,8 @@ is not stored in GitHub or this JSON file. The GitHub environment must be
 named exactly `dev` because the Azure federated credential is bound to
 `repo:NiteshSharm@14062718/PRBrand@1479233108:environment:dev`. The first
 GitHub login exposed this immutable subject; the previous name-only credential
-did not match and has been replaced. A successful GitHub login is still
-unverified.
+did not match and has been replaced. A later GitHub dev run successfully
+signed in and reached the image builds and runtime deployment.
 
 Before the first run, the owner must:
 
