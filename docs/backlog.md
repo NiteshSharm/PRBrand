@@ -2,6 +2,12 @@
 
 ## Dev pipeline update — 2026-12-04
 
+- GitHub dev verification run `47408745960` passed 134 API and 58 provider
+  tests, then failed one of 88 frontend tests. The recorded-file upload test
+  checked preview URL revocation immediately after the uploaded status appeared;
+  React cleanup can complete after that status render. The assertion now waits
+  for the expected revocation. Five focused local runs and the full 88-test
+  frontend suite passed; the GitHub deployment path still needs a rerun.
 - The GitHub rerun reached ACR build `dt2` and correctly reported a failed API
   image build. Azure's saved raw log shows the frontend stage completed, then
   `dotnet restore` failed: `global.json` requests SDK `10.0.302`, while the

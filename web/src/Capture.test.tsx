@@ -447,7 +447,7 @@ describe('audio upload, jobs, manual correction and exact resource revisions', (
     if (!(file instanceof File)) throw new Error('Expected actual recorded File')
     expect(file.name).toBe('private-voice-note.webm')
     expect(file.type).toBe('audio/webm;codecs=opus')
-    expect(revoke).toHaveBeenCalledWith('blob:synthetic-memory-only')
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:synthetic-memory-only'))
     expect(requests.some((request) => request.url.endsWith('/transcribe'))).toBe(false)
   })
 
