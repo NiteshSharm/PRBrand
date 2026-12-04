@@ -73,7 +73,7 @@ try {
         sqlServerFqdn = $sqlFqdn
         sqlDatabaseName = $config.sqlDatabase
         storageName = $config.storageAccount
-        acaSubnetPrefix = $config.acaSubnetPrefix
+        proxyTrustedNetwork = $config.proxyTrustedNetwork
         keyVaultUri = $vaultUri
         apiImage = $ApiImage
         workerImage = $WorkerImage
@@ -163,11 +163,22 @@ try {
         Start-Sleep -Seconds 10
     }
     if (-not $ready) { throw "Dev API readiness did not succeed at $appUrl/health/readiness." }
+    $sessionReady = $false
+    for ($attempt = 0; $attempt -lt 12; $attempt++) {
+        try {
+            $session = Invoke-RestMethod -Uri "$appUrl/api/session" -TimeoutSec 10
+            if (-not [string]::IsNullOrWhiteSpace($session.data.csrfToken)) { $sessionReady = $true; break }
+        } catch {
+            # A new revision may still be starting; the session check must pass before reporting success.
+        }
+        Start-Sleep -Seconds 5
+    }
+    if (-not $sessionReady) { throw "Dev API session and antiforgery token did not succeed at $appUrl/api/session." }
     $page = Invoke-WebRequest -Uri $appUrl -TimeoutSec 15
     if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'id="root"') {
         throw "Dev web application did not serve its root page at $appUrl."
     }
-    Write-Output "Dev runtime and migration succeeded; SQL readiness and the web root passed at $appUrl."
+    Write-Output "Dev runtime and migration succeeded; SQL readiness, session and the web root passed at $appUrl."
 }
 finally {
     if (Test-Path -LiteralPath $parameterFile -PathType Leaf) {

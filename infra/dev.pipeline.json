@@ -23,6 +23,7 @@
   "modelEndpoint": "https://ai-foundry-branding.openai.azure.com/",
   "modelDeployment": "gpt-6.1-sol",
   "acaSubnetPrefix": "10.90.0.0/23",
+  "proxyTrustedNetwork": "100.100.0.0/16",
   "apiMinReplicas": 1,
   "apiMaxReplicas": 2,
   "workerSchedule": "*/5 * * * *",

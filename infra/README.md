@@ -18,7 +18,8 @@ gate, builds immutable API and Worker images in the existing ACR, validates
 and previews the runtime Bicep, deploys with the API at zero replicas, runs
 the SQL migration Job while the Worker is on a once-yearly bootstrap schedule,
 then enables the normal Worker schedule, scales the API and checks SQL readiness
-and the served web root.
+and the served web root. It also checks `/api/session` returns an antiforgery
+token, which the web app needs before it can load the workspace.
 
 No additional GitHub Actions variable or secret is required for Azure login.
 The OIDC client secret remains in Key Vault as `branding-app-secret`; its value
@@ -76,6 +77,13 @@ group, Foundry account and Speech account retain their owner-selected names.
 
 Dev and prod have separate VNets (`10.90.0.0/16` and `10.91.0.0/16`). The
 Container Apps subnet and private-endpoint subnet are explicit parameters.
+`proxyTrustedNetwork` is a separate runtime parameter for the immediate
+Container Apps ingress proxy. In the live dev container, TCP connections to
+port 8080 arrived from `100.100.0.22` and `100.100.0.45`, outside the
+`10.90.0.0/23` delegated subnet. Dev therefore uses `100.100.0.0/16` in
+`dev.pipeline.json` and the example parameter file. Confirm the observed
+proxy range for each new environment before enabling its runtime; Azure does
+not publish this address range as a fixed Container Apps contract.
 Check these ranges against any network you intend to peer or reach by VPN.
 Dev uses a serverless SQL database; the manual example permits API
 scale-to-zero, while the GitHub workflow scales to one replica after migration.

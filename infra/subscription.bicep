@@ -20,6 +20,8 @@ param sqlAdminObjectId string
 param sqlAdminName string
 param vnetAddressPrefix string
 param acaSubnetPrefix string
+@description('Immediate Container Apps ingress proxy CIDR for runtime deployments. Determine from the deployed environment.')
+param proxyTrustedNetwork string = ''
 param privateEndpointSubnetPrefix string
 param sqlDatabaseSkuName string
 param sqlServerless bool
@@ -68,6 +70,7 @@ module workloadResources './main.bicep' = {
     sqlAdminName: sqlAdminName
     vnetAddressPrefix: vnetAddressPrefix
     acaSubnetPrefix: acaSubnetPrefix
+    proxyTrustedNetwork: proxyTrustedNetwork
     privateEndpointSubnetPrefix: privateEndpointSubnetPrefix
     sqlDatabaseSkuName: sqlDatabaseSkuName
     sqlServerless: sqlServerless

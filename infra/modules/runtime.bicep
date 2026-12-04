@@ -16,7 +16,9 @@ param migrationIdentityClientId string
 param sqlServerFqdn string
 param sqlDatabaseName string
 param storageName string
-param acaSubnetPrefix string
+@description('CIDR of the immediate Container Apps ingress proxy as observed by the API, not the delegated ACA VNet subnet.')
+@minLength(9)
+param proxyTrustedNetwork string
 param keyVaultUri string
 @minLength(1)
 param apiImage string
@@ -83,7 +85,7 @@ var apiEnv = concat(apiCommon, feedHosts, [
   { name: 'DataProtection__BlobUri', value: 'https://${storageName}.blob.${az.environment().suffixes.storage}/dpkeys/keys.xml' }
   { name: 'DataProtection__KeyVaultKeyId', value: '${keyVaultUri}keys/data-protection' }
   { name: 'DataProtection__AllowUnencryptedKeysForDevelopment', value: environment == 'dev' ? 'true' : 'false' }
-  { name: 'Proxy__TrustedNetwork', value: acaSubnetPrefix }
+  { name: 'Proxy__TrustedNetwork', value: proxyTrustedNetwork }
   { name: 'Oidc__Authority', value: oidcAuthority }
   { name: 'Oidc__ClientId', value: oidcClientId }
   { name: 'Oidc__ClientSecret', secretRef: 'oidc-client-secret' }

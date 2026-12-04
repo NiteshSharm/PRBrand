@@ -1,5 +1,27 @@
 # Delivery log and release backlog
 
+## Dev session failure — 2026-12-05
+
+- The live dev API revision and migration Job succeeded. External
+  `/health/live` and `/health/readiness` returned 200, but `/api/session`
+  returned 500 and the app could not load its workspace. Console logs
+  reported `InvalidOperationException` for the failed request. The session
+  handler first creates an antiforgery token; ASP.NET Core rejects this with
+  that exception when its secure-cookie policy sees plain HTTP. Container
+  Apps terminates HTTPS at ingress and forwards the original scheme. The
+  container TCP table showed ingress peers `100.100.0.22` and
+  `100.100.0.45`, while the app trusted only `10.90.0.0/23`, the delegated
+  ACA VNet subnet. The runtime Bicep now has a distinct
+  `proxyTrustedNetwork` value, set to `100.100.0.0/16` for dev. This is a
+  diagnosis from request flow and observed peer addresses, not a captured
+  stack trace. The dev workflow must be rerun and `/api/session` must return
+  a CSRF token before the live issue is considered fixed. The deployment
+  script now fails if that check does not pass. Prod proxy addresses are
+  unverified and must be observed before prod runtime deployment. Local Bicep
+  compilation and PowerShell parsing passed. Azure group validate succeeded;
+  what-if predicted three runtime resources to deploy and 31 existing
+  resources to ignore. The preview did not apply any changes.
+
 ## Dev pipeline update — 2026-12-04
 
 - The latest GitHub run built both images, but bootstrap ARM deployment failed

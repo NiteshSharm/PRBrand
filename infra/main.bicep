@@ -24,6 +24,8 @@ param sqlAdminName string
 @description('Non-overlapping address ranges for this environment.')
 param vnetAddressPrefix string
 param acaSubnetPrefix string
+@description('Immediate Container Apps ingress proxy CIDR. Required when deploying the runtime; this can differ from the ACA VNet subnet.')
+param proxyTrustedNetwork string = ''
 param privateEndpointSubnetPrefix string
 param sqlDatabaseSkuName string
 param sqlServerless bool
@@ -164,7 +166,7 @@ module runtime './modules/runtime.bicep' = if (deployRuntime) {
     sqlServerFqdn: foundation.outputs.sqlServerFqdn
     sqlDatabaseName: foundation.outputs.sqlDatabaseName
     storageName: storageName
-    acaSubnetPrefix: acaSubnetPrefix
+    proxyTrustedNetwork: proxyTrustedNetwork
     keyVaultUri: foundation.outputs.keyVaultUri
     apiImage: apiImage
     workerImage: workerImage

@@ -380,3 +380,18 @@ does not exist; after the migration Job succeeds, switch the readiness probe
 to `/health/readiness` and require the script's external SQL readiness check.
 The two Container Apps Jobs failed provisioning with empty provider details;
 their exact cause remains unverified until a rerun or more diagnostic evidence.
+
+## D020 - Trust the observed Container Apps ingress proxy for HTTPS forwarding
+
+Status: dev Bicep prepared; live rerun pending (2026-12-05).
+
+The delegated Container Apps VNet subnet is not necessarily the source address
+seen by the API. In the live dev container, ingress connections to port 8080
+came from `100.100.0.22` and `100.100.0.45`, outside the configured
+`10.90.0.0/23` trusted range. Use a separate `proxyTrustedNetwork` parameter,
+set to `100.100.0.0/16` for this dev environment, to accept forwarded HTTPS
+from the observed ingress range. Keep ASP.NET Core's known-network check;
+do not trust arbitrary forwarded headers. The observed range is not a published
+Azure guarantee, so confirm it for other environments. The deployment gate
+must request `/api/session` and receive a CSRF token before reporting success.
+The live 500 fix remains unverified until the next dev pipeline run.

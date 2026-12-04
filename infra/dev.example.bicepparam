@@ -12,6 +12,7 @@ param sqlAdminName = 'erio-dev-sql-admins'
 
 param vnetAddressPrefix = '10.90.0.0/16'
 param acaSubnetPrefix = '10.90.0.0/23'
+param proxyTrustedNetwork = '100.100.0.0/16'
 param privateEndpointSubnetPrefix = '10.90.2.0/27'
 param sqlDatabaseSkuName = 'GP_S_Gen5_1'
 param sqlServerless = true
