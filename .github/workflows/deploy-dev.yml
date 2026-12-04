@@ -82,12 +82,14 @@ jobs:
         run: az bicep install --version v0.49.2
       - name: Build both images once in ACR and resolve immutable digests
         id: images
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           $config = Get-Content -LiteralPath infra/dev.pipeline.json -Raw | ConvertFrom-Json
           $tag = "$($env:GITHUB_SHA)-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
-          az acr build --registry $config.registry --file Dockerfile.api --image "erio-api:$tag" . --only-show-errors
+          az acr build --registry $config.registry --file Dockerfile.api --image "erio-api:$tag" . --no-logs --query '{runId:runId,status:status}' -o json --only-show-errors
           if ($LASTEXITCODE -ne 0) { throw 'API ACR build failed.' }
-          az acr build --registry $config.registry --file Dockerfile.worker --image "erio-worker:$tag" . --only-show-errors
+          az acr build --registry $config.registry --file Dockerfile.worker --image "erio-worker:$tag" . --no-logs --query '{runId:runId,status:status}' -o json --only-show-errors
           if ($LASTEXITCODE -ne 0) { throw 'Worker ACR build failed.' }
           $apiDigest = (az acr manifest show-metadata -r $config.registry -n "erio-api:$tag" --query digest -o tsv --only-show-errors | Out-String).Trim()
           if ($LASTEXITCODE -ne 0 -or $apiDigest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'API digest lookup failed.' }

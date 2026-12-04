@@ -1,5 +1,16 @@
 # Delivery log and release backlog
 
+## Dev pipeline update — 2026-12-04
+
+- The latest GitHub dev run passed local verification and Azure OIDC login, then
+  Azure CLI on the Windows runner crashed while streaming an ACR build log:
+  cp1252 could not encode a checkmark character. The CLI exception does not
+  establish whether the remote API build eventually succeeded. The workflow now
+  uses `az acr build --no-logs` for API and Worker; Azure CLI polls each run and
+  fails on an unsuccessful terminal status before resolving image digests. The
+  step also sets `PYTHONIOENCODING=utf-8`. Local YAML and PowerShell parsing
+  passed; the corrected ACR and runtime deployment path need a GitHub rerun.
+
 ## Dev infrastructure update — through 2026-12-02
 
 - The GitHub dev deploy run reached `azure/login` but Entra rejected its OIDC
