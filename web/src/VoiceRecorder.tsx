@@ -6,9 +6,11 @@ const maximumSeconds = 300
 
 export function VoiceRecorder({
   onRecorded,
+  onStart,
   disabled = false,
 }: {
   onRecorded: (file: File) => void
+  onStart?: () => void
   disabled?: boolean
 }) {
   const [consent, setConsent] = useState(false)
@@ -61,6 +63,7 @@ export function VoiceRecorder({
 
   async function start() {
     if (!available || !consent || disabled || state === 'requesting') return
+    onStart?.()
     setError('')
     setState('requesting')
     setPreview('')

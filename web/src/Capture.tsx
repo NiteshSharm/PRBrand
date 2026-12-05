@@ -38,11 +38,13 @@ export function CapturePage({
   scope,
   providers,
   navigate,
+  onWebsiteReference,
 }: {
   executive: ExecutiveDto
   scope: Scope
   providers: ProviderDto[]
   navigate: (page: EditorialPage) => void
+  onWebsiteReference?: ((url: string) => void) | undefined
 }) {
   return (
     <>
@@ -57,6 +59,7 @@ export function CapturePage({
           scope={scope}
           providers={providers}
           onLibrary={() => navigate('library')}
+          onWebsiteReference={executive.capabilities.draft ? onWebsiteReference : undefined}
         />
       ) : (
         <Notice>
@@ -77,11 +80,13 @@ function PrivateCapture({
   scope,
   providers,
   onLibrary,
+  onWebsiteReference,
 }: {
   executive: ExecutiveDto
   scope: Scope
   providers: ProviderDto[]
   onLibrary: () => void
+  onWebsiteReference?: ((url: string) => void) | undefined
 }) {
   const [method, setMethod] = useState<CaptureMethod>('interview')
   const [denial, setDenial] = useState<unknown>(null)
@@ -153,7 +158,12 @@ function PrivateCapture({
         ))}
       </div>
       {method === 'interview' && (
-        <InterviewCapture scope={scope} onDenied={setDenial} onLibrary={onLibrary} />
+        <InterviewCapture
+          scope={scope}
+          onDenied={setDenial}
+          onLibrary={onLibrary}
+          onWebsiteReference={onWebsiteReference}
+        />
       )}
       {method === 'audio' && (
         <RecordingCapture scope={scope} onDenied={setDenial} onLibrary={onLibrary} />
@@ -174,10 +184,12 @@ function InterviewCapture({
   scope,
   onDenied,
   onLibrary,
+  onWebsiteReference,
 }: {
   scope: Scope
   onDenied: CaptureDenial
   onLibrary: () => void
+  onWebsiteReference?: ((url: string) => void) | undefined
 }) {
   const load = useCallback(
     (signal: AbortSignal) => api.interviews(scope, signal),
@@ -286,6 +298,7 @@ function InterviewCapture({
           onLibrary={onLibrary}
           refreshing={task.busy}
           onAccepted={refresh}
+          onWebsiteReference={onWebsiteReference}
         />
       )}
     </section>
@@ -300,6 +313,7 @@ function InterviewReview({
   onLibrary,
   refreshing,
   onAccepted,
+  onWebsiteReference,
 }: {
   interview: InterviewDto
   scope: Scope
@@ -308,6 +322,7 @@ function InterviewReview({
   onLibrary: () => void
   refreshing: boolean
   onAccepted: () => void
+  onWebsiteReference?: ((url: string) => void) | undefined
 }) {
   const [answer, setAnswer] = useState('')
   const task = useCaptureTask(onDenied)
@@ -318,6 +333,22 @@ function InterviewReview({
   const questionIndex = Number(interview.currentQuestionIndex)
   const validIndex = Number.isSafeInteger(questionIndex) && questionIndex >= 0
   const question = validIndex ? interview.questions[questionIndex] : undefined
+  const referencedUrls = [
+    ...new Set(
+      interview.turns.flatMap((turn) =>
+        (turn.answer.match(/https?:\/\/[^\s<>"']+/g) ?? [])
+          .map((value) => value.replace(/[.,;:!?)]*$/, ''))
+          .filter((value) => {
+            try {
+              const url = new URL(value)
+              return url.protocol === 'https:' && !url.username && !url.password
+            } catch {
+              return false
+            }
+          }),
+      ),
+    ),
+  ].slice(0, 5)
   const busy = task.busy || refreshing
   useUnsavedWarning(!!answer)
   function state(action: 'pause' | 'resume' | 'complete') {
@@ -373,6 +404,29 @@ function InterviewReview({
         Provider: {interview.provider} · Private interview {interview.id}
       </p>
       <TaskFeedback {...task} />
+      {referencedUrls.length > 0 && (
+        <Notice>
+          <strong>Websites mentioned in saved answers</strong>
+          <p>
+            These links remain references. Intelligence can import an approved website as a
+            separate, attributed source after an editor reviews it.
+          </p>
+          {referencedUrls.map((url) => (
+            <div key={url} className="actions">
+              <span>{new URL(url).hostname}</span>
+              {onWebsiteReference && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => onWebsiteReference(url)}
+                >
+                  Add in Intelligence →
+                </button>
+              )}
+            </div>
+          ))}
+        </Notice>
+      )}
       {alreadyAccepted ? (
         <AcceptedCapture insight={null} onLibrary={onLibrary} />
       ) : completed ? (

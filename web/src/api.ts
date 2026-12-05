@@ -41,6 +41,7 @@ export type ExecutiveCapabilitiesDto = Schema<'ExecutiveCapabilitiesDto'>
 export type ExecutiveDto = Schema<'ExecutiveDto'>
 export type CreateExecutiveRequest = Schema<'CreateExecutiveRequest'>
 export type UpdateExecutiveRequest = Schema<'UpdateExecutiveRequest'>
+export type ProfileDictationDto = Schema<'ProfileDictationDto'>
 export type OrganizationDto = Schema<'OrganizationDto'>
 export type CreateOrganizationRequest = Schema<'CreateOrganizationRequest'>
 export type CreateWorkspaceRequest = Schema<'CreateWorkspaceRequest'>
@@ -275,6 +276,17 @@ export class EditorialApi {
     return this.request<ExecutiveDto>(`${workspacePath(workspaceId)}/executives`, {
       method: 'POST',
       body,
+    })
+  }
+  dictateProfile(workspaceId: string, file: File, locale: string, signal?: AbortSignal) {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('locale', locale)
+    body.append('consentToProcessing', 'true')
+    return this.request<ProfileDictationDto>(`${workspacePath(workspaceId)}/profile-dictation`, {
+      method: 'POST',
+      body,
+      signal,
     })
   }
   updateExecutive(scope: Scope, body: UpdateExecutiveRequest) {

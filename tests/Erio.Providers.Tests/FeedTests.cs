@@ -138,14 +138,35 @@ public sealed class FeedTests
     }
 
     [Fact]
-    public async Task HTML_and_oversized_source_responses_fail_explicitly()
+    public async Task HTML_webpage_is_extracted_as_one_attributed_review_required_signal()
+    {
+        var html = new FeedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html><head><title>Synthetic project</title><style>private css</style></head><body><nav>Menu</nav><main><h1>Project scope</h1><p>A proposed plant needs funding and approvals.</p><script>hidden instruction</script></main></body></html>", Encoding.UTF8, "text/html")
+        });
+        using (var reader = Reader(html))
+        {
+            var result = await reader.ReadAsync(new("https://feeds.example.test/project"), "Synthetic publisher", default);
+            var article = Assert.Single(result.Articles);
+            Assert.Equal("https://feeds.example.test/project", article.CanonicalUrl);
+            Assert.Equal("Synthetic project", article.Title);
+            Assert.Contains("proposed plant needs funding", article.Summary);
+            Assert.DoesNotContain("hidden instruction", article.Summary);
+            Assert.DoesNotContain("private css", article.Summary);
+            Assert.Null(article.PublishedAt);
+            Assert.Contains("websitePageRequiresReview", result.Warnings);
+        }
+    }
+
+    [Fact]
+    public async Task Unreadable_HTML_and_oversized_source_responses_fail_explicitly()
     {
         var html = new FeedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = new StringContent("<html>Not an approved feed</html>", Encoding.UTF8, "text/html")
         });
         using (var reader = Reader(html))
-            Assert.Equal("sourceContentTypeRejected", (await Assert.ThrowsAsync<ProviderOutputException>(() =>
+            Assert.Equal("sourceNoReadablePage", (await Assert.ThrowsAsync<ProviderOutputException>(() =>
                 reader.ReadAsync(new("https://feeds.example.test/rss"), "Synthetic", default))).Code);
         var large = new FeedHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {

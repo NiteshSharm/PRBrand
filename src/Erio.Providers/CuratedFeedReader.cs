@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using HtmlAgilityPack;
 
 namespace Erio.Providers;
 
@@ -50,7 +51,7 @@ public sealed class CuratedFeedReader : ICuratedFeedReader, IDisposable
             {
                 _policy.ValidateUri(current);
                 using var request = new HttpRequestMessage(HttpMethod.Get, current);
-                request.Headers.Accept.ParseAdd("application/rss+xml, application/atom+xml, application/xml, text/xml");
+                request.Headers.Accept.ParseAdd("application/rss+xml, application/atom+xml, application/xml, text/xml, text/html");
                 request.Headers.UserAgent.ParseAdd("ErioCuratedReader/1.0");
                 using var response = await _http.SendAsync(
                     request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
@@ -67,7 +68,7 @@ public sealed class CuratedFeedReader : ICuratedFeedReader, IDisposable
                     throw new ProviderFailureException(
                         "sourceHttp" + status, status == 429 || status >= 500);
                 var mediaType = response.Content.Headers.ContentType?.MediaType;
-                if (mediaType is not ("application/rss+xml" or "application/atom+xml" or "application/xml" or "text/xml"))
+                if (mediaType is not ("application/rss+xml" or "application/atom+xml" or "application/xml" or "text/xml" or "text/html"))
                     throw new ProviderOutputException("sourceContentTypeRejected");
                 const int maximumBytes = 2 * 1024 * 1024;
                 if (response.Content.Headers.ContentLength > maximumBytes)
@@ -83,7 +84,7 @@ public sealed class CuratedFeedReader : ICuratedFeedReader, IDisposable
                     await body.WriteAsync(bytes.AsMemory(0, read), timeout.Token);
                 }
                 body.Position = 0;
-                return Parse(body, current, publisher);
+                return mediaType == "text/html" ? ParseHtml(body, current, publisher) : Parse(body, current, publisher);
             }
             throw new ProviderFailureException("sourceRedirectLimit");
         }
@@ -155,6 +156,32 @@ public sealed class CuratedFeedReader : ICuratedFeedReader, IDisposable
         {
             throw new ProviderOutputException("invalidFeedXml");
         }
+    }
+
+    internal static FeedResult ParseHtml(Stream html, Uri source, string publisher)
+    {
+        var document = new HtmlDocument { OptionFixNestedTags = true };
+        document.Load(html, System.Text.Encoding.UTF8);
+        var title = HtmlEntity.DeEntitize(document.DocumentNode.SelectSingleNode("//title")?.InnerText ??
+            document.DocumentNode.SelectSingleNode("//h1")?.InnerText ?? "").Trim();
+        var content = document.DocumentNode.SelectSingleNode("//main") ??
+            document.DocumentNode.SelectSingleNode("//article") ??
+            document.DocumentNode.SelectSingleNode("//body");
+        if (content is null || string.IsNullOrWhiteSpace(title))
+            throw new ProviderOutputException("sourceNoReadablePage");
+        foreach (var node in content.SelectNodes(".//script|.//style|.//noscript|.//svg|.//nav|.//footer|.//form")?.ToArray() ?? [])
+            node.Remove();
+        var text = string.Join(" ", content.DescendantsAndSelf()
+            .Where(node => node.NodeType == HtmlNodeType.Text)
+            .Select(node => HtmlEntity.DeEntitize(node.InnerText).Trim())
+            .Where(value => value.Length > 0));
+        text = Regex.Replace(text, @"\s+", " ", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)).Trim();
+        if (text.Length < 20) throw new ProviderOutputException("sourceNoReadablePage");
+        var warnings = new List<string> { "publicationDateUnknown", "websitePageRequiresReview" };
+        if (title.Length > 300 || text.Length > 4000) warnings.Add("pageTextTruncated");
+        return new FeedResult(
+            [new FeedArticle(CanonicalUrl(source), ProviderText.Limit(title, 300),
+                ProviderText.Limit(text, 4000), publisher, null)], warnings);
     }
 
     public static string CanonicalUrl(Uri url)

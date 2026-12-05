@@ -1,31 +1,34 @@
-using System.ClientModel;
-using System.ClientModel.Primitives;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
-using Azure.AI.OpenAI;
 using Azure.Core;
 using Azure.Identity;
 using Erio.Contracts;
-using OpenAI.Chat;
 
 namespace Erio.Providers;
 
 public sealed class AzureFoundryGenerator : IEditorialGenerator, IInterviewAssistant
 {
-    private readonly ChatClient _client;
+    private static readonly HttpClient SharedHttpClient = ProviderHttpClients.Create();
+    private readonly HttpClient _httpClient;
+    private readonly Uri _chatEndpoint;
+    private readonly TokenCredential _credential;
     private const string PublicPrompt = "public-editorial-v1";
     private const string InternalPrompt = "internal-reference-v1";
 
     public AzureFoundryGenerator(Uri endpoint, string deployment, TokenCredential credential)
+        : this(endpoint, deployment, credential, SharedHttpClient) { }
+
+    internal AzureFoundryGenerator(Uri endpoint, string deployment, TokenCredential credential, HttpClient httpClient)
     {
         ProviderEndpoints.RequireAzureEndpoint(endpoint, ".openai.azure.com");
         if (string.IsNullOrWhiteSpace(deployment))
             throw new ProviderFailureException("foundryNotConfigured");
-        var options = new AzureOpenAIClientOptions
-        {
-            RetryPolicy = new ClientRetryPolicy(0),
-            NetworkTimeout = TimeSpan.FromSeconds(90)
-        };
-        _client = new AzureOpenAIClient(endpoint, credential, options).GetChatClient(deployment);
+        _chatEndpoint = new Uri(endpoint,
+            $"openai/deployments/{Uri.EscapeDataString(deployment)}/chat/completions?api-version=2024-10-21");
+        _credential = credential;
+        _httpClient = httpClient;
     }
 
     public async Task<GeneratedDraft> RevisePublicAsync(
@@ -160,28 +163,44 @@ public sealed class AzureFoundryGenerator : IEditorialGenerator, IInterviewAssis
     {
         try
         {
-            var result = await _client.CompleteChatAsync(
-                [new SystemChatMessage(system), new UserChatMessage(data)],
-                new ChatCompletionOptions
+            var token = await _credential.GetTokenAsync(
+                new TokenRequestContext(["https://cognitiveservices.azure.com/.default"]), cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post, _chatEndpoint);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+            using var format = JsonDocument.Parse(schema, new JsonDocumentOptions { MaxDepth = 32 });
+            var body = JsonSerializer.Serialize(new
+            {
+                messages = new[] { new { role = "system", content = system }, new { role = "user", content = data } },
+                max_completion_tokens = 5000,
+                response_format = new
                 {
-                    MaxOutputTokenCount = 5000,
-                    ResponseFormat = ChatResponseFormat.CreateJsonSchemaFormat(
-                        "editorial_response", BinaryData.FromString(schema), jsonSchemaIsStrict: true)
-                }, cancellationToken);
-            var completion = result.Value;
-            if (completion.FinishReason != ChatFinishReason.Stop ||
-                completion.Content.Count != 1 || string.IsNullOrWhiteSpace(completion.Content[0].Text) ||
-                completion.Usage is null)
+                    type = "json_schema",
+                    json_schema = new { name = "editorial_response", strict = true, schema = format.RootElement }
+                }
+            });
+            request.Content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(90));
+            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+                throw new ProviderFailureException("foundryHttp" + (int)response.StatusCode,
+                    response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500,
+                    (int)response.StatusCode >= 500);
+            using var result = await ProviderHttp.ReadJsonAsync(response, 1024 * 1024, timeout.Token);
+            var root = result.RootElement;
+            if (!root.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array ||
+                choices.GetArrayLength() != 1 ||
+                !choices[0].TryGetProperty("finish_reason", out var reason) || reason.GetString() != "stop" ||
+                !choices[0].TryGetProperty("message", out var message) ||
+                !message.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(content.GetString()) ||
+                !root.TryGetProperty("model", out var model) || model.ValueKind != JsonValueKind.String ||
+                !root.TryGetProperty("usage", out var usage) ||
+                !usage.TryGetProperty("prompt_tokens", out var input) || !input.TryGetInt32(out var inputTokens) ||
+                !usage.TryGetProperty("completion_tokens", out var output) || !output.TryGetInt32(out var outputTokens))
                 throw new ProviderOutputException("incompleteGeneration");
             return new CompletionOutput(
-                completion.Content[0].Text, completion.Model,
-                completion.Usage.InputTokenCount, completion.Usage.OutputTokenCount);
-        }
-        catch (ClientResultException exception)
-        {
-            throw new ProviderFailureException(
-                "foundryHttp" + exception.Status,
-                exception.Status is 429 or >= 500, exception.Status is 0 or >= 500);
+                content.GetString()!, model.GetString()!, inputTokens, outputTokens);
         }
         catch (AuthenticationFailedException)
         {
@@ -191,9 +210,17 @@ public sealed class AzureFoundryGenerator : IEditorialGenerator, IInterviewAssis
         {
             throw new ProviderFailureException("foundryTransportFailed", outcomeUncertain: true);
         }
+        catch (IOException)
+        {
+            throw new ProviderFailureException("foundryResponseReadFailed", outcomeUncertain: true);
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ProviderFailureException("foundryTimedOut", outcomeUncertain: true);
+        }
+        catch (JsonException)
+        {
+            throw new ProviderOutputException("invalidFoundryJson");
         }
     }
 

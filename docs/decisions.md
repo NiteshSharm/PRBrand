@@ -395,3 +395,23 @@ do not trust arbitrary forwarded headers. The observed range is not a published
 Azure guarantee, so confirm it for other environments. The deployment gate
 must request `/api/session` and receive a CSRF token before reporting success.
 The live 500 fix remains unverified until the next dev pipeline run.
+
+## D021 - Separate spoken intake, interview AI and website evidence
+
+Status: implemented locally; dev deployment and live end-to-end checks pending
+(2026-12-05).
+
+Profile creation now offers consented Speech transcription into a selected field,
+with human review before saving. It uses the existing Speech account and never
+stores this short recording as a profile artifact. The existing Foundry deployment
+can handle interview follow-ups and extraction; the adapter now sends
+`max_completion_tokens`, which the deployed model accepts, in place of its
+rejected `max_tokens` request. No second model is required for this workflow.
+
+An HTTPS URL mentioned in an interview stays private interview text until an
+authorized editor explicitly adds it in Intelligence. The dev curated-host list
+contains `www.haritikagroup.com` at the user's request. An approved webpage is
+read through the bounded curated reader as one attributed signal with unknown
+publication date and review warnings. It does not become an executive opinion
+or automatically public evidence. Live Speech, Foundry, site ingestion and the
+updated UI still require a GitHub dev deployment and smoke check.

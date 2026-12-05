@@ -233,6 +233,41 @@ describe('private Capture authorization and navigation', () => {
 })
 
 describe('guided interview with explicit private acceptance', () => {
+  it('offers saved HTTPS references to Intelligence without fetching them from Capture', async () => {
+    const user = userEvent.setup({ delay: null })
+    const onWebsiteReference = vi.fn()
+    const requests = serve((request) => {
+      if (request.url === `${executivePath}/interviews`)
+        return json([
+          {
+            ...completedInterview,
+            turns: [
+              {
+                questionIndex: 0,
+                question: 'Reference?',
+                answer: 'See https://www.haritikagroup.com/ for background.',
+              },
+            ],
+          },
+        ])
+      return undefined
+    })
+    await api.session()
+    render(
+      <CapturePage
+        executive={executive}
+        scope={scope}
+        providers={[]}
+        navigate={vi.fn()}
+        onWebsiteReference={onWebsiteReference}
+      />,
+    )
+    await user.selectOptions(await screen.findByLabelText('Saved private interview'), interview.id)
+    await user.click(await screen.findByRole('button', { name: 'Add in Intelligence →' }))
+    expect(onWebsiteReference).toHaveBeenCalledWith('https://www.haritikagroup.com/')
+    expect(requests.every((request) => request.url.startsWith('/api/'))).toBe(true)
+  })
+
   it('saves before advancing, follows dynamic questions, persists pause/resume, then accepts only the corrected transcript', async () => {
     const user = userEvent.setup({ delay: null })
     const firstTurn = deferred<Response>()

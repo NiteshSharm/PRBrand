@@ -121,6 +121,13 @@ bad/truncated entries. Unknown publication dates remain null, not ingestion time
 masquerading as publication time. The application still owns durable scheduling,
 deduplication, source-quality controls and tenant-isolated matching.
 
+For a configured `text/html` source, the same reader extracts plain text from
+`main`, `article` or `body`, removes scripts, styles, navigation, footers and
+forms, and returns one attributed article. Text is capped at 4,000 characters,
+its date remains unknown, and warnings require review. Linked resources are not
+fetched. Interview URLs are references only; source creation, enabling and
+running remain separately authorized actions in Intelligence.
+
 ## Checks actually run
 
 `dotnet test tests\Erio.Providers.Tests\Erio.Providers.Tests.csproj --nologo --verbosity minimal`

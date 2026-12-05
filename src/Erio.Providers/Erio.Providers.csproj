@@ -9,9 +9,9 @@
     <InternalsVisibleTo Include="Erio.Providers.Tests" />
     <ProjectReference Include="..\Erio.Contracts\Erio.Contracts.csproj" />
     <ProjectReference Include="..\Erio.Ports\Erio.Ports.csproj" />
-    <PackageReference Include="Azure.AI.OpenAI" Version="2.1.0" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageReference Include="Azure.Storage.Queues" Version="12.28.2" />
+    <PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
   </ItemGroup>
 </Project>

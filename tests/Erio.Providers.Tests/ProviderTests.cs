@@ -188,6 +188,30 @@ public sealed class ProviderTests
     }
 
     [Fact]
+    public async Task Foundry_uses_model_supported_completion_limit_for_structured_interview_followup()
+    {
+        var handler = new StubHandler(async (request, token) =>
+        {
+            Assert.Equal("https://foundry-fixture.openai.azure.com/openai/deployments/gpt-6.1-sol/chat/completions?api-version=2024-10-21",
+                request.RequestUri!.AbsoluteUri);
+            Assert.Equal("Bearer", request.Headers.Authorization!.Scheme);
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+            Assert.Equal(5000, body.RootElement.GetProperty("max_completion_tokens").GetInt32());
+            Assert.False(body.RootElement.TryGetProperty("max_tokens", out _));
+            Assert.True(body.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("strict").GetBoolean());
+            return JsonResponse("""
+                {"model":"gpt-6.1-sol","choices":[{"finish_reason":"stop","message":{"content":"{\"question\":\"What firsthand example illustrates that?\"}"}}],"usage":{"prompt_tokens":12,"completion_tokens":9}}
+                """);
+        });
+        using var http = new HttpClient(handler);
+        var foundry = new AzureFoundryGenerator(new Uri("https://foundry-fixture.openai.azure.com/"),
+            "gpt-6.1-sol", new FakeCredential(), http);
+        Assert.Equal("What firsthand example illustrates that?",
+            await foundry.FollowUpAsync("Who matters?", "Synthetic leaders.", default));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Fact]
     public async Task Buffer_creation_is_hardcoded_to_draft_only_and_checks_the_exact_result()
     {
         const string text = "Synthetic exact approved text.";

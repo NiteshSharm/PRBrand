@@ -40,6 +40,7 @@ public sealed record CreateExecutiveRequest(
 public sealed record UpdateExecutiveRequest(
     int ExpectedVersion, string Name, string Title, string Audience,
     string Positioning, string SensitiveTopics, string Examples);
+public sealed record ProfileDictationDto(string Transcript);
 
 public sealed record InsightDto(
     Guid Id, Guid ExecutiveId, string Text, string Speaker, string Context,

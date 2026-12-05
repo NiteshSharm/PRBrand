@@ -1,9 +1,12 @@
 using Erio.Api.Auth;
 using Erio.Application;
 using Erio.Application.Generation;
+using Erio.Application.Capture;
 using Erio.Contracts;
+using Erio.Ports;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http.Features;
 
 namespace Erio.Api.Endpoints;
 
@@ -20,6 +23,10 @@ internal static class EditorialEndpoints
             Reply(s.ExecutivesAsync(h.Actor(), workspaceId, ct)));
         w.MapPost("/executives", (Guid workspaceId, CreateExecutiveRequest r, HttpContext h, EditorialService s, CancellationToken ct) =>
             Reply(s.CreateExecutiveAsync(h.Actor(), workspaceId, r, ct)));
+        w.MapPost("/profile-dictation", DictateProfileAsync)
+            .WithMetadata(new ProfileDictationUploadMetadata(), new RequestSizeLimitAttribute(AudioValidation.MaximumRequestBytes))
+            .Accepts<RecordingUploadForm>("multipart/form-data")
+            .Produces<ApiResponse<ProfileDictationDto>>();
         w.MapGet("/audit", (Guid workspaceId, HttpContext h, EditorialService s, CancellationToken ct) => Reply(s.AuditAsync(h.Actor(), workspaceId, ct)));
         var e = w.MapGroup("/executives/{executiveId:guid}");
         e.MapPut("", (Guid workspaceId, Guid executiveId, UpdateExecutiveRequest r, HttpContext h, EditorialService s, CancellationToken ct) =>
@@ -82,5 +89,60 @@ internal static class EditorialEndpoints
                 throw EditorialException.Invalid("Idempotency-Key must be a UUID in canonical hyphenated form.");
             return Reply(s.ExportAsync(h.Actor(), workspaceId, executiveId, id, key, r, ct));
         });
+    }
+
+    private static async Task<Ok<ApiResponse<ProfileDictationDto>>> DictateProfileAsync(
+        Guid workspaceId, HttpContext h, WorkspaceGate gate, CaptureRuntime runtime,
+        ISpeechTranscriber speech, CancellationToken ct)
+    {
+        // The upload guard authorizes before form buffering. Recheck here and
+        // after the external provider call so revoked access cannot return text.
+        var actor = h.Actor();
+        await gate.RunAsync(actor.AccountId, workspaceId, null, Capability.Admin,
+            _ => Task.FromResult(true), ct);
+        runtime.Speech.Require("speech");
+        if (!h.Request.HasFormContentType ||
+            h.Request.ContentType?.StartsWith("multipart/form-data", StringComparison.OrdinalIgnoreCase) != true)
+            throw EditorialException.Invalid("Send one audio file with explicit consentToProcessing=true.");
+        IFormCollection form;
+        try
+        {
+            form = await h.Request.ReadFormAsync(new FormOptions
+            {
+                MultipartBodyLengthLimit = AudioValidation.MaximumBytes,
+                ValueLengthLimit = 1024,
+                ValueCountLimit = 4,
+                MultipartHeadersLengthLimit = 4096,
+                MultipartBoundaryLengthLimit = 128
+            }, ct);
+        }
+        catch (InvalidDataException) { throw EditorialException.Invalid("The audio upload exceeds its file, field or header limits."); }
+        if (form.Count != 2 || form.Files.Count != 1 || form.Files[0].Name != "file" ||
+            form["consentToProcessing"].Count != 1 || form["consentToProcessing"][0] != "true" ||
+            form["locale"].Count != 1)
+            throw EditorialException.Invalid("Send one audio file, a locale and explicit consentToProcessing=true.");
+        var locale = form["locale"][0];
+        if (string.IsNullOrWhiteSpace(locale) || locale.Length > 20 ||
+            locale.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+            throw EditorialException.Invalid("Choose a supported speech locale.");
+        var file = form.Files[0];
+        await using var source = file.OpenReadStream();
+        await using var buffer = await AudioValidation.ReadAsync(source, ct);
+        var mime = AudioValidation.Validate(buffer.GetBuffer().AsSpan(0, checked((int)buffer.Length)), file.ContentType);
+        try
+        {
+            var result = await speech.TranscribeAsync(buffer, mime, locale, ct);
+            await gate.RunAsync(actor.AccountId, workspaceId, null, Capability.Admin,
+                _ => Task.FromResult(true), ct);
+            if (result.Status != "readyForCorrection" || string.IsNullOrWhiteSpace(result.Text))
+                throw new EditorialException(503, "speechNoTranscript", "Speech returned no transcript. Record again or use the text fields.");
+            if (result.Text.Length > 8000)
+                throw new EditorialException(503, "speechTranscriptTooLong", "The transcript exceeds a profile field. Record a shorter answer.");
+            return TypedResults.Ok(new ApiResponse<ProfileDictationDto>(new(result.Text)));
+        }
+        catch (Exception ex) when (ex is ProviderFailureException or ProviderOutputException)
+        {
+            throw new EditorialException(503, "speechProviderFailed", "Speech processing failed. The profile was not changed; record again or use text.");
+        }
     }
 }

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erio.Api.Endpoints;
 
 internal sealed record CaptureUploadMetadata;
+internal sealed record ProfileDictationUploadMetadata;
 internal sealed record RecordingUploadForm(IFormFile File, bool ConsentToProcessing);
 
 internal static class CaptureEndpoints
@@ -65,7 +66,9 @@ internal static class CaptureEndpoints
     // buffering or read private audio. No IFormFile parameter binding is used.
     public static void UseCaptureUploadGuard(this WebApplication app) => app.Use(async (http, next) =>
     {
-        if (http.GetEndpoint()?.Metadata.GetMetadata<CaptureUploadMetadata>() is null)
+        var recordingUpload = http.GetEndpoint()?.Metadata.GetMetadata<CaptureUploadMetadata>() is not null;
+        var profileDictation = http.GetEndpoint()?.Metadata.GetMetadata<ProfileDictationUploadMetadata>() is not null;
+        if (!recordingUpload && !profileDictation)
         {
             await next(http);
             return;
@@ -81,8 +84,14 @@ internal static class CaptureEndpoints
             return;
         }
         var w = Guid.Parse((string)http.Request.RouteValues["workspaceId"]!);
-        var e = Guid.Parse((string)http.Request.RouteValues["executiveId"]!);
-        await http.RequestServices.GetRequiredService<CaptureService>().AuthorizeUploadAsync(http.Actor(), w, e, http.RequestAborted);
+        if (profileDictation)
+            await http.RequestServices.GetRequiredService<WorkspaceGate>().RunAsync(
+                http.Actor().AccountId, w, null, Capability.Admin, _ => Task.FromResult(true), http.RequestAborted);
+        else
+        {
+            var e = Guid.Parse((string)http.Request.RouteValues["executiveId"]!);
+            await http.RequestServices.GetRequiredService<CaptureService>().AuthorizeUploadAsync(http.Actor(), w, e, http.RequestAborted);
+        }
         var feature = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
         if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = AudioValidation.MaximumRequestBytes;
         await next(http);

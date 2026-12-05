@@ -10,6 +10,7 @@ import {
 import type { EditorialPage } from './App'
 import { useRemote, useTask, useUnsavedWarning } from './hooks'
 import { Empty, ErrorNotice, Field, Loading, Notice, PageHeading, TaskFeedback } from './ui'
+import { VoiceRecorder } from './VoiceRecorder'
 
 type ProfileValues = Omit<UpdateExecutiveRequest, 'expectedVersion'>
 const blank: ProfileValues = {
@@ -31,6 +32,109 @@ function valuesOf(profile: ExecutiveDto | undefined): ProfileValues {
         examples: profile.examples,
       }
     : blank
+}
+
+const profileFieldLimits: Record<keyof ProfileValues, number> = {
+  name: 200,
+  title: 300,
+  audience: 2000,
+  positioning: 4000,
+  sensitiveTopics: 4000,
+  examples: 8000,
+}
+
+function ProfileDictation({
+  workspaceId,
+  disabled,
+  onTranscript,
+}: {
+  workspaceId: string
+  disabled: boolean
+  onTranscript: (field: keyof ProfileValues, text: string) => void
+}) {
+  const [field, setField] = useState<keyof ProfileValues>('name')
+  const [file, setFile] = useState<File | null>(null)
+  const [consent, setConsent] = useState(false)
+  const [recorderVersion, setRecorderVersion] = useState(0)
+  const task = useTask()
+  useUnsavedWarning(file !== null)
+
+  function transcribe() {
+    if (!file || !consent || disabled || task.busy) return
+    const target = field
+    void task.run(
+      async () => {
+        const result = await api.dictateProfile(workspaceId, file, navigator.language || 'en-US')
+        const text = result.transcript.trim()
+        if (!text || text.length > profileFieldLimits[target])
+          throw new Error(`The transcript is too long for ${target}. Record a shorter answer.`)
+        return text
+      },
+      (text) => {
+        onTranscript(target, text)
+        setFile(null)
+        setConsent(false)
+        setRecorderVersion((value) => value + 1)
+        task.setMessage(`Transcript placed in ${target}. Review the field before saving.`)
+      },
+    )
+  }
+
+  return (
+    <section className="panel stack" aria-labelledby="profile-dictation-heading">
+      <h2 id="profile-dictation-heading">Speak your profile</h2>
+      <p className="subtle">
+        Choose a field, record an answer, and review it before sending. The configured Speech
+        provider transcribes only after you consent and select Transcribe. Each transcript replaces
+        the chosen field; review all fields before creating the profile. Audio is not saved with the
+        profile.
+      </p>
+      <Field label="Profile field to dictate">
+        {(id) => (
+          <select
+            id={id}
+            value={field}
+            disabled={disabled || task.busy}
+            onChange={(event) => setField(event.target.value as keyof ProfileValues)}
+          >
+            <option value="name">Executive name</option>
+            <option value="title">Title / role</option>
+            <option value="audience">Primary audience</option>
+            <option value="positioning">Positioning & point of view</option>
+            <option value="examples">Voice examples</option>
+            <option value="sensitiveTopics">Sensitive topics & boundaries</option>
+          </select>
+        )}
+      </Field>
+      <VoiceRecorder
+        key={recorderVersion}
+        onStart={() => {
+          setFile(null)
+          setConsent(false)
+        }}
+        onRecorded={setFile}
+        disabled={disabled || task.busy}
+      />
+      <label className="check-label">
+        <input
+          type="checkbox"
+          checked={consent}
+          disabled={!file || disabled || task.busy}
+          onChange={(event) => setConsent(event.target.checked)}
+        />
+        I consent to send this recording to the configured Speech provider for transcription.
+      </label>
+      <button
+        type="button"
+        className="button secondary"
+        disabled={!file || !consent || disabled || task.busy}
+        onClick={transcribe}
+      >
+        {task.busy ? 'Transcribing…' : 'Transcribe into selected field'}
+      </button>
+      <TaskFeedback {...task} />
+    </section>
+  )
 }
 
 export function ProfileOverview({
@@ -272,6 +376,9 @@ export function ProfileForm({
             </select>
           )}
         </Field>
+      )}
+      {!executive && (
+        <ProfileDictation workspaceId={workspaceId} disabled={task.busy} onTranscript={change} />
       )}
       <div className="form-grid">
         <Field label="Executive name">

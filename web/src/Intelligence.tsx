@@ -22,10 +22,12 @@ export function IntelligencePage({
   executive,
   scope,
   onBrief,
+  suggestedSourceUrl = '',
 }: {
   executive: ExecutiveDto
   scope: Scope
   onBrief: (brief: OpportunityBrief) => void
+  suggestedSourceUrl?: string
 }) {
   if (!executive.capabilities.draft && !executive.capabilities.approve)
     return (
@@ -33,17 +35,26 @@ export function IntelligencePage({
         Monitoring and opportunities require an explicit editorial assignment for this executive.
       </Notice>
     )
-  return <AuthorizedIntelligence executive={executive} scope={scope} onBrief={onBrief} />
+  return (
+    <AuthorizedIntelligence
+      executive={executive}
+      scope={scope}
+      onBrief={onBrief}
+      suggestedSourceUrl={suggestedSourceUrl}
+    />
+  )
 }
 
 function AuthorizedIntelligence({
   executive,
   scope,
   onBrief,
+  suggestedSourceUrl,
 }: {
   executive: ExecutiveDto
   scope: Scope
   onBrief: (brief: OpportunityBrief) => void
+  suggestedSourceUrl: string
 }) {
   const load = useCallback(
     async (signal: AbortSignal) => {
@@ -95,7 +106,9 @@ function AuthorizedIntelligence({
         )}
       </div>
       <TaskFeedback {...task} />
-      {executive.capabilities.draft && <SourceForm scope={scope} onSaved={reload} />}
+      {executive.capabilities.draft && (
+        <SourceForm scope={scope} onSaved={reload} suggestedSourceUrl={suggestedSourceUrl} />
+      )}
       {remote.status === 'loading' && (
         <Loading label="Loading monitored sources and current eligible opportunities…" />
       )}
@@ -149,9 +162,23 @@ function AuthorizedIntelligence({
   )
 }
 
-function SourceForm({ scope, onSaved }: { scope: Scope; onSaved: () => void }) {
-  const [name, setName] = useState('')
-  const [url, setUrl] = useState('')
+function SourceForm({
+  scope,
+  onSaved,
+  suggestedSourceUrl,
+}: {
+  scope: Scope
+  onSaved: () => void
+  suggestedSourceUrl: string
+}) {
+  const [name, setName] = useState(() => {
+    try {
+      return suggestedSourceUrl ? new URL(suggestedSourceUrl).hostname : ''
+    } catch {
+      return ''
+    }
+  })
+  const [url, setUrl] = useState(suggestedSourceUrl)
   const [topics, setTopics] = useState('')
   const [quality, setQuality] = useState(3)
   const [frequency, setFrequency] = useState(60)
@@ -183,12 +210,13 @@ function SourceForm({ scope, onSaved }: { scope: Scope; onSaved: () => void }) {
     )
   }
   return (
-    <details className="panel section-block">
-      <summary>Add a curated monitoring source</summary>
+    <details className="panel section-block" open={suggestedSourceUrl ? true : undefined}>
+      <summary>Add a curated feed or website</summary>
       <p className="subtle">
-        The deterministic local reader accepts only https://fixtures.example.test/industry.xml and
-        labels all results synthetic. Hosted source approval comes from configuration, not this
-        form.
+        A URL from an interview is a reference, not a saved source. Submit it here, then enable and
+        run the approved source explicitly. A webpage becomes one attributed, undated signal for
+        review; its text is never treated as executive testimony. Hosted destination approval comes
+        from configuration. Local fixtures remain synthetic.
       </p>
       <form className="stack" onSubmit={submit}>
         <Field label="Monitoring source name">
@@ -202,7 +230,7 @@ function SourceForm({ scope, onSaved }: { scope: Scope; onSaved: () => void }) {
             />
           )}
         </Field>
-        <Field label="Curated feed URL">
+        <Field label="Curated feed or webpage URL">
           {(id) => (
             <input
               id={id}

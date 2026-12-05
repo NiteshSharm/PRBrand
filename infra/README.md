@@ -204,6 +204,11 @@ deployed.
 
 ## Current dev handoff
 
+The dev curated-host parameter now includes `www.haritikagroup.com` for
+reviewable webpage ingestion through Intelligence. It is configuration in this
+repository, not proof of a successful worker fetch. No new GitHub environment
+variable is needed for the profile dictation or interview provider correction.
+
 1. The existing `branding-speech` resource now has the custom domain
    `branding-speech.cognitiveservices.azure.com`. Keep that endpoint in dev
    parameters; the regional endpoint is not used by the managed-identity

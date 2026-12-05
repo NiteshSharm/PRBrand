@@ -587,6 +587,7 @@ function EditorialWorkspace({
 }) {
   const [draftId, setDraftId] = useState<string | null>(null)
   const [brief, setBrief] = useState<OpportunityBrief | null>(null)
+  const [suggestedSourceUrl, setSuggestedSourceUrl] = useState('')
   const scope = { workspaceId: workspace.id, executiveId: executive.id }
   function openDraft(id: string, target: 'editor' | 'review' = 'editor') {
     setDraftId(id)
@@ -619,6 +620,10 @@ function EditorialWorkspace({
           scope={scope}
           providers={providers}
           navigate={navigate}
+          onWebsiteReference={(url) => {
+            setSuggestedSourceUrl(url)
+            navigate('intelligence')
+          }}
         />
       )}
       {page === 'signals' && <SignalsPage executive={executive} scope={scope} />}
@@ -626,6 +631,7 @@ function EditorialWorkspace({
         <IntelligencePage
           executive={executive}
           scope={scope}
+          suggestedSourceUrl={suggestedSourceUrl}
           onBrief={(opportunity) => {
             setBrief(opportunity)
             setDraftId(null)

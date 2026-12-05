@@ -27,5 +27,5 @@
   "apiMinReplicas": 1,
   "apiMaxReplicas": 2,
   "workerSchedule": "*/5 * * * *",
-  "curatedHosts": []
+  "curatedHosts": ["www.haritikagroup.com"]
 }

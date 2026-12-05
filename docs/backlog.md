@@ -1,5 +1,24 @@
 # Delivery log and release backlog
 
+## Spoken profile and interview website references — 2026-12-05
+
+- Added consented Speech transcription to profile creation, an admin-scoped
+  upload endpoint, and API authorization tests. Local real-SQL focused API
+  tests passed 3/3 and the full API suite passed 137/137; live
+  microphone/Speech behavior is unverified.
+- Traced the dev interview HTTP 503 to Foundry rejecting `max_tokens` for
+  `gpt-6.1-sol`. A synthetic live request with `max_completion_tokens`
+  succeeded, and the adapter now sends that parameter. Provider wire tests
+  passed. The deployed application still needs a dev rerun.
+- A saved interview URL can be handed to Intelligence by an authorized editor.
+  The dev curated-host list approves `www.haritikagroup.com`; HTML is ingested
+  as one attributed, undated signal for review. Entry in an interview does not
+  fetch the URL. Live worker ingestion has not been run. No new model or GitHub
+  variable is needed for these changes.
+- Provider tests passed 60/60; frontend tests passed 90/90. Frontend contract,
+  format and production build checks passed, and dev/prod example Bicep
+  parameters compiled. The temporary LocalDB test instance was removed.
+
 ## Dev session failure — 2026-12-05
 
 - The live dev API revision and migration Job succeeded. External
