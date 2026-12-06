@@ -7,6 +7,11 @@ public sealed class FixtureFeedReader : ICuratedFeedReader
     public Task<FeedResult> ReadAsync(Uri source, string publisher, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (source.AbsoluteUri == "https://fixtures.example.test/founder-site")
+            return Task.FromResult(new FeedResult(
+                [new FeedArticle(source.AbsoluteUri, "Synthetic founder website",
+                    "This synthetic website describes a venture building practical services for its customers.",
+                    publisher, null)], ["syntheticFixtures", "publicationDateUnknown", "websitePageRequiresReview"]));
         if (source.AbsoluteUri != SourceUrl)
             throw new ProviderOutputException("fixtureSourceNotApproved");
         if (string.IsNullOrWhiteSpace(publisher) || publisher.Length > 300)

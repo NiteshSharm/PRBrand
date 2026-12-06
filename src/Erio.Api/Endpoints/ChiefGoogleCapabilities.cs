@@ -380,7 +380,7 @@ internal sealed partial class ChiefGoogleService
             request.TimeMax - request.TimeMin > TimeSpan.FromDays(7) ||
             request.TimeMin < Now.AddDays(-30) || request.TimeMax > Now.AddDays(365))
             throw EditorialException.Invalid("Choose a primary-calendar interval of at most seven days within the supported range.");
-        var result = await ReadCapabilityAsync(actor, conversationId, "calendar", async (access, token) =>
+        return await ReadCapabilityAsync(actor, conversationId, "calendar", async (access, token) =>
         {
             using var providerRequest = new HttpRequestMessage(HttpMethod.Post,
                 "https://www.googleapis.com/calendar/v3/freeBusy");
@@ -413,13 +413,12 @@ internal sealed partial class ChiefGoogleService
                         throw new JsonException();
                     result.Add(new(start, end));
                 }
-                return new ChiefCalendarFreeBusyDto(Now, result.ToArray());
+                return await selections.RecordCalendarCheckUnderGuardAsync(actor, conversationId,
+                    request.TimeMin, request.TimeMax, new ChiefCalendarFreeBusyDto(Now, result.ToArray()), token);
             }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
             { throw new EditorialException(503, "googleResponseInvalid", "Google returned invalid availability data."); }
         }, "chief.google.calendar.freebusy.checked", ct);
-        return await selections.RecordCalendarCheckAsync(actor, conversationId,
-            request.TimeMin, request.TimeMax, result, ct);
     }
 
     private static void RequireCapabilityHttpSuccess(HttpResponseMessage response)

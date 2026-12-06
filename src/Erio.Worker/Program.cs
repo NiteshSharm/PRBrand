@@ -76,6 +76,20 @@ try
             {
                 var db = schedulerScope.ServiceProvider.GetRequiredService<EditorialDbContext>();
                 await db.ChiefGoogleAuthorizations.Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(stopping);
+                await db.ChiefCalendarChecks.Where(x => x.ExpiresAt <= now && x.BusyJson != "[]")
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.BusyJson, "[]"), stopping);
+                await db.ChiefProjectWebsites.Where(x => x.Status == "fetching" &&
+                    x.RequestedAt <= now.AddMinutes(-2))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.Status, "failed")
+                        .SetProperty(x => x.ErrorCode, "websiteFetchInterrupted")
+                        .SetProperty(x => x.Version, x => x.Version + 1), stopping);
+                await db.ChiefConversationWebsites.Where(x => x.Status == "fetching" &&
+                    x.RequestedAt <= now.AddMinutes(-2))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.Status, "failed")
+                        .SetProperty(x => x.ErrorCode, "websiteFetchInterrupted")
+                        .SetProperty(x => x.Version, x => x.Version + 1), stopping);
                 lastGoogleCleanup = now;
             }
         }

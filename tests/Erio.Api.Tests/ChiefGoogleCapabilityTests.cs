@@ -31,7 +31,18 @@ public sealed class ChiefGoogleCapabilityTests
             new ChiefCalendarFreeBusyRequest(start, end, true));
         Assert.NotNull(busy.CheckId);
         var selectedRequest = new ChiefAvailabilitySelectionRequest(conversation.Version, "calendar",
-            start, end, busy.CheckId, true);
+            start, end, busy.CheckId, true, true);
+        var callsBeforeInvalid = google.FreeBusyCalls;
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            basePath + "/availability-selections", selectedRequest with { CalendarReadConsent = false },
+            Guid.NewGuid()), HttpStatusCode.BadRequest);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            basePath + "/availability-selections", selectedRequest with { UseInPlanConsent = false },
+            Guid.NewGuid()), HttpStatusCode.BadRequest);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            basePath + "/availability-selections", selectedRequest with { EndUtc = start.AddDays(8) },
+            Guid.NewGuid()), HttpStatusCode.BadRequest);
+        Assert.Equal(callsBeforeInvalid, google.FreeBusyCalls);
         await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
             basePath + "/availability-selections", selectedRequest, Guid.NewGuid()),
             HttpStatusCode.Conflict, "availabilityBusy");
@@ -56,9 +67,43 @@ public sealed class ChiefGoogleCapabilityTests
         Assert.Equal(calls, google.FreeBusyCalls);
         await ApiClient.ReadAsync<ChiefGoogleDisconnectDto>(await founder.SendAsync(HttpMethod.Delete,
             "/api/chief/google/connection"));
+        await using (var db = f.Db())
+            Assert.All(await db.ChiefCalendarChecks.ToArrayAsync(), x => Assert.Equal("[]", x.BusyJson));
         Assert.Empty(await founder.GetAsync<ChiefAvailabilitySelectionDto[]>(basePath + "/availability-selections"));
         await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
             basePath + "/availability-selections", request, key), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Disconnect_waits_through_calendar_read_and_check_recording()
+    {
+        var google = new CapabilityGoogle { BlockFreeBusy = true, CalendarEmpty = true };
+        await using var f = await SqlApiFixture.CreateAsync(seedDemo: false, configureCapture: o =>
+        {
+            o.GoogleHandler = google;
+            o.Configuration["Google:ClientId"] = "synthetic-client";
+            o.Configuration["Google:ClientSecret"] = "synthetic-secret";
+            o.Configuration["Google:RedirectUri"] = "http://localhost/api/chief/google/callback";
+        });
+        using var founder = await f.LoginOidcAsync("calendar-fence-founder", "calendar-fence@example.invalid");
+        var conversation = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest("Private synthetic schedule", false), Guid.NewGuid());
+        await ConnectAsync(founder, conversation.Id, "calendar", "calendar-code");
+        var start = DateTimeOffset.UtcNow.AddHours(1);
+        var read = founder.SendAsync(HttpMethod.Post,
+            $"/api/chief/conversations/{conversation.Id}/google/calendar/freebusy",
+            new ChiefCalendarFreeBusyRequest(start, start.AddHours(1), true));
+        await google.FreeBusyEntered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var disconnect = founder.SendAsync(HttpMethod.Delete, "/api/chief/google/connection");
+        try { Assert.NotSame(disconnect, await Task.WhenAny(disconnect, Task.Delay(250))); }
+        finally { google.ReleaseFreeBusy.TrySetResult(); }
+        var checkedWindow = await ApiClient.ReadAsync<ChiefCalendarFreeBusyDto>(await read);
+        Assert.NotNull(checkedWindow.CheckId);
+        Assert.True((await ApiClient.ReadAsync<ChiefGoogleDisconnectDto>(await disconnect)).Disconnected);
+        await using var db = f.Db();
+        var saved = await db.ChiefCalendarChecks.SingleAsync(x => x.Id == checkedWindow.CheckId);
+        Assert.Equal("[]", saved.BusyJson);
+        Assert.True(saved.ExpiresAt <= f.Clock.GetUtcNow());
     }
 
     [Fact]
@@ -264,6 +309,9 @@ public sealed class ChiefGoogleCapabilityTests
     private sealed class CapabilityGoogle : HttpMessageHandler
     {
         public bool CalendarEmpty { get; set; }
+        public bool BlockFreeBusy { get; init; }
+        public TaskCompletionSource FreeBusyEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseFreeBusy { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool BlockSearch { get; init; }
         public TaskCompletionSource SearchEntered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseSearch { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -348,6 +396,11 @@ public sealed class ChiefGoogleCapabilityTests
             if (uri.Host == "www.googleapis.com" && uri.AbsolutePath == "/calendar/v3/freeBusy")
             {
                 FreeBusyCalls++;
+                if (BlockFreeBusy)
+                {
+                    FreeBusyEntered.TrySetResult();
+                    await ReleaseFreeBusy.Task.WaitAsync(ct);
+                }
                 using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
                 Assert.Equal("primary", body.RootElement.GetProperty("items")[0].GetProperty("id").GetString());
                 var min = DateTimeOffset.Parse(body.RootElement.GetProperty("timeMin").GetString()!);

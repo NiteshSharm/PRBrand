@@ -349,7 +349,12 @@ function ConnectedContext({
                         <button
                           type="button"
                           className="button secondary"
-                          disabled={!planConsent || !selectionReadConsent || selectForPlan.busy || windowSelected}
+                          disabled={
+                            !planConsent ||
+                            !selectionReadConsent ||
+                            selectForPlan.busy ||
+                            windowSelected
+                          }
                           onClick={() =>
                             void selectForPlan.run(
                               () =>

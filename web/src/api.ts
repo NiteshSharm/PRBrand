@@ -89,6 +89,12 @@ export type ChiefAvailabilitySelectionRequest = Schema<'ChiefAvailabilitySelecti
 export type ChiefAvailabilitySelectionDto = Schema<'ChiefAvailabilitySelectionDto'>
 export type ChiefProjectSourcePassageRequest = Schema<'ChiefProjectSourcePassageRequest'>
 export type ChiefProjectSourcePassageDto = Schema<'ChiefProjectSourcePassageDto'>
+export type ChiefProjectWebsiteDto = Schema<'ChiefProjectWebsiteDto'>
+export type ChiefProjectWebsiteRequest = Schema<'ChiefProjectWebsiteRequest'>
+export type ChiefProjectWebsiteReviewRequest = Schema<'ChiefProjectWebsiteReviewRequest'>
+export type ChiefConversationWebsiteDto = Schema<'ChiefConversationWebsiteDto'>
+export type ChiefConversationWebsiteRequest = Schema<'ChiefConversationWebsiteRequest'>
+export type ChiefConversationWebsiteReviewRequest = Schema<'ChiefConversationWebsiteReviewRequest'>
 export type ChiefGoogleConnectDto = Schema<'ChiefGoogleConnectDto'>
 export type ChiefGoogleConnectionDto = Schema<'ChiefGoogleConnectionDto'>
 export type ChiefGoogleCapabilityConnectionDto = Schema<'ChiefGoogleCapabilityConnectionDto'>
@@ -116,6 +122,10 @@ export type ChiefProjectDto = Schema<'ChiefProjectDto'>
 export type ChiefAssignmentDto = Schema<'ChiefAssignmentDto'>
 export type ChiefTodayDto = Schema<'ChiefTodayDto'>
 export type ChiefAssignmentCompleteRequest = Schema<'ChiefAssignmentCompleteRequest'>
+export type ChiefDelegationCandidateDto = Schema<'ChiefDelegationCandidateDto'>
+export type ChiefProjectGrantDto = Schema<'ChiefProjectGrantDto'>
+export type ChiefDelegationRequest = Schema<'ChiefDelegationRequest'>
+export type ChiefAssignmentReviewRequest = Schema<'ChiefAssignmentReviewRequest'>
 type LogoutResult =
   paths['/api/auth/logout']['post']['responses'][200]['content']['application/json']['data']
 type DeleteInsightResult =
@@ -323,6 +333,33 @@ export class EditorialApi {
       { method: 'DELETE' },
     )
   }
+  chiefConversationWebsites(conversationId: string, signal?: AbortSignal) {
+    return this.request<ChiefConversationWebsiteDto[]>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/websites`,
+      { signal },
+    )
+  }
+  fetchChiefConversationWebsite(
+    conversationId: string,
+    body: ChiefConversationWebsiteRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefConversationWebsiteDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/websites`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  reviewChiefConversationWebsite(
+    conversationId: string,
+    websiteId: string,
+    body: ChiefConversationWebsiteReviewRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefConversationWebsiteDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/websites/${encodeURIComponent(websiteId)}/review`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
   chiefPlanningPassages(conversationId: string, signal?: AbortSignal) {
     return this.request<ChiefPlanningPassageDto[]>(
       `/api/chief/conversations/${encodeURIComponent(conversationId)}/planning-passages`,
@@ -515,6 +552,47 @@ export class EditorialApi {
       { signal },
     )
   }
+  chiefProjectWebsites(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefProjectWebsiteDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/websites`,
+      { signal },
+    )
+  }
+  fetchChiefProjectWebsite(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefProjectWebsiteRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefProjectWebsiteDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/websites`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  reviewChiefProjectWebsite(
+    workspaceId: string,
+    projectId: string,
+    websiteId: string,
+    body: ChiefProjectWebsiteReviewRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefProjectWebsiteDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/websites/${encodeURIComponent(websiteId)}/review`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  removeChiefProjectWebsite(
+    workspaceId: string,
+    projectId: string,
+    websiteId: string,
+    expectedVersion: number,
+  ) {
+    return this.request<void>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/websites/${encodeURIComponent(websiteId)}?expectedVersion=${expectedVersion}`,
+      { method: 'DELETE' },
+      true,
+    )
+  }
   shareChiefSourcePassage(
     workspaceId: string,
     projectId: string,
@@ -550,6 +628,84 @@ export class EditorialApi {
     return this.request<ChiefAssignmentDto>(
       `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/claim`,
       { method: 'POST', body: versioned(body), idempotencyKey },
+    )
+  }
+  chiefDelegationCandidates(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefDelegationCandidateDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/delegation-candidates`,
+      { signal },
+    )
+  }
+  chiefProjectGrants(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefProjectGrantDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/grants`,
+      { signal },
+    )
+  }
+  revokeChiefProjectGrant(
+    workspaceId: string,
+    projectId: string,
+    accountId: string,
+    body: VersionRequest,
+  ) {
+    return this.request<ChiefProjectGrantDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/grants/${encodeURIComponent(accountId)}/revoke`,
+      { method: 'POST', body: versioned(body) },
+    )
+  }
+  delegateChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefDelegationRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  acceptChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: VersionRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/accept`,
+      { method: 'POST', body: versioned(body) },
+    )
+  }
+  declineChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: VersionRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/decline`,
+      { method: 'POST', body: versioned(body) },
+    )
+  }
+  submitChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: ChiefAssignmentCompleteRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/submit`,
+      { method: 'POST', body },
+    )
+  }
+  reviewChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: ChiefAssignmentReviewRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/review`,
+      { method: 'POST', body },
     )
   }
   completeChiefAssignment(

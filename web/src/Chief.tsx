@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   api,
   type ChiefCandidateDto,
+  type ChiefAvailabilitySelectionDto,
   type ChiefConversationDto,
   type ChiefPlanningPassageDto,
   type ChiefDecisionDto,
@@ -18,8 +19,22 @@ import { ChiefSources } from './ChiefSources'
 import { ChiefGoogleDrive } from './ChiefGoogleDrive'
 import { ChiefGoogleContext } from './ChiefGoogleContext'
 import { ChiefProjectPassages } from './ChiefProjectPassages'
+import { ChiefProjectWebsites } from './ChiefProjectWebsites'
+import { ChiefDelegation } from './ChiefDelegation'
 
 const newKey = () => crypto.randomUUID()
+
+function referencedWebsites(turns: ChiefConversationDto['turns']) {
+  return Array.from(
+    new Set(
+      turns
+        .filter((turn) => turn.role === 'user')
+        .flatMap((turn) => turn.text.match(/https:\/\/[^\s<>"']+/g) ?? [])
+        .map((url) => url.replace(/[),.;!?]+$/, ''))
+        .filter((url) => url.length <= 2000),
+    ),
+  ).slice(0, 10)
+}
 
 function localDateTime(value?: string | null) {
   if (!value) return ''
@@ -158,7 +173,7 @@ export function ChiefAvailability({
             endUtc: new Date(end).toISOString(),
             calendarCheckId: null,
             useInPlanConsent: true,
-        calendarReadConsent: false,
+            calendarReadConsent: false,
           },
           selectionKey,
         ),
@@ -312,6 +327,15 @@ export function ChiefPage({
     `chief-ack-passages-${selectedId}`,
     passageLoad,
   )
+  const availabilityLoad = useCallback(
+    (signal: AbortSignal) =>
+      selectedId ? api.chiefAvailabilitySelections(selectedId, signal) : Promise.resolve([]),
+    [selectedId],
+  )
+  const { remote: planningAvailability, reload: reloadPlanningAvailability } = useRemote(
+    `chief-ack-availability-${selectedId}`,
+    availabilityLoad,
+  )
   const [conversation, setConversation] = useState<ChiefConversationDto | null>(null)
   const [loadError, setLoadError] = useState<unknown>(null)
   const [initialText, setInitialText] = useState('')
@@ -393,6 +417,7 @@ export function ChiefPage({
       setCreated(null)
       setCommitKey(newKey())
       reloadPlanningPassages()
+      reloadPlanningAvailability()
       reload()
     } catch (error) {
       setContextError(error)
@@ -477,15 +502,17 @@ export function ChiefPage({
     if (!conversation || !draft || !conversation.proposal || conversation.status !== 'proposed')
       return
     const requiredPassages = conversation.proposal.inputManifest?.passageIds ?? []
+    const requiredAvailability = conversation.proposal.inputManifest?.availabilitySelectionIds ?? []
     if (
-      requiredPassages.length > 0 &&
-      (!manifestPassagesReady || draft.candidates.some((candidate) => !acknowledged[candidate.id]))
+      (requiredPassages.length > 0 || requiredAvailability.length > 0) &&
+      (!manifestContextReady || draft.candidates.some((candidate) => !acknowledged[candidate.id]))
     )
       return
     const projects = draft.candidates.map((candidate) => ({
       candidateId: candidate.id,
       workspaceId: mapping[candidate.id] ?? '',
       acknowledgedPlanningPassageIds: acknowledged[candidate.id] ? requiredPassages : [],
+      acknowledgedAvailabilitySelectionIds: acknowledged[candidate.id] ? requiredAvailability : [],
     }))
     if (projects.some((project) => !project.workspaceId)) return
     await commitTask.run(
@@ -520,9 +547,20 @@ export function ChiefPage({
     manifestPassageIds.length === 0 ||
     (planningPassages.status === 'ready' &&
       manifestPassageIds.every((id) => planningPassages.data.some((item) => item.id === id)))
+  const manifestAvailabilityReady =
+    manifestAvailabilityIds.length === 0 ||
+    (planningAvailability.status === 'ready' &&
+      manifestAvailabilityIds.every((id) =>
+        planningAvailability.data.some((item) => item.id === id),
+      ))
+  const manifestContextReady = manifestPassagesReady && manifestAvailabilityReady
   const passageForId = (id: string): ChiefPlanningPassageDto | undefined =>
     planningPassages.status === 'ready'
       ? planningPassages.data.find((item) => item.id === id)
+      : undefined
+  const availabilityForId = (id: string): ChiefAvailabilitySelectionDto | undefined =>
+    planningAvailability.status === 'ready'
+      ? planningAvailability.data.find((item) => item.id === id)
       : undefined
   const adminWorkspaces = workspaces.filter((item) => item.roles.includes('admin'))
   const interruptedPlanning = Boolean(
@@ -653,6 +691,7 @@ export function ChiefPage({
             key={`${conversation.id}-${sourceRevision}`}
             conversationId={conversation.id}
             conversationVersion={conversation.version}
+            suggestedUrls={referencedWebsites(conversation.turns)}
             onPlanningContextChanged={() => void syncPlanningContext()}
             onRefreshConversation={() => void syncPlanningContext()}
           />
@@ -1157,7 +1196,14 @@ export function ChiefPage({
                         <li key={`${candidate.id}-${contextIndex}`}>
                           <strong>
                             {item.provenance === 'selectedSource'
-                              ? 'Selected private passage'
+                              ? planningPassages.status === 'ready' &&
+                                planningPassages.data.some(
+                                  (passage) =>
+                                    passage.id === item.planningPassageId &&
+                                    passage.sourceOrigin === 'website',
+                                )
+                                ? 'Selected website excerpt · external claims need review'
+                                : 'Selected private passage'
                               : item.provenance}
                           </strong>{' '}
                           · {item.text}{' '}
@@ -1233,17 +1279,24 @@ export function ChiefPage({
                     )}
                   </Field>
                 ))}
-              {manifestPassageIds.length > 0 && !manifestPassagesReady && (
-                <Notice tone="warning">
-                  Selected private passages are still loading or unavailable. Refresh them before
-                  acknowledging a destination.
-                </Notice>
-              )}
+              {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                !manifestContextReady && (
+                  <Notice tone="warning">
+                    Selected private context is still loading or unavailable. Refresh it before
+                    acknowledging a destination.
+                  </Notice>
+                )}
               {manifestPassageIds.length > 0 && planningPassages.status === 'error' && (
                 <ErrorNotice error={planningPassages.error} retry={reloadPlanningPassages} />
               )}
-              {manifestPassageIds.length > 0 &&
-                manifestPassagesReady &&
+              {manifestAvailabilityIds.length > 0 && planningAvailability.status === 'error' && (
+                <ErrorNotice
+                  error={planningAvailability.error}
+                  retry={reloadPlanningAvailability}
+                />
+              )}
+              {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                manifestContextReady &&
                 draft.candidates.map((candidate) => {
                   const destination = workspaces.find((item) => item.id === mapping[candidate.id])
                   if (!destination) return null
@@ -1251,15 +1304,38 @@ export function ChiefPage({
                     <div className="stack" key={`ack-${candidate.id}`}>
                       <p>
                         <strong>{candidate.title}</strong> in <strong>{destination.name}</strong>{' '}
-                        may reflect these selected private passages:
+                        may reflect this selected private context:
                       </p>
-                      <ul>
-                        {manifestPassageIds.map((id) => (
-                          <li key={id}>
-                            Passage {id}: <q>{passageForId(id)?.text ?? 'Unavailable passage'}</q>
-                          </li>
-                        ))}
-                      </ul>
+                      {manifestPassageIds.length > 0 && (
+                        <ul aria-label="Selected private passages">
+                          {manifestPassageIds.map((id) => (
+                            <li key={id}>
+                              Passage {id}: <q>{passageForId(id)?.text ?? 'Unavailable passage'}</q>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {manifestAvailabilityIds.length > 0 && (
+                        <ul aria-label="Selected availability windows">
+                          {manifestAvailabilityIds.map((id) => {
+                            const window = availabilityForId(id)
+                            return (
+                              <li key={id}>
+                                Window {id}:{' '}
+                                {window?.kind === 'calendar'
+                                  ? 'Calendar checked'
+                                  : 'Founder stated'}{' '}
+                                ·{' '}
+                                {window
+                                  ? new Date(window.startUtc).toLocaleString()
+                                  : 'Unavailable'}{' '}
+                                to{' '}
+                                {window ? new Date(window.endUtc).toLocaleString() : 'Unavailable'}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      )}
                       <label className="check-label">
                         <input
                           type="checkbox"
@@ -1271,8 +1347,8 @@ export function ChiefPage({
                             }))
                           }
                         />
-                        I acknowledge these exact private passages may influence the plan for{' '}
-                        {candidate.title} in {destination.name}.
+                        I acknowledge these selected private passages and availability windows may
+                        influence the plan for {candidate.title} in {destination.name}.
                       </label>
                     </div>
                   )
@@ -1285,8 +1361,8 @@ export function ChiefPage({
                     commitTask.busy ||
                     proposalDirty ||
                     draft.candidates.some((item) => !mapping[item.id]) ||
-                    (manifestPassageIds.length > 0 &&
-                      (!manifestPassagesReady ||
+                    ((manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                      (!manifestContextReady ||
                         draft.candidates.some((item) => !acknowledged[item.id])))
                   }
                   onClick={() => void commit()}
@@ -1411,6 +1487,7 @@ function ProjectCard({
   onUpdated: () => void
 }) {
   const [result, setResult] = useState('')
+  const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
   const task = useTask()
   const claimKeys = useRef(new Map<string, string>())
   return (
@@ -1433,10 +1510,14 @@ function ProjectCard({
       </p>
       <p className="subtle">Workspace · {workspaceName}</p>
       <ChiefProjectPassages workspaceId={project.workspaceId} projectId={project.id} />
+      <ChiefProjectWebsites workspaceId={project.workspaceId} projectId={project.id} />
       {project.decision && (
         <DecisionAction decision={project.decision} project={project} onUpdated={onUpdated} />
       )}
-      <h3>First assignment</h3>
+      {project.status === 'active' && project.canManage && (
+        <ChiefDelegation project={project} accountId={accountId} onUpdated={onUpdated} />
+      )}
+      <h3>Assignments</h3>
       {project.assignments.map((assignment) => (
         <div className="chief-assignment" key={assignment.id}>
           <strong>{assignment.title}</strong>
@@ -1451,6 +1532,43 @@ function ProjectCard({
             · {assignment.timeLimitMinutes} minute limit · {assignment.status}
           </p>
           {assignment.result && <p>Result: {assignment.result}</p>}
+          {assignment.reviewNote && <p>Review: {assignment.reviewNote}</p>}
+          {assignment.status === 'offered' && assignment.ownerAccountId === accountId && (
+            <div className="actions">
+              <button
+                type="button"
+                className="button secondary"
+                disabled={task.busy}
+                onClick={() =>
+                  void task.run(
+                    () =>
+                      api.acceptChiefAssignment(project.workspaceId, project.id, assignment.id, {
+                        expectedVersion: assignment.version,
+                      }),
+                    onUpdated,
+                  )
+                }
+              >
+                Accept delegated assignment
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={task.busy}
+                onClick={() =>
+                  void task.run(
+                    () =>
+                      api.declineChiefAssignment(project.workspaceId, project.id, assignment.id, {
+                        expectedVersion: assignment.version,
+                      }),
+                    onUpdated,
+                  )
+                }
+              >
+                Decline assignment
+              </button>
+            </div>
+          )}
           {assignment.status === 'planned' && assignment.ownerAccountId === null && (
             <button
               type="button"
@@ -1478,35 +1596,46 @@ function ProjectCard({
               Assign first action to me
             </button>
           )}
-          {assignment.status === 'planned' && assignment.ownerAccountId === accountId && (
-            <button
-              type="button"
-              className="button secondary"
-              disabled={task.busy}
-              onClick={() =>
-                void task.run(
-                  () =>
-                    api.startChiefAssignment(project.workspaceId, project.id, assignment.id, {
-                      expectedVersion: assignment.version,
-                    }),
-                  onUpdated,
-                )
-              }
-            >
-              Start manual assignment
-            </button>
-          )}
-          {assignment.status === 'inProgress' && (
+          {(assignment.status === 'planned' || assignment.status === 'changesRequested') &&
+            assignment.ownerAccountId === accountId && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={task.busy}
+                onClick={() =>
+                  void task.run(
+                    () =>
+                      api.startChiefAssignment(project.workspaceId, project.id, assignment.id, {
+                        expectedVersion: assignment.version,
+                      }),
+                    onUpdated,
+                  )
+                }
+              >
+                {assignment.isDelegated ? 'Start delegated assignment' : 'Start manual assignment'}
+              </button>
+            )}
+          {assignment.status === 'inProgress' && assignment.ownerAccountId === accountId && (
             <form
               className="stack"
               onSubmit={(event) => {
                 event.preventDefault()
                 void task.run(
                   () =>
-                    api.completeChiefAssignment(project.workspaceId, project.id, assignment.id, {
-                      expectedVersion: assignment.version,
-                      result,
-                    }),
+                    assignment.isDelegated
+                      ? api.submitChiefAssignment(project.workspaceId, project.id, assignment.id, {
+                          expectedVersion: assignment.version,
+                          result,
+                        })
+                      : api.completeChiefAssignment(
+                          project.workspaceId,
+                          project.id,
+                          assignment.id,
+                          {
+                            expectedVersion: assignment.version,
+                            result,
+                          },
+                        ),
                   () => {
                     setResult('')
                     onUpdated()
@@ -1527,8 +1656,65 @@ function ProjectCard({
                 )}
               </Field>
               <button className="button primary" disabled={task.busy || !result.trim()}>
-                Complete manual assignment
+                {assignment.isDelegated ? 'Submit for review' : 'Complete manual assignment'}
               </button>
+            </form>
+          )}
+          {assignment.status === 'submitted' && project.canManage && (
+            <form
+              className="stack"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const submitter = event.nativeEvent as SubmitEvent
+                const approve = (submitter.submitter as HTMLButtonElement)?.value === 'approve'
+                void task.run(
+                  () =>
+                    api.reviewChiefAssignment(project.workspaceId, project.id, assignment.id, {
+                      expectedVersion: assignment.version,
+                      approve,
+                      note: reviewNotes[assignment.id] ?? '',
+                    }),
+                  () => {
+                    setReviewNotes((current) => ({ ...current, [assignment.id]: '' }))
+                    onUpdated()
+                  },
+                )
+              }}
+            >
+              <Field label={`Review note for ${assignment.title}`}>
+                {(id) => (
+                  <textarea
+                    id={id}
+                    rows={2}
+                    maxLength={1000}
+                    value={reviewNotes[assignment.id] ?? ''}
+                    onChange={(event) =>
+                      setReviewNotes((current) => ({
+                        ...current,
+                        [assignment.id]: event.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </Field>
+              <div className="actions">
+                <button
+                  className="button secondary"
+                  type="submit"
+                  value="approve"
+                  disabled={task.busy}
+                >
+                  Approve result
+                </button>
+                <button
+                  className="button secondary"
+                  type="submit"
+                  value="changes"
+                  disabled={task.busy || !(reviewNotes[assignment.id] ?? '').trim()}
+                >
+                  Request changes
+                </button>
+              </div>
             </form>
           )}
           <TaskFeedback {...task} />

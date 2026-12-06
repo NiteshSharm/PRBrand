@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 const adminId = '40000000-0000-0000-0000-000000000004'
+const editorId = '40000000-0000-0000-0000-000000000002'
 const seedWorkspaceId = '20000000-0000-0000-0000-000000000001'
 
 // Matches the deterministic local Speech fixture. It is a synthetic tone,
@@ -124,12 +125,12 @@ test('real API and SQL: exact private planning context requires acknowledgement 
   await expect(commit).toBeDisabled()
   const firstAck = page.getByLabel(
     new RegExp(
-      `I acknowledge these exact private passages may influence the plan for ${firstTitle}`,
+      `I acknowledge these selected private passages and availability windows may influence the plan for ${firstTitle}`,
     ),
   )
   const secondAck = page.getByLabel(
     new RegExp(
-      `I acknowledge these exact private passages may influence the plan for ${secondTitle}`,
+      `I acknowledge these selected private passages and availability windows may influence the plan for ${secondTitle}`,
     ),
   )
   await firstAck.check()
@@ -192,6 +193,15 @@ test('real API and SQL: one named venture creates one corrected project that per
   await expect(project.getByText(priorityReason)).toBeVisible()
   await expect(project.getByText(/confirmed by founder/)).toBeVisible()
   await expect(project.getByText(/Human owner: Unassigned/)).toBeVisible()
+  await project.getByText('Project website knowledge').click()
+  await project.getByLabel('Website URL').fill('https://fixtures.example.test/founder-site')
+  await expect(project.getByRole('button', { name: 'Fetch for review' })).toBeDisabled()
+  await project.getByLabel('Fetch this website for this project').check()
+  await project.getByRole('button', { name: 'Fetch for review' }).click()
+  await expect(project.getByText(/This synthetic website describes a venture/)).toBeVisible()
+  await expect(project.getByText(/not a confirmed founder statement/)).toBeVisible()
+  await project.getByRole('button', { name: 'Accept as internal context' }).click()
+  await expect(project.getByText(/· accepted/)).toBeVisible()
   await expect(project.getByRole('button', { name: 'Start manual assignment' })).toHaveCount(0)
   await project.getByRole('button', { name: 'Assign first action to me' }).click()
   await expect(project.getByRole('button', { name: 'Start manual assignment' })).toBeVisible()
@@ -211,6 +221,70 @@ test('real API and SQL: one named venture creates one corrected project that per
   await expect(page.getByText(plan)).toBeVisible()
   await expect(page.getByText(priorityReason)).toBeVisible()
   await expect(project.getByText('Resolved: Review customer criteria.')).toBeVisible()
+  await project.getByText('Project website knowledge').click()
+  await expect(project.getByText(/This synthetic website describes a venture/)).toBeVisible()
+  await project.getByRole('button', { name: 'Remove project website' }).click()
+  await expect(project.getByText('No website has been reviewed for this project.')).toBeVisible()
+})
+
+test('real API and SQL: a founder reviews an intake URL before selecting its exact planning context', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const site = 'https://fixtures.example.test/founder-site'
+  const title = `Synthetic website venture ${Date.now().toString(36)}`
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByLabel('Outcome or challenge')
+    .fill(`I want a plan for a venture. Reference: ${site}`)
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await page.getByText('Website references in this conversation').click()
+  await expect(page.getByRole('button', { name: `Use ${site}` })).toBeVisible()
+  await page.getByRole('button', { name: `Use ${site}` }).click()
+  await expect(page.getByLabel('Conversation website URL')).toHaveValue(site)
+  await expect(page.getByRole('button', { name: 'Fetch website for review' })).toBeDisabled()
+  await page.getByLabel('Fetch this website for private review').check()
+  await page.getByRole('button', { name: 'Fetch website for review' }).click()
+  await expect(page.getByText(/This synthetic website describes a venture/)).toBeVisible()
+  await page.getByRole('button', { name: 'Accept as private reference' }).click()
+  await expect(page.getByText(/select only the passage you want in Chief planning/)).toBeVisible()
+  const savedWebsite = page.locator('.chief-source-list li').filter({ hasText: 'Reviewed website' })
+  await expect(savedWebsite).toBeVisible()
+  await savedWebsite.getByRole('button', { name: 'Review text' }).click()
+  await expect(page.locator('.chief-source-detail pre')).toContainText(
+    'This synthetic website describes',
+  )
+  await page.getByText('Use an exact passage in Chief planning').click()
+  const selection = page.getByLabel('Select text for Chief planning')
+  await selection.focus()
+  await selection.press('Home')
+  await selection.press('Shift+End')
+  await page.getByLabel('I consent to use only these highlighted words in Chief planning.').check()
+  await page.getByRole('button', { name: 'Select exact passage for planning' }).click()
+  await expect(page.getByRole('list', { name: 'Selected planning passages' })).toContainText(
+    'This synthetic website describes',
+  )
+  await page.getByLabel('Add an answer or correction').fill(title)
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
+  await expect(page.getByText(/This proposal used 1 selected private passage/)).toBeVisible()
+  await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
+  await page
+    .getByLabel(
+      new RegExp(
+        `I acknowledge these selected private passages and availability windows may influence the plan for ${title}`,
+      ),
+    )
+    .check()
+  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await expect(page.getByText('1 project created.')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Today' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
 })
 
 test('real API and SQL: founder corrects two project plans, starts manual work, and returns to Today', async ({
@@ -376,4 +450,78 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
   await expect(page.getByRole('heading', { name: investorTitle })).toBeVisible()
   await expect(page.getByRole('heading', { name: operationsTitle })).toBeVisible()
   await expect(page.getByText(`Result: ${manualResult}`)).toBeVisible()
+})
+
+test('real API and SQL: a founder delegates work and reviews a teammate result', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const title = `Synthetic delegation venture ${Date.now().toString(36)}`
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByLabel('Outcome or challenge')
+    .fill('Prepare an operations plan for a new venture.')
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await page.getByLabel('Add an answer or correction').fill(title)
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
+  await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
+  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await page.getByRole('button', { name: 'Open Today' }).click()
+  const card = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: title }) })
+  await card.getByText('Delegate work to a teammate').click()
+  await card.getByLabel(`Teammate for ${title}`).selectOption(editorId)
+  await card.getByLabel('Assignment title').fill('Compare two synthetic suppliers')
+  await card.getByLabel('Expected result for review').fill('Return a sourced comparison.')
+  await card.getByRole('button', { name: 'Offer assignment and grant project access' }).click()
+  await expect(card.getByText(/Compare two synthetic suppliers/)).toBeVisible()
+  await expect(card.getByText(/30 minute limit · offered/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Local demo persona').selectOption(editorId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  await expect(card.getByRole('heading', { name: title })).toBeVisible()
+  await card.getByRole('button', { name: 'Accept delegated assignment' }).click()
+  await card.getByRole('button', { name: 'Start delegated assignment' }).click()
+  await card
+    .getByLabel('Result for Compare two synthetic suppliers')
+    .fill('Supplier A is documented.')
+  await card.getByRole('button', { name: 'Submit for review' }).click()
+  await expect(card.getByText(/30 minute limit · submitted/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  await expect(card.getByText('Result: Supplier A is documented.')).toBeVisible()
+  await card
+    .getByLabel('Review note for Compare two synthetic suppliers')
+    .fill('Checked the source.')
+  await card.getByRole('button', { name: 'Approve result' }).click()
+  await expect(card.getByText(/30 minute limit · approved/)).toBeVisible()
+  await expect(card.getByText('Review: Checked the source.')).toBeVisible()
+  await card.getByText('Delegate work to a teammate').click()
+  await card.getByRole('button', { name: /Revoke .* project access/ }).click()
+  await card.getByText('Delegate work to a teammate').click()
+  await expect(card.getByText(/Sam Rivera · revoked/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Local demo persona').selectOption(editorId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  await expect(page.getByRole('heading', { name: title })).toHaveCount(0)
 })

@@ -188,7 +188,7 @@ public sealed class ChiefSourceService(EditorialDbContext db, ChiefService chief
                             Decision = null,
                             Status = "sourceRevoked",
                             Assignments = x.Assignments.Select(a => a with
-                            { Title = "", ExpectedOutcome = "", Result = null }).ToArray()
+                            { Title = "", ExpectedOutcome = "", Result = null, ReviewNote = null }).ToArray()
                         } : x).ToArray()
                     }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
                 }
@@ -201,6 +201,17 @@ public sealed class ChiefSourceService(EditorialDbContext db, ChiefService chief
         source.RequestHash = "";
         source.ProviderResourceId = null;
         source.DeletedAt = clock.GetUtcNow();
+        var websiteFetches = await db.ChiefConversationWebsites.Where(x =>
+            x.ConversationId == conversationId && x.SourceId == sourceId).ToArrayAsync(ct);
+        foreach (var website in websiteFetches)
+        {
+            website.Url = "";
+            website.Title = "";
+            website.Text = "";
+            website.WarningsJson = "[]";
+            website.Status = "sourceDeleted";
+            website.Version++;
+        }
         db.ChiefAccountAudits.Add(new ChiefAccountAudit
         {
             Id = Guid.NewGuid(),

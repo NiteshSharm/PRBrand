@@ -2,11 +2,13 @@ import { useCallback, useRef, useState } from 'react'
 import { api, type ChiefSourceDto } from './api'
 import { useRemote, useTask } from './hooks'
 import { ErrorNotice, Field, Loading, Notice, TaskFeedback } from './ui'
+import { ChiefConversationWebsites } from './ChiefConversationWebsites'
 
 function originLabel(origin: string) {
   if (origin === 'googleDrive') return 'Google Drive'
   if (origin === 'googleGmail') return 'Gmail message'
   if (origin === 'upload') return 'User-supplied file'
+  if (origin === 'website') return 'Reviewed website'
   return 'Private source'
 }
 
@@ -15,11 +17,13 @@ export function ChiefSources({
   conversationVersion,
   onPlanningContextChanged,
   onRefreshConversation,
+  suggestedUrls = [],
 }: {
   conversationId: string
   conversationVersion: number
   onPlanningContextChanged: () => void
   onRefreshConversation: () => void
+  suggestedUrls?: string[]
 }) {
   const load = useCallback(
     (signal: AbortSignal) => api.chiefSources(conversationId, signal),
@@ -96,6 +100,11 @@ export function ChiefSources({
         These documents are for your review. Their text is not sent to the Chief of Staff planner or
         shared with any project automatically.
       </Notice>
+      <ChiefConversationWebsites
+        conversationId={conversationId}
+        suggestedUrls={suggestedUrls}
+        onAccepted={reload}
+      />
       <label htmlFor="chief-source-file">Choose a private reference document</label>
       <input
         key={uploadKey}

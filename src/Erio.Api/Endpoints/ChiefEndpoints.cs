@@ -46,6 +46,18 @@ internal static class ChiefEndpoints
         c.MapGet("/{id:guid}/planning-passages", (Guid id, HttpContext h,
                 ChiefPlanningSelectionService s, CancellationToken ct) =>
             Reply(s.ListPassagesAsync(h.Actor(), id, ct)));
+        c.MapPost("/{id:guid}/websites", (Guid id, ChiefConversationWebsiteRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefConversationWebsiteService s, CancellationToken ct) =>
+            Reply(s.FetchAsync(h.Actor(), id, r, Key(key), ct)));
+        c.MapGet("/{id:guid}/websites", (Guid id, HttpContext h,
+                ChiefConversationWebsiteService s, CancellationToken ct) =>
+            Reply(s.ListAsync(h.Actor(), id, ct)));
+        c.MapPost("/{id:guid}/websites/{websiteId:guid}/review",
+            (Guid id, Guid websiteId, ChiefConversationWebsiteReviewRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefConversationWebsiteService s, CancellationToken ct) =>
+                Reply(s.ReviewAsync(h.Actor(), id, websiteId, r, Key(key), ct)));
         c.MapDelete("/{id:guid}/planning-passages/{passageId:guid}", async (Guid id, Guid passageId,
                 int expectedVersion, [FromHeader(Name = "Idempotency-Key")] string key,
                 HttpContext h, ChiefPlanningSelectionService s, CancellationToken ct) =>
@@ -58,13 +70,14 @@ internal static class ChiefEndpoints
                 HttpContext h, ChiefPlanningSelectionService s, ChiefGoogleService google, CancellationToken ct) =>
             {
                 var parsedKey = Key(key);
+                s.ValidateAvailabilityRequest(r);
                 var prior = await s.ReplayAvailabilityAsync(h.Actor(), id, r, parsedKey, ct);
                 if (prior is not null) return TypedResults.Ok(new ApiResponse<ChiefAvailabilitySelectionDto>(prior));
                 Guid? freshCheckId = null;
                 if (r.Kind == "calendar")
                 {
                     var fresh = await google.CalendarFreeBusyAsync(h.Actor(), id,
-                        new ChiefCalendarFreeBusyRequest(r.StartUtc, r.EndUtc, true), ct);
+                        new ChiefCalendarFreeBusyRequest(r.StartUtc, r.EndUtc, r.CalendarReadConsent), ct);
                     freshCheckId = fresh.CheckId;
                 }
                 return TypedResults.Ok(new ApiResponse<ChiefAvailabilitySelectionDto>(
@@ -94,17 +107,68 @@ internal static class ChiefEndpoints
         p.MapGet("/{projectId:guid}/source-passages",
             (Guid workspaceId, Guid projectId, HttpContext h, ChiefPassageService s, CancellationToken ct) =>
                 Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapPost("/{projectId:guid}/websites",
+            (Guid workspaceId, Guid projectId, ChiefProjectWebsiteRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefWebsiteService s, CancellationToken ct) =>
+                Reply(s.FetchAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/websites",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefWebsiteService s, CancellationToken ct) =>
+                Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapDelete("/{projectId:guid}/websites/{websiteId:guid}", async
+            (Guid workspaceId, Guid projectId, Guid websiteId, int expectedVersion,
+                HttpContext h, ChiefWebsiteService s, CancellationToken ct) =>
+            {
+                await s.RemoveAsync(h.Actor(), workspaceId, projectId, websiteId, expectedVersion, ct);
+                return TypedResults.NoContent();
+            });
+        p.MapPost("/{projectId:guid}/websites/{websiteId:guid}/review",
+            (Guid workspaceId, Guid projectId, Guid websiteId, ChiefProjectWebsiteReviewRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefWebsiteService s, CancellationToken ct) =>
+                Reply(s.ReviewAsync(h.Actor(), workspaceId, projectId, websiteId, r, Key(key), ct)));
         p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/claim",
             (Guid workspaceId, Guid projectId, Guid assignmentId, VersionRequest r,
                 [FromHeader(Name = "Idempotency-Key")] string key,
                 HttpContext h, ChiefService s, CancellationToken ct) =>
                 Reply(s.ClaimAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/delegation-candidates",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.DelegationCandidatesAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/grants",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.ProjectGrantsAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapPost("/{projectId:guid}/grants/{accountId:guid}/revoke",
+            (Guid workspaceId, Guid projectId, Guid accountId, VersionRequest r,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.RevokeProjectGrantAsync(h.Actor(), workspaceId, projectId, accountId, r, ct)));
+        p.MapPost("/{projectId:guid}/assignments",
+            (Guid workspaceId, Guid projectId, ChiefDelegationRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.DelegateAssignmentAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/accept",
+            (Guid workspaceId, Guid projectId, Guid assignmentId, VersionRequest r,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.AcceptAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
+        p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/decline",
+            (Guid workspaceId, Guid projectId, Guid assignmentId, VersionRequest r,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.DeclineAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
         p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/start",
             (Guid workspaceId, Guid projectId, Guid assignmentId, VersionRequest r, HttpContext h, ChiefService s, CancellationToken ct) =>
                 Reply(s.StartAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
         p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/complete",
             (Guid workspaceId, Guid projectId, Guid assignmentId, ChiefAssignmentCompleteRequest r, HttpContext h, ChiefService s, CancellationToken ct) =>
                 Reply(s.CompleteAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
+        p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/submit",
+            (Guid workspaceId, Guid projectId, Guid assignmentId, ChiefAssignmentCompleteRequest r,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.SubmitAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
+        p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/review",
+            (Guid workspaceId, Guid projectId, Guid assignmentId, ChiefAssignmentReviewRequest r,
+                HttpContext h, ChiefService s, CancellationToken ct) =>
+                Reply(s.ReviewAssignmentAsync(h.Actor(), workspaceId, projectId, assignmentId, r, ct)));
         p.MapPost("/{projectId:guid}/decisions/{decisionId:guid}/resolve",
             (Guid workspaceId, Guid projectId, Guid decisionId, ChiefDecisionResolveRequest r,
                 [FromHeader(Name = "Idempotency-Key")] string key,

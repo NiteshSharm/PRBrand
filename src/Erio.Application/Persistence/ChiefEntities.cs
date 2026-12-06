@@ -87,6 +87,12 @@ public sealed class ChiefAssignment
     public int Version { get; set; } = 1;
     public Guid? ClaimKey { get; set; }
     public string? ClaimRequestHash { get; set; }
+    public Guid? CreatedByAccountId { get; set; }
+    public Guid? CreationKey { get; set; }
+    public string? CreationRequestHash { get; set; }
+    public string? ReviewNote { get; set; }
+    public Guid? ReviewedByAccountId { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
 }
 
 public sealed class ChiefProjectGrant
@@ -172,6 +178,49 @@ public sealed class ChiefProjectSourcePassage
     public DateTimeOffset? DeletedAt { get; set; }
 }
 
+public sealed class ChiefProjectWebsite
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid CreatedByAccountId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Summary { get; set; } = "";
+    public string Publisher { get; set; } = "";
+    public string WarningsJson { get; set; } = "[]";
+    public string Status { get; set; } = "fetching";
+    public string? ErrorCode { get; set; }
+    public int Version { get; set; } = 1;
+    public Guid? ReviewKey { get; set; }
+    public bool? ReviewAccepted { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? FetchedAt { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+}
+
+public sealed class ChiefConversationWebsite
+{
+    public Guid Id { get; set; }
+    public Guid ConversationId { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string WarningsJson { get; set; } = "[]";
+    public string Status { get; set; } = "fetching";
+    public string? ErrorCode { get; set; }
+    public Guid? SourceId { get; set; }
+    public Guid? ReviewKey { get; set; }
+    public bool? ReviewAccepted { get; set; }
+    public int Version { get; set; } = 1;
+    public DateTimeOffset RequestedAt { get; set; }
+}
+
 public sealed partial class EditorialDbContext
 {
     public DbSet<ChiefConversation> ChiefConversations => Set<ChiefConversation>();
@@ -187,6 +236,8 @@ public sealed partial class EditorialDbContext
     public DbSet<ChiefAccountAudit> ChiefAccountAudits => Set<ChiefAccountAudit>();
     public DbSet<ChiefSource> ChiefSources => Set<ChiefSource>();
     public DbSet<ChiefProjectSourcePassage> ChiefProjectSourcePassages => Set<ChiefProjectSourcePassage>();
+    public DbSet<ChiefProjectWebsite> ChiefProjectWebsites => Set<ChiefProjectWebsite>();
+    public DbSet<ChiefConversationWebsite> ChiefConversationWebsites => Set<ChiefConversationWebsite>();
 
     private static void ConfigureChief(ModelBuilder b)
     {
@@ -230,6 +281,10 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefAssignment>().Property(x => x.Status).HasMaxLength(24);
         b.Entity<ChiefAssignment>().Property(x => x.Version).IsConcurrencyToken();
         b.Entity<ChiefAssignment>().Property(x => x.ClaimRequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefAssignment>().HasIndex(x => new { x.CreatedByAccountId, x.CreationKey }).IsUnique()
+            .HasFilter("[CreationKey] IS NOT NULL");
+        b.Entity<ChiefAssignment>().Property(x => x.CreationRequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefAssignment>().Property(x => x.ReviewNote).HasMaxLength(1000);
         b.Entity<ChiefProjectGrant>().HasKey(x => new { x.WorkspaceId, x.ProjectId, x.AccountId });
         b.Entity<ChiefProjectGrant>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
         b.Entity<ChiefProjectGrant>().HasOne<Membership>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.AccountId }).OnDelete(DeleteBehavior.NoAction);
@@ -266,7 +321,7 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefSource>().Property(x => x.FileName).HasMaxLength(200);
         b.Entity<ChiefSource>().Property(x => x.MediaType).HasMaxLength(120);
         b.Entity<ChiefSource>().Property(x => x.Origin).HasMaxLength(32);
-        b.Entity<ChiefSource>().Property(x => x.ProviderResourceId).HasMaxLength(200);
+        b.Entity<ChiefSource>().Property(x => x.ProviderResourceId).HasMaxLength(2000);
         b.Entity<ChiefSource>().Property(x => x.ExtractedText).HasMaxLength(20000);
         b.Entity<ChiefProjectSourcePassage>().HasKey(x => x.Id);
         b.Entity<ChiefProjectSourcePassage>().HasOne<ChiefProject>().WithMany()
@@ -284,5 +339,39 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefProjectSourcePassage>().Property(x => x.Text).HasMaxLength(4000);
         b.Entity<ChiefProjectSourcePassage>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
         b.Entity<ChiefProjectSourcePassage>().Property(x => x.SourceSha256).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefProjectWebsite>().HasKey(x => x.Id);
+        b.Entity<ChiefProjectWebsite>().HasOne<ChiefProject>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectWebsite>().HasOne<Account>().WithMany()
+            .HasForeignKey(x => x.CreatedByAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectWebsite>().HasIndex(x => new { x.CreatedByAccountId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefProjectWebsite>().HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.RequestedAt });
+        b.Entity<ChiefProjectWebsite>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Url).HasMaxLength(2000);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Title).HasMaxLength(300);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Summary).HasMaxLength(4000);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Publisher).HasMaxLength(300);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.WarningsJson).HasMaxLength(1000);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.ErrorCode).HasMaxLength(80);
+        b.Entity<ChiefProjectWebsite>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefConversationWebsite>().HasKey(x => x.Id);
+        b.Entity<ChiefConversationWebsite>().HasOne<ChiefConversation>().WithMany()
+            .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefConversationWebsite>().HasOne<Account>().WithMany()
+            .HasForeignKey(x => x.OwnerAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefConversationWebsite>().HasOne<ChiefSource>().WithMany()
+            .HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefConversationWebsite>().HasIndex(x => new { x.OwnerAccountId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefConversationWebsite>().HasIndex(x => new { x.ConversationId, x.RequestedAt });
+        b.Entity<ChiefConversationWebsite>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefConversationWebsite>().Property(x => x.Url).HasMaxLength(2000);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.Title).HasMaxLength(300);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.Text).HasMaxLength(4000);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.WarningsJson).HasMaxLength(1000);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.ErrorCode).HasMaxLength(80);
+        b.Entity<ChiefConversationWebsite>().Property(x => x.Version).IsConcurrencyToken();
     }
 }

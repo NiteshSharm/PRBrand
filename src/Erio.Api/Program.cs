@@ -77,6 +77,8 @@ builder.Services.AddScoped<ChiefService>();
 builder.Services.AddScoped<ChiefSourceService>();
 builder.Services.AddScoped<ChiefPlanningSelectionService>();
 builder.Services.AddScoped<ChiefPassageService>();
+builder.Services.AddScoped<ChiefWebsiteService>();
+builder.Services.AddScoped<ChiefConversationWebsiteService>();
 builder.Services.AddScoped<ChiefGoogleService>();
 builder.Services.AddHttpClient("chief-google")
     .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(10))

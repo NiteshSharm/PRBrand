@@ -30,7 +30,9 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
             if (prior.RequestHash != hash) throw EditorialException.Conflict("idempotencyConflict", "The key was used for different content.");
             if (prior.RevokedAt is not null) throw EditorialException.Missing();
             await tx.CommitAsync(ct);
-            return Detail(prior);
+            var origin = await db.ChiefSources.AsNoTracking().Where(x => x.Id == prior.SourceId)
+                .Select(x => x.Origin).SingleAsync(ct);
+            return Detail(prior, origin);
         }
         Validation.Version(request.ExpectedVersion, conversation.Version);
         RequireEditable(conversation);
@@ -66,7 +68,7 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
         Changed(conversation, actor.AccountId, "chief.planning.passage.selected");
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return Detail(selected);
+        return Detail(selected, source.Origin);
     }
 
     public async Task<ChiefPlanningPassageDto[]> ListPassagesAsync(EditorialActor actor, Guid conversationId, CancellationToken ct)
@@ -78,9 +80,9 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
                           where passage.ConversationId == conversationId && passage.OwnerAccountId == actor.AccountId &&
                               passage.RevokedAt == null && source.DeletedAt == null
                           orderby passage.SelectedAt, passage.Id
-                          select passage).Take(10).ToArrayAsync(ct);
+                          select new { passage, source.Origin }).Take(10).ToArrayAsync(ct);
         await tx.CommitAsync(ct);
-        return rows.Select(Detail).ToArray();
+        return rows.Select(x => Detail(x.passage, x.Origin)).ToArray();
     }
 
     public async Task RevokePassageAsync(EditorialActor actor, Guid conversationId, Guid passageId,
@@ -106,21 +108,19 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
         passage.RevocationKey = key;
         passage.RevocationExpectedVersion = expectedVersion;
         passage.Text = "";
-        var wasCommitted = conversation.Status == "committed";
         Changed(conversation, actor.AccountId, "chief.planning.passage.revoked");
         await BlockDependentProjectsAsync(db, actor, passage.SourceId, passage.Id, Now, ct);
-        if (wasCommitted)
-            await RedactStoredOutputAsync(db, conversationId, passage.SourceId, ct);
+        await RedactStoredOutputAsync(db, conversationId, passage.SourceId, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 
-    public async Task<ChiefCalendarFreeBusyDto> RecordCalendarCheckAsync(EditorialActor actor,
+    public async Task<ChiefCalendarFreeBusyDto> RecordCalendarCheckUnderGuardAsync(EditorialActor actor,
         Guid conversationId, DateTimeOffset start, DateTimeOffset end,
         ChiefCalendarFreeBusyDto result, CancellationToken ct)
     {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        await LockOwnerAsync(actor.AccountId, conversationId, ct);
+        if (db.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("A locked Google read transaction is required.");
         var grant = await CurrentCalendarGrantAsync(actor.AccountId, ct);
         var check = new ChiefCalendarCheck
         {
@@ -129,20 +129,21 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
             OwnerAccountId = actor.AccountId,
             StartUtc = start.ToUniversalTime(),
             EndUtc = end.ToUniversalTime(),
-            BusyJson = JsonSerializer.Serialize(result.Busy, Json),
+            // Selection only needs to know whether the exact window was free.
+            // Never retain raw provider busy intervals in the check ledger.
+            BusyJson = result.Busy.Length == 0 ? "[]" : "[1]",
             CheckedAt = result.CheckedAt,
             ExpiresAt = result.CheckedAt.AddMinutes(5),
             GrantConnectedAt = grant.ConnectedAt
         };
         db.ChiefCalendarChecks.Add(check);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
         return result with { CheckId = check.Id };
     }
 
     public async Task<ChiefAvailabilitySelectionDto?> ReplayAvailabilityAsync(EditorialActor actor,
         Guid conversationId, ChiefAvailabilitySelectionRequest request, Guid key, CancellationToken ct)
     {
+        ValidateAvailabilityRequest(request);
         var hash = Validation.Hash(JsonSerializer.Serialize(new { conversationId, request }, Json));
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         await LockOwnerAsync(actor.AccountId, conversationId, ct);
@@ -161,13 +162,7 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
         Guid? freshCheckId, CancellationToken ct)
     {
         Validation.Id(key, "Idempotency-Key");
-        if (!request.UseInPlanConsent || request.Kind is not ("manual" or "calendar") ||
-            request.StartUtc.Offset != TimeSpan.Zero || request.EndUtc.Offset != TimeSpan.Zero ||
-            request.StartUtc >= request.EndUtc || request.EndUtc - request.StartUtc > TimeSpan.FromDays(7) ||
-            request.StartUtc < Now.AddDays(-30) || request.EndUtc > Now.AddDays(365) ||
-            request.Kind == "manual" && request.CalendarCheckId is not null ||
-            request.Kind == "calendar" && request.CalendarCheckId is null)
-            throw EditorialException.Invalid("Choose and explicitly consent to one bounded UTC availability window.");
+        ValidateAvailabilityRequest(request);
         var hash = Validation.Hash(JsonSerializer.Serialize(new { conversationId, request }, Json));
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         var conversation = await LockOwnerAsync(actor.AccountId, conversationId, ct);
@@ -198,10 +193,7 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
                 fresh.EndUtc != request.EndUtc || fresh.ExpiresAt <= Now ||
                 original.GrantConnectedAt != grant.ConnectedAt || fresh.GrantConnectedAt != grant.ConnectedAt)
                 throw EditorialException.Conflict("availabilityStale", "Check this Calendar window again.");
-            var originalBusy = JsonSerializer.Deserialize<ChiefCalendarBusyDto[]>(original.BusyJson, Json) ?? [];
-            var busy = JsonSerializer.Deserialize<ChiefCalendarBusyDto[]>(fresh.BusyJson, Json) ?? [];
-            if (originalBusy.Any(x => x.Start < request.EndUtc && x.End > request.StartUtc) ||
-                busy.Any(x => x.Start < request.EndUtc && x.End > request.StartUtc))
+            if (original.BusyJson != "[]" || fresh.BusyJson != "[]")
                 throw EditorialException.Conflict("availabilityBusy", "This Calendar window is busy. Choose another.");
             checkedAt = fresh.CheckedAt;
         }
@@ -227,6 +219,17 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Detail(selected);
+    }
+
+    public void ValidateAvailabilityRequest(ChiefAvailabilitySelectionRequest request)
+    {
+        if (!request.UseInPlanConsent || request.Kind is not ("manual" or "calendar") ||
+            request.StartUtc.Offset != TimeSpan.Zero || request.EndUtc.Offset != TimeSpan.Zero ||
+            request.StartUtc >= request.EndUtc || request.EndUtc - request.StartUtc > TimeSpan.FromDays(7) ||
+            request.StartUtc < Now.AddDays(-30) || request.EndUtc > Now.AddDays(365) ||
+            request.Kind == "manual" && request.CalendarCheckId is not null ||
+            request.Kind == "calendar" && (request.CalendarCheckId is null || !request.CalendarReadConsent))
+            throw EditorialException.Invalid("Choose and explicitly consent to one bounded UTC availability window.");
     }
 
     public async Task<ChiefAvailabilitySelectionDto[]> ListAvailabilityAsync(EditorialActor actor,
@@ -259,11 +262,13 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
             throw EditorialException.Missing();
         }
         Validation.Version(expectedVersion, conversation.Version);
-        RequireEditable(conversation);
+        RequireEditable(conversation, allowCommitted: true);
         row.RevokedAt = Now;
         row.RevocationKey = key;
         row.RevocationExpectedVersion = expectedVersion;
         Changed(conversation, actor.AccountId, "chief.availability.revoked");
+        await BlockDependentAvailabilityProjectsAsync(db, actor, [row.Id], Now, ct);
+        await RedactAvailabilityOutputAsync(db, conversationId, [row.Id], ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
@@ -286,7 +291,7 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
 
     private static void RequireEditable(ChiefConversation conversation, bool allowCommitted = false)
     {
-        if (conversation.Status == "committed" && !allowCommitted || conversation.Status == "sourceRevoked")
+        if ((conversation.Status is "committed" or "sourceRevoked") && !allowCommitted)
             throw EditorialException.Conflict("conversationState", "Wait for planning to finish before changing selections.");
     }
 
@@ -316,6 +321,23 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
             .Where(x => x.SourceId == sourceId && (passageId == null || x.PlanningPassageId == passageId))
             .Select(x => new { x.WorkspaceId, x.ProjectId }).Distinct().OrderBy(x => x.WorkspaceId)
             .ThenBy(x => x.ProjectId).ToArrayAsync(ct);
+        await BlockProjectsAsync(db, actor, ids.Select(x => (x.WorkspaceId, x.ProjectId)).ToArray(), now, ct);
+    }
+
+    public static async Task BlockDependentAvailabilityProjectsAsync(EditorialDbContext db, EditorialActor actor,
+        Guid[] selectionIds, DateTimeOffset now, CancellationToken ct)
+    {
+        if (selectionIds.Length == 0) return;
+        var ids = await db.ChiefProjectAvailabilityLineages.AsNoTracking()
+            .Where(x => selectionIds.Contains(x.AvailabilitySelectionId))
+            .Select(x => new { x.WorkspaceId, x.ProjectId }).Distinct().OrderBy(x => x.WorkspaceId)
+            .ThenBy(x => x.ProjectId).ToArrayAsync(ct);
+        await BlockProjectsAsync(db, actor, ids.Select(x => (x.WorkspaceId, x.ProjectId)).ToArray(), now, ct);
+    }
+
+    private static async Task BlockProjectsAsync(EditorialDbContext db, EditorialActor actor,
+        (Guid WorkspaceId, Guid ProjectId)[] ids, DateTimeOffset now, CancellationToken ct)
+    {
         foreach (var workspaceId in ids.Select(x => x.WorkspaceId).Distinct())
             _ = await db.Workspaces.FromSqlInterpolated(
                 $"SELECT * FROM [Workspaces] WITH (UPDLOCK,HOLDLOCK) WHERE [Id] = {workspaceId}")
@@ -340,7 +362,7 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
             var assignments = await db.ChiefAssignments.Where(x => x.WorkspaceId == id.WorkspaceId &&
                 x.ProjectId == id.ProjectId).ToArrayAsync(ct);
             foreach (var assignment in assignments)
-            { assignment.Title = ""; assignment.ExpectedOutcome = ""; assignment.Result = null; }
+            { assignment.Title = ""; assignment.ExpectedOutcome = ""; assignment.Result = null; assignment.ReviewNote = null; }
             var decision = await db.ChiefDecisions.SingleOrDefaultAsync(x => x.WorkspaceId == id.WorkspaceId &&
                 x.ProjectId == id.ProjectId, ct);
             if (decision is not null) { decision.Question = ""; decision.OptionsJson = "[]"; }
@@ -361,14 +383,29 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
     private static async Task RedactStoredOutputAsync(EditorialDbContext db, Guid conversationId,
         Guid sourceId, CancellationToken ct)
     {
+        var dependent = await db.ChiefProjectPlanningLineages.AsNoTracking().Where(x => x.SourceId == sourceId)
+            .Select(x => x.ProjectId).Distinct().ToArrayAsync(ct);
+        await RedactOutputAsync(db, conversationId, dependent, ct);
+    }
+
+    public static async Task RedactAvailabilityOutputAsync(EditorialDbContext db, Guid conversationId,
+        Guid[] selectionIds, CancellationToken ct)
+    {
+        var dependent = await db.ChiefProjectAvailabilityLineages.AsNoTracking()
+            .Where(x => selectionIds.Contains(x.AvailabilitySelectionId))
+            .Select(x => x.ProjectId).Distinct().ToArrayAsync(ct);
+        await RedactOutputAsync(db, conversationId, dependent, ct);
+    }
+
+    private static async Task RedactOutputAsync(EditorialDbContext db, Guid conversationId,
+        Guid[] dependent, CancellationToken ct)
+    {
         var proposals = await db.ChiefProposals.Where(x => x.ConversationId == conversationId).ToArrayAsync(ct);
         foreach (var proposal in proposals) proposal.Json = "{}";
         var receipt = await db.ChiefCommitReceipts.SingleOrDefaultAsync(x => x.ConversationId == conversationId, ct);
         if (receipt is null) return;
         var previous = JsonSerializer.Deserialize<ChiefCommitDto>(receipt.ResultJson, Json);
         if (previous is null) return;
-        var dependent = await db.ChiefProjectPlanningLineages.AsNoTracking().Where(x => x.SourceId == sourceId)
-            .Select(x => x.ProjectId).Distinct().ToArrayAsync(ct);
         receipt.ResultJson = JsonSerializer.Serialize(previous with
         {
             Projects = previous.Projects.Select(x => dependent.Contains(x.Id) ? x with
@@ -383,13 +420,14 @@ public sealed class ChiefPlanningSelectionService(EditorialDbContext db, TimePro
                 Decision = null,
                 Status = "sourceRevoked",
                 Assignments = x.Assignments.Select(a => a with
-                { Title = "", ExpectedOutcome = "", Result = null }).ToArray()
+                { Title = "", ExpectedOutcome = "", Result = null, ReviewNote = null }).ToArray()
             } : x).ToArray()
         }, Json);
     }
 
-    private static ChiefPlanningPassageDto Detail(ChiefPlanningPassage x) =>
-        new(x.Id, x.ConversationId, x.SourceId, x.Text, x.StartOffset, x.Length, x.SourceSha256, x.SelectedAt);
+    private static ChiefPlanningPassageDto Detail(ChiefPlanningPassage x, string sourceOrigin = "unknown") =>
+        new(x.Id, x.ConversationId, x.SourceId, x.Text, x.StartOffset, x.Length,
+            x.SourceSha256, x.SelectedAt, sourceOrigin);
     private static ChiefAvailabilitySelectionDto Detail(ChiefAvailabilitySelection x) =>
         new(x.Id, x.ConversationId, x.Kind, x.StartUtc, x.EndUtc, x.CheckedAt, x.SelectedAt);
 }

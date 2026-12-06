@@ -73,7 +73,9 @@ describe('optional Google context', () => {
     expect(selectButton).toBeDisabled()
     expect(selected).toBe(0)
     await user.click(
-      screen.getByLabelText('I consent to re-read Calendar free/busy for this range when selecting it.'),
+      screen.getByLabelText(
+        'I consent to re-read Calendar free/busy for this range when selecting it.',
+      ),
     )
     fireEvent.change(screen.getByLabelText('Availability end'), {
       target: { value: '2026-12-07T11:00' },
@@ -89,13 +91,17 @@ describe('optional Google context', () => {
       screen.getByLabelText('I separately consent to use this checked range in Chief planning.'),
     ).not.toBeChecked()
     expect(
-      screen.getByLabelText('I consent to re-read Calendar free/busy for this range when selecting it.'),
+      screen.getByLabelText(
+        'I consent to re-read Calendar free/busy for this range when selecting it.',
+      ),
     ).not.toBeChecked()
     await user.click(
       screen.getByLabelText('I separately consent to use this checked range in Chief planning.'),
     )
     await user.click(
-      screen.getByLabelText('I consent to re-read Calendar free/busy for this range when selecting it.'),
+      screen.getByLabelText(
+        'I consent to re-read Calendar free/busy for this range when selecting it.',
+      ),
     )
     await user.click(refreshedButton)
     expect(
@@ -115,7 +121,9 @@ describe('optional Google context', () => {
       screen.getByLabelText('I separately consent to use this checked range in Chief planning.'),
     ).not.toBeChecked()
     expect(
-      screen.getByLabelText('I consent to re-read Calendar free/busy for this range when selecting it.'),
+      screen.getByLabelText(
+        'I consent to re-read Calendar free/busy for this range when selecting it.',
+      ),
     ).not.toBeChecked()
   })
 

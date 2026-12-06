@@ -610,5 +610,67 @@ commitment. A first action may start unassigned; claiming it requires current
 project read/manage/execute authority, the exact version, and an idempotency
 key. Starting work remains limited to its owner. A bounded decision binds
 stable option IDs and can be resolved once against its current version. These
-are manual first-day actions, not autonomous execution or delegation to another
-person. A later milestone must introduce durable runs and reviewable handoff.
+are manual first-day actions, not autonomous execution. D025 adds a separate
+reviewable handoff to another workspace member.
+
+## D023 - Selected private planning context and revocable availability
+
+Status: implemented locally with SQL and browser checks; independent security
+re-review pending (2026-12-06).
+
+Uploaded/connected material and free/busy previews remain inert until the
+conversation owner explicitly selects an exact passage or window for Chief
+planning. Calendar selection requires a new read consent and a fresh check;
+the provider read and its check record share the account lock so reconnect
+cannot relabel an old response. The check ledger stores only busy/clear state,
+and expired state is cleared by the Worker. A model-suggested schedule remains
+a snapshot, never a standing scheduling guarantee.
+
+Selected passages and windows can influence private proposal text, so each
+project-to-workspace mapping must acknowledge both exact ID sets. Store
+project lineage for both. Treat availability as revocable private context:
+source/passage/window revocation or Calendar disconnect invalidates a proposal
+and conservatively redacts and blocks dependent committed projects. This may
+discard unrelated words within a dependent project plan, because a model
+paraphrase cannot be removed reliably by substring. Unrelated projects stay
+active. Neither selected input grants Communications public clearance.
+
+## D024 - Website references require a scoped fetch and review
+
+Status: implemented locally with SQL and browser checks; hosted site behavior
+and independent security re-review pending (2026-12-06).
+
+A URL entered in Chief intake remains inert. An authorized project manager may
+explicitly fetch one URL on an operator-approved HTTPS host using the existing
+bounded curated reader. Keep the read outside the SQL lock and recheck the
+project grant before storing attributed plain text. An exact-version human
+review accepts or dismisses the result for that project. An accepted page is
+internal project knowledge with an unknown publication date and review flags;
+it is never a confirmed founder statement or Communications public clearance.
+Removal redacts stored URL and extracted text. The Worker marks interrupted
+fetches failed. A URL supplied during intake can be explicitly fetched and
+reviewed into an owner-private source, then an exact passage can be separately
+selected for planning. The planner marks it as unverified external text;
+per-destination acknowledgement and deletion invalidation apply. A URL added
+inside a project remains project-scoped knowledge. M2 project tools must use
+only still-accepted, project-scoped sources with current grants and preserve
+their untrusted provenance.
+
+## D025 - Explicit person delegation and review
+
+Status: implemented locally with direct SQL and browser checks; independent
+security review and hosted behavior pending (2026-12-06).
+
+A current project manager may offer a bounded assignment to an active member of
+the same workspace. This explicit action also grants that person project read
+and execute access; a job title or workspace membership alone does not. The
+offer has an idempotency key and checks the current project version. The owner
+must accept, start, and submit a result. A project manager approves that exact
+submitted version or requests changes with a note. Starting after requested
+changes returns the assignment to in-progress. The earlier founder-owned first
+action retains its manual completion path. All transitions recheck current
+membership, project grant, project state, owner, and version, and audit without
+content. An owner may decline an offer. A manager may revoke a teammate's
+project grant, which blocks in-flight assignments and later execution; a
+previously submitted result remains available for review. This is human work
+tracking, not autonomous agent execution, research, or a completed M2.

@@ -221,16 +221,26 @@ internal sealed partial class ChiefGoogleService(EditorialDbContext db, ChiefSer
                     .SingleAsync(ct);
                 conversation.Version++;
                 conversation.UpdatedAt = Now;
-                if (conversation.Status is "proposed" or "planning")
+                if (conversation.Status is "proposed" or "planning" or "committed")
                 {
-                    conversation.Status = "plannerFailed";
+                    conversation.Status = conversation.Status == "committed" ? "sourceRevoked" : "plannerFailed";
                     conversation.Question = null;
                 }
+                var ids = calendarSelections.Where(x => x.ConversationId == conversationId)
+                    .Select(x => x.Id).ToArray();
+                await ChiefPlanningSelectionService.BlockDependentAvailabilityProjectsAsync(
+                    db, actor, ids, Now, ct);
+                await ChiefPlanningSelectionService.RedactAvailabilityOutputAsync(
+                    db, conversationId, ids, ct);
             }
             foreach (var selection in calendarSelections) selection.RevokedAt = Now;
             var calendarChecks = await db.ChiefCalendarChecks.Where(x =>
-                x.OwnerAccountId == actor.AccountId && x.ExpiresAt > Now).ToArrayAsync(ct);
-            foreach (var check in calendarChecks) check.ExpiresAt = Now;
+                x.OwnerAccountId == actor.AccountId).ToArrayAsync(ct);
+            foreach (var check in calendarChecks)
+            {
+                check.ExpiresAt = Now;
+                check.BusyJson = "[]";
+            }
             db.ChiefGoogleCapabilityGrants.RemoveRange(capabilityGrants);
             db.ChiefAccountAudits.Add(Audit(actor.AccountId, null, "chief.google.disconnected"));
             await db.SaveChangesAsync(ct);

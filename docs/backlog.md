@@ -65,15 +65,84 @@
   production frontend build. `./scripts/validate-infra.ps1` compiled dev/prod
   Bicep; `git diff --check` passed. The independent Security Reviewer found no
   remaining P1/P2 in the new claim/decision paths by read-only code review.
-- Still required for M1: explicit selection/consent before Calendar availability or a
-  private passage informs planning, and a destination-specific approved-source
-  action for a founder-entered website URL. An entered URL remains inert until
-  authorized action. Google OAuth setup and live authorization require operator
-  input; failed provider revocation has no durable retry yet.
-- M2–M5 remain open: durable agent/human execution and replanning; three reusable
+- Added explicit pre-project planning selections. An owner chooses an exact
+  SHA-bound private source substring or a founder-stated window. Calendar
+  availability requires an exact consented free/busy check, a fresh read consent
+  at selection, and a second check of the same window. Only active selections
+  enter the planner; the proposal records their IDs. Commit requires every
+  selected passage and window to be acknowledged for each destination project.
+  Additive migrations record selection and project lineage. Revocation or
+  disconnect blocks dependent first work and conservatively redacts derived
+  project fields; unrelated projects remain active. Calendar check rows retain
+  only busy/clear state, and the Worker clears expired state. The independent
+  Security Reviewer identified consent, reconnect, stale-read, retention and
+  availability-lineage gaps; fixes were applied, but its final re-review was
+  interrupted when specialist agents reported the workspace was out of credits.
+  Focused real-SQL planning tests passed 4/4, fake-Google capability tests 5/5,
+  the corrected Chief frontend test passed 8/8, and complete SQL-backed browser
+  journeys passed 13/13 with a synthetic Worker. The full API suite passed
+  173/173 real-SQL tests, provider tests 60/60, frontend 105/105, format,
+  OpenAPI/generated types and dev/prod Bicep compilation. `verify.ps1` was
+  interrupted during its quiet 14-minute API phase; the equivalent gates were
+  run separately with results recorded here.
+- Added a destination-specific website review action. A typed intake URL stays
+  inert. A current project manager explicitly fetches one approved HTTPS page
+  through the bounded curated reader; the result is plain text awaiting human
+  review, with publisher and unknown-date flags. An exact-version accept makes
+  it internal project knowledge. Project readers can see it, and removal redacts
+  SQL URL/text. One additive migration stores project-scoped fetch/review state;
+  the Worker marks interrupted fetches failed. The new direct API/SQL test passed
+  1/1, including no provider call on denied/unapproved requests, idempotency,
+  cross-grant denial, accept and redaction. Its focused UI test passed 1/1;
+  the actual one-venture Chromium journey passed 1/1 through fetch, review,
+  sign-out/return and removal. Local fixture only; the user's live website and
+  hosted configuration were not contacted or deployed.
+- Added owner-private website reference review during Chief intake. A URL typed
+  in an answer stays inert until the owner consents to one approved HTTPS fetch.
+  The bounded reader returns an attributed plain-text preview for exact-version
+  acceptance or dismissal. Acceptance creates a private source; only a separate
+  highlighted exact passage enters planning, labeled as external unverified
+  evidence, with per-destination acknowledgement. Deleting the source redacts
+  the website record and blocks dependent projects. One additive migration
+  stores the conversation fetch state. Direct SQL website tests passed 2/2;
+  focused frontend 1/1 and the local SQL-backed Chromium intake journey 1/1.
+  The project website journey also passed 1/1 after the intake UI adjustment.
+  The full frontend suite passed 107/107 before the M2 delegation change.
+- Still required for M1 acceptance: independent security re-review and live
+  connector checks when authorized. Google OAuth setup and live authorization
+  require operator input; failed provider revocation has no durable retry yet.
+- M2–M5 remain open: agent execution and replanning; three reusable
   acceptance scenarios; project Communications handoff; and release, migration,
   retention, delivery, and live integration checks. Do not label the pivot complete
   from the first-day slice.
+
+## Milestone 2 active — reviewed human delegation, 2026-12-06
+
+- Added a manager-offered, member-accepted, bounded assignment with explicit
+  project read/execute grant, idempotent creation, optimistic versions, owner
+  submission, and manager approval or change request. The earlier first-day
+  manual completion path remains. Today and Projects show the full lifecycle.
+  The additive `ChiefDelegatedAssignments` migration stores creation and review
+  metadata; private-source revocation redacts review notes as well as result.
+  An owner can decline an offer; a manager can revoke project access, blocking
+  active assigned work. Direct SQL API test passed 1/1 for grant boundaries,
+  stale requests, review, decline, and revoked-grant denial. The actual local
+  browser journey passed 1/1 across founder and teammate sign-out/return,
+  submission, review and revocation. OpenAPI types and EF model checks pass.
+  The first browser attempt exposed an unbound frontend API method; it was
+  fixed and the rerun passed. Later browser assertions needed the manager to
+  reopen the access panel after Today reloaded; the final rerun passed. Final
+  sequential gates passed: 176/176 real-SQL API tests, 60/60 provider tests,
+  107/107 frontend tests, zero-warning solution build, C# and frontend format,
+  OpenAPI/generated-client sync, and production frontend build. A first broad
+  parallel rerun timed out creating a LocalDB test database and starting two
+  Vitest workers; stopping that overloaded run and retrying the suites alone
+  produced the clean results above. The browser test is local and synthetic.
+- Next M2 work: bounded sourced research run with visible partial/failure
+  state; opt-in recurring watch;
+  replanning and commitment preservation. Then validate the three reusable
+  M3 scenarios, project Communications in M4, and M5 release checks. No remote
+  deployment or live provider action has run for this pivot.
 
 
 ## Founder AI Team pivot — Milestone 0 complete locally, 2026-12-05

@@ -1,10 +1,10 @@
 # Chief of Staff contract — Milestone 1
 
 Status: text, consented dictation, private document review, exact project
-passage transfer, opt-in read-only Drive, Gmail and Calendar paths, and editable
-first-day due/priority/owner/decision flows implemented locally, 2026-12-06.
-Selected planning-context workflows and live provider checks remain required
-before Milestone 1 acceptance.
+passage transfer, opt-in read-only Drive, Gmail and Calendar paths, editable
+first-day due/priority/owner/decision flows, and explicit selected planning
+inputs implemented locally, 2026-12-06. The founder website action and live
+provider checks remain required before Milestone 1 acceptance.
 
 ## Account intake
 
@@ -26,9 +26,10 @@ before Milestone 1 acceptance.
 - `PUT /api/chief/conversations/{id}/proposal` writes a new proposal revision
   from explicit user corrections with expected conversation/proposal versions.
   It cannot grant permissions or mark inferred facts as sourced evidence.
-- The first slice sends only user-supplied turns to a planner. No workspace
-  library, email, calendar, or document context is read into an account-level
-  conversation. Hosted planning requires consent and a configured Foundry
+- Planning sends only user turns and explicitly selected private passages and
+  availability windows. No other workspace library, email, calendar, document,
+  or typed website URL is read into an account-level conversation. Hosted planning
+  requires consent and a configured Foundry
   adapter with strict structured output and semantic bounds. Local/CI uses an
   explicitly synthetic deterministic adapter. Hosted failure has no local
   fallback. Prompt/model version and aggregate status are recorded without
@@ -47,6 +48,20 @@ before Milestone 1 acceptance.
   supported. Image/scanned PDF extraction reports 422 instead of invented
   context. The original binary is discarded. Source text does not enter planner
   input or any project without a later explicit, authorized passage selection.
+- A URL in a founder turn is shown as a suggestion and stays inert. The owner
+  may explicitly `POST /api/chief/conversations/{id}/websites` with consent and
+  an idempotency key. Only an operator-approved HTTPS host can be fetched through
+  the bounded curated reader; account/conversation authority is checked before
+  the network read and again before storing a plain-text preview. A separate
+  exact-version review accepts it as an owner-private `website` source or
+  dismisses it. Acceptance alone does not send its text to the planner. The
+  owner must select an exact source-hash-bound passage with plan-use consent;
+  the planner receives that passage as `selectedExternalWebsite`, and the
+  proposal labels it as external claims needing review. Commit still requires
+  per-destination acknowledgement. Deleting the private source redacts the
+  website record and invokes the same dependent-project invalidation as other
+  selected sources. Worker marks interrupted fetches failed. Local/CI uses a
+  synthetic site; the live site has not been exercised.
 - `POST /api/chief/google/connect` starts a one-use, account-owned OAuth code
   flow for `drive.readonly`. The callback exchanges the code only for that
   account. `GET` and `DELETE /api/chief/google/connection` expose granted
@@ -67,6 +82,26 @@ before Milestone 1 acceptance.
   and per-range consent; it returns busy windows without event metadata. Both
   paths require the conversation owner and do not enter planner/project context
   automatically. The existing disconnect removes all local Google grants.
+- `POST/GET/DELETE /api/chief/conversations/{id}/planning-passages` selects and
+  revokes only an exact owner-chosen, source-hash-bound private substring with
+  explicit plan-use consent. `POST/GET/DELETE .../availability-selections`
+  selects either a founder-stated window or a specifically checked Calendar
+  window. The Calendar selection requires fresh read consent, rechecks the
+  exact range under the same account lock as its check record, and rejects busy
+  results. A free/busy preview alone is inert. Check records retain busy/clear
+  state, not raw event intervals; disconnect clears them and Worker clears
+  expired state. Neither path establishes a standing scheduling guarantee.
+- Only active selected passages/windows enter planner input. Proposal input
+  manifests bind the selected IDs, and a model can cite source text only as
+  `selectedSource` with the exact selected passage ID/text. A source excerpt
+  cannot be laundered into a founder-confirmed turn. Selection changes fence
+  stale planning results and require a new proposal. Owner conversation reads
+  serialize with revocation. Each mapped destination must acknowledge the exact
+  set of selected passage and availability IDs before atomic commit. Project
+  lineage allows later passage/window revocation, source deletion, or Calendar
+  disconnect to conservatively redact dependent project content and block first
+  work while preserving unrelated projects. This internal context is not
+  Communications public clearance.
 
 ## Commit and projects
 
@@ -98,12 +133,44 @@ before Milestone 1 acceptance.
   locks before transfer. `GET` lists only active copies to current project
   readers. Deleting the private source tombstones and erases its copied text in
   the same transaction. This is internal project context, not public clearance.
-- First assignment has an outcome, time limit, status, and review path. Its
+- `POST /api/workspaces/{workspaceId}/projects/{projectId}/websites` is an
+  explicit, consented read of one URL for one active project. The caller must
+  have current project manage authority. The configured source mode must approve
+  the exact host; the existing curated reader checks the destination and each
+  redirect against internal-network access and bounds HTTP size/time. A typed
+  intake URL alone never triggers this operation. The API stages an idempotent
+  request, releases SQL before fetching, then rechecks project authority before
+  storing plain-text extraction. One page is shown as `pendingReview` with
+  publisher and review flags; a feed or unapproved result fails. A separate
+  exact-version review accepts it as internal project context or dismisses it.
+  `GET` is project-read scoped. `DELETE` requires manage authority, redacts
+  stored URL/text and hides the source; a stale `fetching` row becomes visible
+  as failed through Worker cleanup. Website claims remain unverified external
+  claims. This action never grants Communications public clearance or sends
+  the page to the Chief planner. Local/CI uses a synthetic website fixture;
+  live site extraction has not been exercised.
+- First assignment has an outcome, time limit, and status. Its
   candidate owner is either the founder or unassigned. An authorized executor
   may claim an unassigned action with an exact version and idempotency key before
   starting it. The M1 API may start and complete a **manual** assignment with
-  a supplied result; it never claims autonomous agent execution. Durable agent
-  runs and delegated human work are Milestone 2.
+  a supplied result; it never claims autonomous agent execution.
+- Milestone 2 person delegation uses `GET /{projectId}/delegation-candidates`
+  and `POST /{projectId}/assignments` under the project route. Only a current
+  manager sees active members of that same workspace and may offer a bounded
+  task to one of them. The idempotent offer checks the project version and
+  explicitly grants that person project read/execute; existing manage rights
+  are preserved. `POST .../assignments/{assignmentId}/accept|decline|start|submit`
+  rechecks the owner and grant. Only an offered task can be accepted or declined;
+  a submitted result awaits `POST .../review` by a current project manager,
+  bound to its exact version. A change request requires a note and allows the
+  owner to start another attempt. The original manual `complete` route cannot
+  bypass review for delegated work. Audits hold transition metadata, not content.
+- `GET /{projectId}/grants` and `POST /{projectId}/grants/{accountId}/revoke`
+  are manager-only. A manager cannot revoke their own grant through this path.
+  Revocation is versioned, removes the teammate from Today, and marks their
+  offered or active assignments blocked; later actions fail the grant check.
+  Prior submitted or approved results remain visible to authorized managers.
+  These routes do not implement agent runs or research execution.
 - Candidate due dates distinguish model suggestion from explicit founder
   confirmation and carry a priority reason. An optional first-day decision has
   a question and 2–4 stable option IDs. Today exposes only currently authorized

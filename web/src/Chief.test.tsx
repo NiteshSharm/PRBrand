@@ -780,10 +780,10 @@ describe('founder first-day journey', () => {
       2,
     )
     const firstAcknowledgement = screen.getByLabelText(
-      /I acknowledge these exact private passages may influence the plan for Investor outreach in Northstar Systems/,
+      /I acknowledge these selected private passages and availability windows may influence the plan for Investor outreach in Northstar Systems/,
     )
     const secondAcknowledgement = screen.getByLabelText(
-      /I acknowledge these exact private passages may influence the plan for Operations in Second venture/,
+      /I acknowledge these selected private passages and availability windows may influence the plan for Operations in Second venture/,
     )
     await user.click(firstAcknowledgement)
     expect(commitButton).toBeDisabled()
@@ -800,7 +800,7 @@ describe('founder first-day journey', () => {
     )
     await user.click(
       screen.getByLabelText(
-        /I acknowledge these exact private passages may influence the plan for Investor outreach in Northstar Systems/,
+        /I acknowledge these selected private passages and availability windows may influence the plan for Investor outreach in Northstar Systems/,
       ),
     )
     await user.click(commitButton)

@@ -59,12 +59,20 @@ public sealed class ChiefProjectPlanningLineage
     public Guid SourceId { get; set; }
 }
 
+public sealed class ChiefProjectAvailabilityLineage
+{
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid AvailabilitySelectionId { get; set; }
+}
+
 public sealed partial class EditorialDbContext
 {
     public DbSet<ChiefPlanningPassage> ChiefPlanningPassages => Set<ChiefPlanningPassage>();
     public DbSet<ChiefCalendarCheck> ChiefCalendarChecks => Set<ChiefCalendarCheck>();
     public DbSet<ChiefAvailabilitySelection> ChiefAvailabilitySelections => Set<ChiefAvailabilitySelection>();
     public DbSet<ChiefProjectPlanningLineage> ChiefProjectPlanningLineages => Set<ChiefProjectPlanningLineage>();
+    public DbSet<ChiefProjectAvailabilityLineage> ChiefProjectAvailabilityLineages => Set<ChiefProjectAvailabilityLineage>();
 
     private static void ConfigureChiefPlanning(ModelBuilder b)
     {
@@ -92,5 +100,12 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefProjectPlanningLineage>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
         b.Entity<ChiefProjectPlanningLineage>().HasOne<ChiefPlanningPassage>().WithMany().HasForeignKey(x => x.PlanningPassageId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<ChiefProjectPlanningLineage>().HasIndex(x => x.SourceId);
+        b.Entity<ChiefProjectAvailabilityLineage>().HasKey(x => new { x.WorkspaceId, x.ProjectId, x.AvailabilitySelectionId });
+        b.Entity<ChiefProjectAvailabilityLineage>().HasOne<ChiefProject>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectAvailabilityLineage>().HasOne<ChiefAvailabilitySelection>().WithMany()
+            .HasForeignKey(x => x.AvailabilitySelectionId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectAvailabilityLineage>().HasIndex(x => x.AvailabilitySelectionId);
     }
 }

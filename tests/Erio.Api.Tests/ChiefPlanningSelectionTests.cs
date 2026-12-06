@@ -119,11 +119,20 @@ public sealed class ChiefPlanningSelectionTests
             commit with { Projects = mappings }, Guid.NewGuid()), HttpStatusCode.BadRequest);
         await using (var db = f.Db()) Assert.Empty(await db.ChiefProjects.ToArrayAsync());
         mappings[1] = mappings[1] with { AcknowledgedPlanningPassageIds = [passage.Id] };
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, basePath + "/commit",
+            commit with { Projects = mappings }, Guid.NewGuid()), HttpStatusCode.BadRequest);
+        mappings[0] = mappings[0] with { AcknowledgedAvailabilitySelectionIds = [available.Id] };
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, basePath + "/commit",
+            commit with { Projects = mappings }, Guid.NewGuid()), HttpStatusCode.BadRequest);
+        mappings[1] = mappings[1] with { AcknowledgedAvailabilitySelectionIds = [available.Id] };
         var committed = await founder.PostAsync<ChiefCommitDto>(basePath + "/commit",
             commit with { Projects = mappings }, Guid.NewGuid());
         Assert.Equal(2, committed.Projects.Length);
         await using (var db = f.Db())
+        {
             Assert.Equal(2, await db.ChiefProjectPlanningLineages.CountAsync());
+            Assert.Equal(2, await db.ChiefProjectAvailabilityLineages.CountAsync());
+        }
 
         var unrelatedStart = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
             new ChiefStartRequest("Independent synthetic goal", true), Guid.NewGuid());
@@ -194,6 +203,58 @@ public sealed class ChiefPlanningSelectionTests
         Assert.Empty(await founder.GetAsync<ChiefPlanningPassageDto[]>(path + "/planning-passages"));
         await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path + "/commit",
             new ChiefCommitRequest(conversation.Version - 1, 1, []), Guid.NewGuid()), HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Committed_availability_requires_destination_acknowledgement_and_revocation_redacts_work()
+    {
+        await using var f = await SqlApiFixture.CreateAsync();
+        using var founder = await f.LoginAsync(DemoIds.Admin);
+        var conversation = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest("Synthetic scheduling goal", false), Guid.NewGuid());
+        var path = $"/api/chief/conversations/{conversation.Id}";
+        var start = DateTimeOffset.UtcNow.AddHours(1);
+        var selection = await founder.PostAsync<ChiefAvailabilitySelectionDto>(path + "/availability-selections",
+            new ChiefAvailabilitySelectionRequest(conversation.Version, "manual", start,
+                start.AddHours(2), null, true), Guid.NewGuid());
+        conversation = await founder.PostAsync<ChiefConversationDto>(path + "/plan", new ChiefPlanRequest(true));
+        conversation = await founder.PostAsync<ChiefConversationDto>(path + "/turns",
+            new ChiefTurnRequest(conversation.Version, "Synthetic venture with founder window"), Guid.NewGuid());
+        var candidate = Assert.Single(conversation.Proposal!.Candidates);
+        var request = new ChiefCommitRequest(conversation.Version, conversation.Proposal.Revision,
+            [new ChiefProjectMappingDto(candidate.Id, DemoIds.Workspace)]);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path + "/commit",
+            request, Guid.NewGuid()), HttpStatusCode.BadRequest);
+        request = request with
+        {
+            Projects = [new ChiefProjectMappingDto(candidate.Id, DemoIds.Workspace,
+            AcknowledgedAvailabilitySelectionIds: [selection.Id])]
+        };
+        var committed = await founder.PostAsync<ChiefCommitDto>(path + "/commit", request, Guid.NewGuid());
+        var project = Assert.Single(committed.Projects);
+        await using (var db = f.Db())
+            Assert.Single(await db.ChiefProjectAvailabilityLineages.ToArrayAsync());
+        var current = await founder.GetAsync<ChiefConversationDto>(path);
+        using (var response = await founder.SendAsync(HttpMethod.Delete,
+            $"{path}/availability-selections/{selection.Id}?expectedVersion={current.Version}",
+            key: Guid.NewGuid()))
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var after = await founder.GetAsync<ChiefConversationDto>(path);
+        Assert.Equal("sourceRevoked", after.Status);
+        Assert.Null(after.Proposal);
+        var redacted = await founder.GetAsync<ChiefProjectDto>(
+            $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}");
+        Assert.Equal("sourceRevoked", redacted.Status);
+        Assert.Empty(redacted.Goal);
+        Assert.Empty(redacted.FirstDayPlan);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/assignments/{project.Assignments[0].Id}/start",
+            new VersionRequest(project.Assignments[0].Version)), HttpStatusCode.Conflict, "projectSourceRevoked");
+        await using var final = f.Db();
+        Assert.All(await final.ChiefPlanVersions.Where(x => x.ProjectId == project.Id).ToArrayAsync(),
+            x => Assert.Empty(x.FirstDayPlan));
+        Assert.All(await final.ChiefCommitReceipts.Where(x => x.ConversationId == conversation.Id).ToArrayAsync(),
+            x => Assert.DoesNotContain("Synthetic venture", x.ResultJson));
     }
 
     [Fact]

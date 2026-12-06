@@ -109,10 +109,9 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
 
     public async Task<ChiefConversationDto> GetAsync(EditorialActor actor, Guid id, CancellationToken ct)
     {
-        await ActiveAccountAsync(actor.AccountId, ct);
-        var c = await db.ChiefConversations.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Id == id && x.OwnerAccountId == actor.AccountId, ct)
-            ?? throw EditorialException.Missing();
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        await LockAccountAsync(actor.AccountId, ct);
+        var c = await LockConversationAsync(actor.AccountId, id, ct);
         var turns = await db.ChiefTurns.AsNoTracking().Where(x => x.ConversationId == id)
             .OrderBy(x => x.Number).Select(x => new ChiefTurnDto(x.Id, x.Number, x.Role, x.Text, x.At)).ToArrayAsync(ct);
         ChiefProposalDto? proposal = null;
@@ -122,8 +121,10 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 x => x.ConversationId == id && x.Revision == c.CurrentProposalRevision, ct);
             proposal = JsonSerializer.Deserialize<ChiefProposalDto>(stored.Json, Json);
         }
-        return new(c.Id, c.Version, c.Status, c.Question, turns, proposal,
+        var result = new ChiefConversationDto(c.Id, c.Version, c.Status, c.Question, turns, proposal,
             c.Planner, c.PromptVersion, c.UpdatedAt);
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     public async Task<ChiefConversationDto> AppendAsync(EditorialActor actor, Guid id,
@@ -224,9 +225,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                                               selected.RevokedAt == null && source.DeletedAt == null &&
                                               selected.SourceSha256 == source.Sha256
                                           orderby selected.SelectedAt, selected.Id
-                                          select selected).Take(10).ToArrayAsync(ct);
-            passages = selectedPassages.Select(x => new ChiefPlannerPassage(x.Id, x.SourceId, x.Text,
-                x.SourceSha256, "selectedPrivateSource", x.SelectedAt)).ToArray();
+                                          select new { selected, source.Origin }).Take(10).ToArrayAsync(ct);
+            passages = selectedPassages.Select(x => new ChiefPlannerPassage(x.selected.Id,
+                x.selected.SourceId, x.selected.Text, x.selected.SourceSha256,
+                x.Origin == "website" ? "selectedExternalWebsite" : "selectedPrivateSource",
+                x.selected.SelectedAt)).ToArray();
             var selectedAvailability = await db.ChiefAvailabilitySelections.AsNoTracking().Where(x =>
                 x.ConversationId == id && x.OwnerAccountId == actor && x.RevokedAt == null)
                 .OrderBy(x => x.SelectedAt).ThenBy(x => x.Id).Take(10).ToArrayAsync(ct);
@@ -423,6 +426,10 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             if (acknowledged.Length != manifest.PassageIds.Length ||
                 !acknowledged.Order().SequenceEqual(manifest.PassageIds.Order()))
                 throw EditorialException.Invalid("Acknowledge every selected private passage for each destination project.");
+            var acknowledgedAvailability = mapping.AcknowledgedAvailabilitySelectionIds ?? [];
+            if (acknowledgedAvailability.Length != manifest.AvailabilitySelectionIds.Length ||
+                !acknowledgedAvailability.Order().SequenceEqual(manifest.AvailabilitySelectionIds.Order()))
+                throw EditorialException.Invalid("Acknowledge every selected availability window for each destination project.");
         }
         var result = new List<ChiefProjectDto>();
         foreach (var mapping in request.Projects)
@@ -489,6 +496,26 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                     Action = "chief.planning.passage.acknowledged",
                     ResourceType = "chiefPlanningPassage",
                     ResourceId = passage.Id,
+                    At = Now,
+                    CorrelationId = actor.CorrelationId
+                });
+            }
+            foreach (var selection in activeAvailability)
+            {
+                db.ChiefProjectAvailabilityLineages.Add(new ChiefProjectAvailabilityLineage
+                {
+                    WorkspaceId = mapping.WorkspaceId,
+                    ProjectId = project.Id,
+                    AvailabilitySelectionId = selection.Id
+                });
+                db.AuditEvents.Add(new AuditEvent
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = mapping.WorkspaceId,
+                    ActorId = actor.AccountId,
+                    Action = "chief.availability.acknowledged",
+                    ResourceType = "chiefAvailabilitySelection",
+                    ResourceId = selection.Id,
                     At = Now,
                     CorrelationId = actor.CorrelationId
                 });
@@ -567,9 +594,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             var ids = await db.ChiefProjectGrants.AsNoTracking()
                 .Where(x => x.WorkspaceId == workspaceId && x.AccountId == actor.AccountId &&
                     x.CanRead && !x.Revoked && (x.ExpiresAt == null || x.ExpiresAt > Now))
-                .Select(x => x.ProjectId).ToArrayAsync(ct);
+                .Select(x => new { x.ProjectId, x.CanManage }).ToArrayAsync(ct);
             var result = new List<ChiefProjectDto>();
-            foreach (var id in ids) result.Add(await ProjectDtoAsync(workspaceId, id, ct));
+            foreach (var id in ids)
+                result.Add((await ProjectDtoAsync(workspaceId, id.ProjectId, ct)) with
+                { CanManage = id.CanManage });
             return result.ToArray();
         }, ct);
 
@@ -577,12 +606,284 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
         {
             await RequireGrantAsync(actor.AccountId, workspaceId, projectId, false, ct);
-            return await ProjectDtoAsync(workspaceId, projectId, ct);
+            var canManage = await db.ChiefProjectGrants.AsNoTracking().Where(x =>
+                x.WorkspaceId == workspaceId && x.ProjectId == projectId && x.AccountId == actor.AccountId)
+                .Select(x => x.CanManage).SingleAsync(ct);
+            return (await ProjectDtoAsync(workspaceId, projectId, ct)) with { CanManage = canManage };
         }, ct);
 
     public Task<ChiefAssignmentDto> StartAssignmentAsync(EditorialActor actor, Guid workspaceId,
         Guid projectId, Guid assignmentId, VersionRequest request, CancellationToken ct) =>
         ChangeAssignmentAsync(actor, workspaceId, projectId, assignmentId, request.ExpectedVersion, null, ct);
+
+    public Task<ChiefDelegationCandidateDto[]> DelegationCandidatesAsync(EditorialActor actor,
+        Guid workspaceId, Guid projectId, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireManageGrantAsync(actor.AccountId, workspaceId, projectId, ct);
+            return await (from member in db.Memberships.AsNoTracking()
+                          join account in db.Accounts.AsNoTracking() on member.AccountId equals account.Id
+                          where member.WorkspaceId == workspaceId && member.Active && account.Active
+                          orderby account.Name, account.Id
+                          select new ChiefDelegationCandidateDto(account.Id, account.Name)).ToArrayAsync(ct);
+        }, ct);
+
+    public Task<ChiefProjectGrantDto[]> ProjectGrantsAsync(EditorialActor actor,
+        Guid workspaceId, Guid projectId, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireManageGrantAsync(actor.AccountId, workspaceId, projectId, ct);
+            return await (from grant in db.ChiefProjectGrants.AsNoTracking()
+                          join account in db.Accounts.AsNoTracking() on grant.AccountId equals account.Id
+                          where grant.WorkspaceId == workspaceId && grant.ProjectId == projectId
+                          orderby account.Name, account.Id
+                          select new ChiefProjectGrantDto(grant.AccountId, account.Name, grant.CanRead,
+                              grant.CanExecute, grant.CanManage, grant.Revoked, grant.Version)).ToArrayAsync(ct);
+        }, ct);
+
+    public Task<ChiefProjectGrantDto> RevokeProjectGrantAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, Guid accountId, VersionRequest request, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireManageGrantAsync(actor.AccountId, workspaceId, projectId, ct);
+            if (accountId == actor.AccountId)
+                throw EditorialException.Invalid("Choose another teammate's project grant to revoke.");
+            var grant = await db.ChiefProjectGrants.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.AccountId == accountId, ct) ?? throw EditorialException.Missing();
+            Validation.Version(request.ExpectedVersion, grant.Version);
+            if (grant.Revoked) throw EditorialException.Conflict("grantRevoked", "This project grant was already revoked.");
+            grant.Revoked = true;
+            grant.Version++;
+            var assignments = await db.ChiefAssignments.Where(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.OwnerAccountId == accountId &&
+                (x.Status == "offered" || x.Status == "planned" || x.Status == "inProgress" ||
+                 x.Status == "changesRequested")).ToArrayAsync(ct);
+            foreach (var assignment in assignments)
+            {
+                assignment.Status = "blocked";
+                assignment.Version++;
+                AuditAssignment(actor, workspaceId, assignment.Id, "chief.assignment.blocked");
+            }
+            db.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
+                Action = "chief.permission.revoked",
+                ResourceType = "chiefProject",
+                ResourceId = projectId,
+                At = Now,
+                CorrelationId = actor.CorrelationId
+            });
+            var name = await db.Accounts.AsNoTracking().Where(x => x.Id == accountId)
+                .Select(x => x.Name).SingleAsync(ct);
+            return new ChiefProjectGrantDto(accountId, name, grant.CanRead, grant.CanExecute,
+                grant.CanManage, grant.Revoked, grant.Version);
+        }, ct);
+
+    public Task<ChiefAssignmentDto> DelegateAssignmentAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, ChiefDelegationRequest request, Guid key, CancellationToken ct)
+    {
+        Validation.Id(key, "Idempotency-Key");
+        Validation.Id(request.OwnerAccountId, "ownerAccountId");
+        var title = Validation.Text(request.Title, "title", 200);
+        var outcome = Validation.Text(request.ExpectedOutcome, "expectedOutcome", 1000);
+        if (request.TimeLimitMinutes is < 1 or > 1440)
+            throw EditorialException.Invalid("Choose a time limit from 1 to 1440 minutes.");
+        var hash = Validation.Hash(JsonSerializer.Serialize(new
+        {
+            workspaceId,
+            projectId,
+            request.ExpectedProjectVersion,
+            request.OwnerAccountId,
+            title,
+            outcome,
+            request.TimeLimitMinutes
+        }, Json));
+        return workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireManageGrantAsync(actor.AccountId, workspaceId, projectId, ct);
+            var prior = await db.ChiefAssignments.SingleOrDefaultAsync(x =>
+                x.CreatedByAccountId == actor.AccountId && x.CreationKey == key, ct);
+            if (prior is not null)
+            {
+                if (prior.WorkspaceId != workspaceId || prior.ProjectId != projectId ||
+                    prior.CreationRequestHash != hash)
+                    throw EditorialException.Conflict("idempotencyConflict", "The key was used for different content.");
+                return AssignmentDto(prior);
+            }
+            var project = await db.ChiefProjects.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.Id == projectId && x.Status == "active", ct) ?? throw EditorialException.Missing();
+            Validation.Version(request.ExpectedProjectVersion, project.Version);
+            var eligible = await (from member in db.Memberships.AsNoTracking()
+                                  join account in db.Accounts.AsNoTracking() on member.AccountId equals account.Id
+                                  where member.WorkspaceId == workspaceId && member.AccountId == request.OwnerAccountId &&
+                                      member.Active && account.Active
+                                  select member.AccountId).AnyAsync(ct);
+            if (!eligible) throw EditorialException.Invalid("Choose an active member of this workspace.");
+            var grant = await db.ChiefProjectGrants.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.AccountId == request.OwnerAccountId, ct);
+            if (grant is null)
+                db.ChiefProjectGrants.Add(new ChiefProjectGrant
+                {
+                    WorkspaceId = workspaceId,
+                    ProjectId = projectId,
+                    AccountId = request.OwnerAccountId,
+                    CanRead = true,
+                    CanExecute = true
+                });
+            else
+            {
+                grant.CanRead = true;
+                grant.CanExecute = true;
+                grant.Revoked = false;
+                grant.ExpiresAt = null;
+                grant.Version++;
+            }
+            var assignment = new ChiefAssignment
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ProjectId = projectId,
+                OwnerAccountId = request.OwnerAccountId,
+                Title = title,
+                ExpectedOutcome = outcome,
+                TimeLimitMinutes = request.TimeLimitMinutes,
+                Status = "offered",
+                CreatedByAccountId = actor.AccountId,
+                CreationKey = key,
+                CreationRequestHash = hash
+            };
+            db.ChiefAssignments.Add(assignment);
+            project.Version++;
+            db.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
+                Action = "chief.assignment.delegated",
+                ResourceType = "chiefAssignment",
+                ResourceId = assignment.Id,
+                At = Now,
+                CorrelationId = actor.CorrelationId
+            });
+            db.AuditEvents.Add(new AuditEvent
+            {
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
+                Action = "chief.permission.granted",
+                ResourceType = "chiefProject",
+                ResourceId = projectId,
+                At = Now,
+                CorrelationId = actor.CorrelationId
+            });
+            return AssignmentDto(assignment);
+        }, ct);
+    }
+
+    public Task<ChiefAssignmentDto> AcceptAssignmentAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, Guid assignmentId, VersionRequest request, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireGrantAsync(actor.AccountId, workspaceId, projectId, true, ct);
+            await RequireActiveProjectAsync(workspaceId, projectId, ct);
+            var assignment = await db.ChiefAssignments.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.Id == assignmentId, ct) ?? throw EditorialException.Missing();
+            if (assignment.OwnerAccountId != actor.AccountId) throw EditorialException.Denied();
+            Validation.Version(request.ExpectedVersion, assignment.Version);
+            if (assignment.Status != "offered")
+                throw EditorialException.Conflict("assignmentState", "This assignment is no longer awaiting acceptance.");
+            assignment.Status = "planned";
+            assignment.Version++;
+            AuditAssignment(actor, workspaceId, assignment.Id, "chief.assignment.accepted");
+            return AssignmentDto(assignment);
+        }, ct);
+
+    public Task<ChiefAssignmentDto> DeclineAssignmentAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, Guid assignmentId, VersionRequest request, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireGrantAsync(actor.AccountId, workspaceId, projectId, true, ct);
+            await RequireActiveProjectAsync(workspaceId, projectId, ct);
+            var assignment = await db.ChiefAssignments.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.Id == assignmentId, ct) ?? throw EditorialException.Missing();
+            if (assignment.OwnerAccountId != actor.AccountId) throw EditorialException.Denied();
+            Validation.Version(request.ExpectedVersion, assignment.Version);
+            if (assignment.Status != "offered")
+                throw EditorialException.Conflict("assignmentState", "This assignment is no longer awaiting a response.");
+            assignment.Status = "declined";
+            assignment.Version++;
+            AuditAssignment(actor, workspaceId, assignment.Id, "chief.assignment.declined");
+            return AssignmentDto(assignment);
+        }, ct);
+
+    public Task<ChiefAssignmentDto> SubmitAssignmentAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, Guid assignmentId, ChiefAssignmentCompleteRequest request, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireGrantAsync(actor.AccountId, workspaceId, projectId, true, ct);
+            await RequireActiveProjectAsync(workspaceId, projectId, ct);
+            var assignment = await db.ChiefAssignments.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.Id == assignmentId, ct) ?? throw EditorialException.Missing();
+            if (assignment.OwnerAccountId != actor.AccountId) throw EditorialException.Denied();
+            Validation.Version(request.ExpectedVersion, assignment.Version);
+            if (assignment.Status != "inProgress" || assignment.CreatedByAccountId is null)
+                throw EditorialException.Conflict("assignmentState", "This delegated assignment is not in progress.");
+            assignment.Result = Validation.Text(request.Result, "result", 4000);
+            assignment.ReviewNote = null;
+            assignment.ReviewedAt = null;
+            assignment.ReviewedByAccountId = null;
+            assignment.Status = "submitted";
+            assignment.Version++;
+            AuditAssignment(actor, workspaceId, assignment.Id, "chief.assignment.submitted");
+            return AssignmentDto(assignment);
+        }, ct);
+
+    public Task<ChiefAssignmentDto> ReviewAssignmentAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, Guid assignmentId, ChiefAssignmentReviewRequest request, CancellationToken ct) =>
+        workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireManageGrantAsync(actor.AccountId, workspaceId, projectId, ct);
+            await RequireActiveProjectAsync(workspaceId, projectId, ct);
+            var assignment = await db.ChiefAssignments.SingleOrDefaultAsync(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.Id == assignmentId, ct) ?? throw EditorialException.Missing();
+            Validation.Version(request.ExpectedVersion, assignment.Version);
+            if (assignment.Status != "submitted" || assignment.CreatedByAccountId is null)
+                throw EditorialException.Conflict("assignmentState", "This assignment is not awaiting review.");
+            var note = (request.Note ?? "").Trim();
+            if (!request.Approve) note = Validation.Text(note, "note", 1000);
+            else if (note.Length > 1000) throw EditorialException.Invalid("Review note is too long.");
+            assignment.Status = request.Approve ? "approved" : "changesRequested";
+            assignment.ReviewNote = note;
+            assignment.ReviewedAt = Now;
+            assignment.ReviewedByAccountId = actor.AccountId;
+            assignment.Version++;
+            AuditAssignment(actor, workspaceId, assignment.Id,
+                request.Approve ? "chief.assignment.approved" : "chief.assignment.changesRequested");
+            return AssignmentDto(assignment);
+        }, ct);
+
+    private async Task RequireActiveProjectAsync(Guid workspaceId, Guid projectId, CancellationToken ct)
+    {
+        if (!await db.ChiefProjects.AsNoTracking().AnyAsync(x => x.WorkspaceId == workspaceId &&
+            x.Id == projectId && x.Status == "active", ct))
+            throw EditorialException.Conflict("projectSourceRevoked",
+                "A selected source was removed; this assignment is blocked.");
+    }
+
+    private void AuditAssignment(EditorialActor actor, Guid workspaceId, Guid assignmentId, string action) =>
+        db.AuditEvents.Add(new AuditEvent
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = workspaceId,
+            ActorId = actor.AccountId,
+            Action = action,
+            ResourceType = "chiefAssignment",
+            ResourceId = assignmentId,
+            At = Now,
+            CorrelationId = actor.CorrelationId
+        });
 
     public Task<ChiefAssignmentDto> ClaimAssignmentAsync(EditorialActor actor, Guid workspaceId,
         Guid projectId, Guid assignmentId, VersionRequest request, Guid key, CancellationToken ct)
@@ -649,7 +950,8 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 throw EditorialException.Conflict("assignmentUnassigned", "Assign this first action before starting it.");
             if (assignment.OwnerAccountId != actor.AccountId) throw EditorialException.Denied();
             Validation.Version(version, assignment.Version);
-            if (result is null && assignment.Status != "planned" || result is not null && assignment.Status != "inProgress")
+            if (result is null && assignment.Status is not ("planned" or "changesRequested") ||
+                result is not null && (assignment.Status != "inProgress" || assignment.CreatedByAccountId is not null))
                 throw EditorialException.Conflict("assignmentState", "The assignment is not in the expected state.");
             assignment.Status = result is null ? "inProgress" : "completed";
             assignment.Result = result;
@@ -742,9 +1044,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                          where member.AccountId == actor.AccountId && member.Active && grant.CanRead && !grant.Revoked &&
                              workspaceIds.Contains(project.WorkspaceId) &&
                              (grant.ExpiresAt == null || grant.ExpiresAt > Now)
-                         select new { project.WorkspaceId, project.Id }).ToArrayAsync(ct);
+                         select new { project.WorkspaceId, project.Id, grant.CanManage }).ToArrayAsync(ct);
         var result = new List<ChiefProjectDto>();
-        foreach (var id in ids) result.Add(await ProjectDtoAsync(id.WorkspaceId, id.Id, ct));
+        foreach (var id in ids)
+            result.Add((await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
+            { CanManage = id.CanManage });
         await tx.CommitAsync(ct);
         return new(Now, result
             .OrderBy(x => x.DueBasis == "founderConfirmed" ? 0 : x.DueBasis == "suggested" ? 1 : 2)
@@ -763,13 +1067,14 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         var assignments = await db.ChiefAssignments.AsNoTracking().Where(x => x.WorkspaceId == workspaceId && x.ProjectId == id)
             .Select(x => new ChiefAssignmentDto(x.Id, x.WorkspaceId, x.ProjectId, x.Title,
                 x.ExpectedOutcome, x.OwnerAccountId, x.Status, x.TimeLimitMinutes,
-                x.Result, x.Version)).ToArrayAsync(ct);
+                x.Result, x.Version, x.ReviewNote, x.ReviewedByAccountId, x.ReviewedAt,
+                x.CreatedByAccountId != null)).ToArrayAsync(ct);
         var decision = await db.ChiefDecisions.AsNoTracking().SingleOrDefaultAsync(x =>
             x.WorkspaceId == workspaceId && x.ProjectId == id, ct);
         if (p.Status == "sourceRevoked")
             return new(p.Id, p.WorkspaceId, p.SourceConversationId, "Source removed", "", "", "",
                 p.Status, p.Version, assignments.Select(x => x with
-                { Title = "", ExpectedOutcome = "", Result = null }).ToArray(), null, "unset", "", null);
+                { Title = "", ExpectedOutcome = "", Result = null, ReviewNote = null }).ToArray(), null, "unset", "", null);
         return new(p.Id, p.WorkspaceId, p.SourceConversationId, p.Title, goal.Text, p.Outcome, plan.FirstDayPlan,
             p.Status, p.Version, assignments, p.DueAtUtc, p.DueBasis, p.PriorityReason,
             decision is null ? null : DecisionDto(decision));
@@ -780,7 +1085,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         var grant = await db.ChiefProjectGrants.AsNoTracking().SingleOrDefaultAsync(x =>
             x.WorkspaceId == workspaceId && x.ProjectId == projectId && x.AccountId == actor &&
             !x.Revoked && (x.ExpiresAt == null || x.ExpiresAt > Now), ct);
-        if (grant is null || !(execute ? grant.CanExecute : grant.CanRead)) throw EditorialException.Missing();
+        if (grant is null || !grant.CanRead || execute && !grant.CanExecute) throw EditorialException.Missing();
     }
 
     private async Task RequireManageGrantAsync(Guid actor, Guid workspaceId, Guid projectId, CancellationToken ct)
@@ -821,7 +1126,9 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
 
     private static ChiefAssignmentDto AssignmentDto(ChiefAssignment x) =>
         new(x.Id, x.WorkspaceId, x.ProjectId, x.Title, x.ExpectedOutcome,
-            x.OwnerAccountId, x.Status, x.TimeLimitMinutes, x.Result, x.Version);
+            x.OwnerAccountId, x.Status, x.TimeLimitMinutes, x.Result, x.Version,
+            x.ReviewNote, x.ReviewedByAccountId, x.ReviewedAt,
+            x.CreatedByAccountId is not null);
 
     private static void ValidatePlan(ChiefPlannerResult result, ChiefPlannerTurn[] turns,
         ChiefPlannerPassage[] passages)

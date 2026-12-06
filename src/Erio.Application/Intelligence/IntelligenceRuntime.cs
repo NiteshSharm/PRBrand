@@ -7,6 +7,7 @@ public sealed record IntelligenceRuntime(
     string Mode, bool Configured, bool Synthetic, IReadOnlyList<string> CuratedHosts)
 {
     public const string FixtureUrl = "https://fixtures.example.test/industry.xml";
+    public const string FixtureWebsiteUrl = "https://fixtures.example.test/founder-site";
     public string Provider => Mode == "deterministic" ? "fixture-feed" : "curated-http";
 
     public static IntelligenceRuntime Select(string? selected, IEnumerable<string> hosts, bool local)
@@ -23,7 +24,8 @@ public sealed record IntelligenceRuntime(
     public bool Approved(string url)
     {
         if (!Configured) return false;
-        if (Mode == "deterministic") return string.Equals(url, FixtureUrl, StringComparison.Ordinal);
+        if (Mode == "deterministic") return string.Equals(url, FixtureUrl, StringComparison.Ordinal) ||
+            string.Equals(url, FixtureWebsiteUrl, StringComparison.Ordinal);
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https" ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.Fragment.Length != 0) return false;
         try
