@@ -102,6 +102,9 @@ public sealed class SqlApiFixture : IAsyncDisposable
         await using var command = connection.CreateCommand();
         // The identifier is a locally generated GUID, never configuration/input.
         // Explicit CI collation makes exact OIDC-binding tests meaningful on SQL.
+        // Windows CI LocalDB can take longer than SqlCommand's 30-second default
+        // to create a database. Keep setup bounded without failing a valid test.
+        command.CommandTimeout = 120;
         command.CommandText = $"CREATE DATABASE [{catalog}] COLLATE Latin1_General_100_CI_AS;";
         await command.ExecuteNonQueryAsync();
     }

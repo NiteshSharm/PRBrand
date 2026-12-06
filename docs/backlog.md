@@ -1,5 +1,19 @@
 # Delivery log and release backlog
 
+## CI LocalDB database creation timeout — 2026-12-06
+
+- GitHub run `47706747799` built successfully with zero warnings, then its
+  real-SQL API suite reported 172 passed and 4 failed. The supplied log shows
+  `SqlCommand.ExecuteNonQueryAsync` timing out at `CREATE DATABASE` in
+  `SqlApiFixture.CreateTestDatabaseAsync`; this is test setup before the
+  affected API assertions. Tests already run serially. Raised the test-only
+  `CREATE DATABASE` command timeout from SqlCommand's 30-second default to a
+  bounded 120 seconds for slower Windows CI LocalDB provisioning. The two
+  named failing Access API tests passed locally 2/2 with the new setting, and
+  the test project format check passed. The full GitHub CI rerun is still
+  required to verify the change under runner load. No GitHub variable changes
+  or Azure deployment are involved.
+
 ## Milestone 1 active — Chief of Staff intake and first day, 2026-12-05
 
 - Implemented account-owned text intake before workspace creation, a resumable
