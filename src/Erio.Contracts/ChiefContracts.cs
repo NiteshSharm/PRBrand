@@ -1,0 +1,82 @@
+namespace Erio.Contracts;
+
+public sealed record ChiefStartRequest(string Text, bool AiProcessingConsent);
+public sealed record ChiefDictationDto(string Text);
+public sealed record ChiefSourceSummaryDto(Guid Id, Guid ConversationId, string FileName,
+    string MediaType, string Sha256, int TextLength, DateTimeOffset CreatedAt,
+    string Origin = "upload", string? ProviderResourceId = null);
+public sealed record ChiefSourceDto(Guid Id, Guid ConversationId, string FileName,
+    string MediaType, string Sha256, string ExtractedText, DateTimeOffset CreatedAt,
+    string Origin = "upload", string? ProviderResourceId = null);
+public sealed record ChiefProjectSourcePassageRequest(Guid ConversationId, Guid SourceId,
+    int StartOffset, int Length, string ExpectedSourceSha256);
+public sealed record ChiefProjectSourcePassageDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
+    Guid ConversationId, Guid SourceId, string Text, int StartOffset, int Length,
+    string SourceSha256, DateTimeOffset CreatedAt, bool CanOpenSource);
+public sealed record ChiefGoogleConnectRequest(Guid ConversationId);
+public sealed record ChiefGoogleConnectDto(string AuthorizationUrl);
+public sealed record ChiefGoogleConnectionDto(bool Connected, string[] GrantedScopes,
+    DateTimeOffset? ConnectedAt);
+public sealed record ChiefGoogleDisconnectDto(bool Disconnected, bool ProviderRevocationConfirmed);
+public sealed record ChiefGoogleCapabilityConnectionDto(string Capability, bool Connected,
+    string[] GrantedScopes, DateTimeOffset? ConnectedAt);
+public sealed record ChiefGmailSearchRequest(string Query);
+public sealed record ChiefGmailSearchDto(string[] MessageIds);
+public sealed record ChiefGmailMessageRequest(string MessageId);
+public sealed record ChiefGmailPreviewDto(string Id, string From, string Date, string Subject);
+public sealed record ChiefGmailImportRequest(string MessageId, bool ImportConsent);
+public sealed record ChiefCalendarFreeBusyRequest(DateTimeOffset TimeMin, DateTimeOffset TimeMax,
+    bool ReadConsent);
+public sealed record ChiefCalendarBusyDto(DateTimeOffset Start, DateTimeOffset End);
+public sealed record ChiefCalendarFreeBusyDto(DateTimeOffset CheckedAt, ChiefCalendarBusyDto[] Busy,
+    Guid? CheckId = null);
+public sealed record ChiefPlanningPassageRequest(int ExpectedVersion, Guid SourceId, int StartOffset,
+    int Length, string ExpectedSourceSha256, bool UseInPlanConsent);
+public sealed record ChiefPlanningPassageDto(Guid Id, Guid ConversationId, Guid SourceId, string Text,
+    int StartOffset, int Length, string SourceSha256, DateTimeOffset SelectedAt);
+public sealed record ChiefAvailabilitySelectionRequest(int ExpectedVersion, string Kind,
+    DateTimeOffset StartUtc, DateTimeOffset EndUtc, Guid? CalendarCheckId, bool UseInPlanConsent,
+    bool CalendarReadConsent = false);
+public sealed record ChiefAvailabilitySelectionDto(Guid Id, Guid ConversationId, string Kind,
+    DateTimeOffset StartUtc, DateTimeOffset EndUtc, DateTimeOffset? CheckedAt, DateTimeOffset SelectedAt);
+public sealed record ChiefPlanningInputManifestDto(Guid[] PassageIds, Guid[] AvailabilitySelectionIds);
+public sealed record ChiefGoogleDriveSelectRequest(string FileId);
+public sealed record ChiefGoogleDriveSelectionDto(string FileId, string Name,
+    string MediaType, bool CanDownload, DateTimeOffset SelectedAt);
+public sealed record ChiefTurnRequest(int ExpectedVersion, string Text);
+public sealed record ChiefPlanRequest(bool AiProcessingConsent);
+public sealed record ChiefTurnDto(Guid Id, int Number, string Role, string Text, DateTimeOffset At);
+public sealed record ChiefContextDto(string Text, string Provenance, int? UserTurnNumber,
+    Guid? PlanningPassageId = null);
+public sealed record ChiefCandidateDto(Guid Id, string Title, string Goal, string Outcome, string FirstDayPlan,
+    string WorkspaceSuggestion, string FirstAssignment, string FirstAssignmentOutcome,
+    int TimeLimitMinutes, ChiefContextDto[] Context, DateTimeOffset? DueAtUtc = null,
+    string DueBasis = "unset", string PriorityReason = "", string FirstActionOwner = "founder",
+    ChiefDecisionSuggestionDto? Decision = null);
+public sealed record ChiefDecisionOptionDto(string Id, string Label);
+public sealed record ChiefDecisionSuggestionDto(string Question, ChiefDecisionOptionDto[] Options);
+public sealed record ChiefProposalDto(int Revision, string FirstDayPlan, ChiefCandidateDto[] Candidates,
+    ChiefPlanningInputManifestDto? InputManifest = null);
+public sealed record ChiefConversationDto(Guid Id, int Version, string Status, string? Question,
+    ChiefTurnDto[] Turns, ChiefProposalDto? Proposal, string Planner, string PromptVersion,
+    DateTimeOffset UpdatedAt);
+public sealed record ChiefProposalCorrectionRequest(int ExpectedVersion, int ExpectedProposalRevision,
+    ChiefProposalDto Proposal);
+public sealed record ChiefProjectMappingDto(Guid CandidateId, Guid WorkspaceId,
+    Guid[]? AcknowledgedPlanningPassageIds = null);
+public sealed record ChiefCommitRequest(int ExpectedVersion, int ProposalRevision, ChiefProjectMappingDto[] Projects);
+public sealed record ChiefGoalDto(Guid Id, Guid WorkspaceId, Guid ProjectId, string Text);
+public sealed record ChiefAssignmentDto(Guid Id, Guid WorkspaceId, Guid ProjectId, string Title,
+    string ExpectedOutcome, Guid? OwnerAccountId, string Status, int TimeLimitMinutes,
+    string? Result, int Version);
+public sealed record ChiefDecisionDto(Guid Id, Guid WorkspaceId, Guid ProjectId, string Question,
+    ChiefDecisionOptionDto[] Options, string Status, int Version,
+    string? ResolvedOptionId, DateTimeOffset? ResolvedAt);
+public sealed record ChiefDecisionResolveRequest(int ExpectedVersion, string OptionId);
+public sealed record ChiefProjectDto(Guid Id, Guid WorkspaceId, Guid SourceConversationId, string Title, string Goal,
+    string Outcome, string FirstDayPlan, string Status, int Version, ChiefAssignmentDto[] Assignments,
+    DateTimeOffset? DueAtUtc = null, string DueBasis = "unset", string PriorityReason = "",
+    ChiefDecisionDto? Decision = null);
+public sealed record ChiefCommitDto(Guid ConversationId, ChiefProjectDto[] Projects);
+public sealed record ChiefAssignmentCompleteRequest(int ExpectedVersion, string Result);
+public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects);

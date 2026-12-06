@@ -42,6 +42,8 @@ param workerImage string = ''
 param oidcAuthority string = ''
 param oidcClientId string = ''
 param oidcClientSecretName string = ''
+param googleClientId string = ''
+param googleClientSecretName string = ''
 param modelEndpoint string = ''
 param modelDeployment string = ''
 param speechEndpoint string = ''
@@ -86,6 +88,8 @@ module workloadResources './main.bicep' = {
     oidcAuthority: oidcAuthority
     oidcClientId: oidcClientId
     oidcClientSecretName: oidcClientSecretName
+    googleClientId: googleClientId
+    googleClientSecretName: googleClientSecretName
     modelEndpoint: modelEndpoint
     modelDeployment: modelDeployment
     speechEndpoint: speechEndpoint

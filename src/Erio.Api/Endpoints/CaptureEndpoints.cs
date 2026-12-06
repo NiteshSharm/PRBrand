@@ -12,6 +12,8 @@ namespace Erio.Api.Endpoints;
 
 internal sealed record CaptureUploadMetadata;
 internal sealed record ProfileDictationUploadMetadata;
+internal sealed record ChiefDictationUploadMetadata;
+internal sealed record ChiefSourceUploadMetadata;
 internal sealed record RecordingUploadForm(IFormFile File, bool ConsentToProcessing);
 
 internal static class CaptureEndpoints
@@ -68,14 +70,16 @@ internal static class CaptureEndpoints
     {
         var recordingUpload = http.GetEndpoint()?.Metadata.GetMetadata<CaptureUploadMetadata>() is not null;
         var profileDictation = http.GetEndpoint()?.Metadata.GetMetadata<ProfileDictationUploadMetadata>() is not null;
-        if (!recordingUpload && !profileDictation)
+        var chiefDictation = http.GetEndpoint()?.Metadata.GetMetadata<ChiefDictationUploadMetadata>() is not null;
+        var chiefSource = http.GetEndpoint()?.Metadata.GetMetadata<ChiefSourceUploadMetadata>() is not null;
+        if (!recordingUpload && !profileDictation && !chiefDictation && !chiefSource)
         {
             await next(http);
             return;
         }
         if (http.User.Identity?.IsAuthenticated != true)
         {
-            await ApiProblems.WriteAsync(http, 401, "unauthenticated", "Sign in before uploading private audio.");
+            await ApiProblems.WriteAsync(http, 401, "unauthenticated", "Sign in before uploading private material.");
             return;
         }
         if (string.IsNullOrWhiteSpace(http.Request.Headers["X-CSRF-TOKEN"]))
@@ -83,17 +87,34 @@ internal static class CaptureEndpoints
             await ApiProblems.WriteAsync(http, 403, "invalidCsrf", "Send the session antiforgery token in X-CSRF-TOKEN.");
             return;
         }
-        var w = Guid.Parse((string)http.Request.RouteValues["workspaceId"]!);
-        if (profileDictation)
+        if (chiefSource)
+        {
+            var conversationId = Guid.Parse((string)http.Request.RouteValues["conversationId"]!);
+            _ = await http.RequestServices.GetRequiredService<ChiefService>().GetAsync(
+                http.Actor(), conversationId, http.RequestAborted);
+        }
+        else if (chiefDictation)
+        {
+            var rawId = http.Request.RouteValues["conversationId"]?.ToString();
+            Guid? conversationId = Guid.TryParse(rawId, out var parsed) ? parsed : null;
+            await http.RequestServices.GetRequiredService<ChiefService>().AuthorizeDictationAsync(
+                http.Actor(), conversationId, http.RequestAborted);
+        }
+        else if (profileDictation)
+        {
+            var w = Guid.Parse((string)http.Request.RouteValues["workspaceId"]!);
             await http.RequestServices.GetRequiredService<WorkspaceGate>().RunAsync(
                 http.Actor().AccountId, w, null, Capability.Admin, _ => Task.FromResult(true), http.RequestAborted);
+        }
         else
         {
+            var w = Guid.Parse((string)http.Request.RouteValues["workspaceId"]!);
             var e = Guid.Parse((string)http.Request.RouteValues["executiveId"]!);
             await http.RequestServices.GetRequiredService<CaptureService>().AuthorizeUploadAsync(http.Actor(), w, e, http.RequestAborted);
         }
         var feature = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
-        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = AudioValidation.MaximumRequestBytes;
+        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = chiefSource
+            ? ChiefDocumentExtractor.MaximumRequestBytes : AudioValidation.MaximumRequestBytes;
         await next(http);
     });
 

@@ -54,6 +54,38 @@ The dev API deliberately stores its Data Protection key ring in the private
 setting fails startup. The prepared prod path still requires the Key Vault
 `data-protection` key. Do not copy the dev exception to prod.
 
+## Optional dev Google context connections
+
+The Chief of Staff Drive, Gmail, and Calendar connectors are opt-in. The checked-in
+`infra/dev.pipeline.json` keeps `googleClientId` empty, so the existing dev
+deployment does not reference a missing Google secret. No additional GitHub
+Actions variable or secret is needed. When ready to exercise it in dev:
+
+1. In a separate Google Cloud project, enable the Drive, Gmail, and Calendar
+   APIs and configure the OAuth consent screen with the intended dev test
+   users. Create a **Web application** OAuth client. Gmail read access uses a
+   restricted scope; keep live trials to approved test users and synthetic
+   content while public verification is outstanding.
+2. Register this exact authorized redirect URI:
+   `https://ca-aibrand-swc-api-dev.happycliff-bf2a2ec3.swedencentral.azurecontainerapps.io/api/chief/google/callback`.
+   It must match the backend callback route and the public dev host.
+3. Store the Google client secret in the existing dev Key Vault as
+   `erio-google-oauth-client-secret-dev`. Keep the value out of GitHub, JSON,
+   and chat. The API managed identity already has Key Vault secret access.
+4. Put the **client ID only** in `infra/dev.pipeline.json` as `googleClientId`.
+   The Bicep runtime then injects the client ID, Key Vault secret reference and
+   derived redirect URI into the API Container App. The Worker does not receive
+   these credentials.
+
+The connector code and Bicep have only local/synthetic verification; no Google
+authorization or dev deployment has been run for these features. Each
+capability is connected separately in the app. A Drive connection does not
+authorize Gmail or Calendar reads, and the app requests no email or calendar
+content on its own.
+See Google's [API enablement](https://developers.google.com/workspace/guides/enable-apis)
+and [web server OAuth setup](https://developers.google.com/identity/protocols/oauth2/web-server),
+plus the [Gmail scope classification](https://developers.google.com/workspace/gmail/api/auth/scopes).
+
 ## Environment parameters and names
 
 Choose `environment = 'dev'` or `'prod'` in the parameter file. Both use Sweden
@@ -199,8 +231,9 @@ endpoints provisioned, the Container Apps environment succeeded, and both
 API/Worker inference roles present on Foundry and Speech. The Key Vault remains
 private with `bypass: None`; the Data Protection key was deferred after an ARM
 `ForbiddenByConnection` failure. The Foundry deployment `gpt-6.1-sol`
-version `2026-09-29` was read back as succeeded. Dev runtime and prod were not
-deployed.
+version `2026-09-29` was read back as succeeded. A later dev API revision and
+migration job were observed, but `/api/session` failed in that run. Current dev
+runtime health is unverified; prod has not been deployed.
 
 ## Current dev handoff
 

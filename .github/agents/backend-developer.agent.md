@@ -17,6 +17,11 @@ SQLite. Maintain OpenAPI and typed-client synchronization with the agreed owner.
 Keep migrations repeatable/deployment-safe and the application runnable at every
 milestone.
 
+The primary domain is now goal intake, workspace-scoped projects, plans,
+assignments, runs, decisions, and Today. Preserve existing editorial records
+and routes as Communications. Require explicit project/resource authority for
+new work; a role title is not a permission grant.
+
 Enforce workspace membership, role permission, and public-reuse eligibility on the
 server before retrieving drafting evidence or generating output. Scope resource
 lookups to authenticated membership and the selected executive; client-supplied

@@ -55,6 +55,10 @@ param workerImage string = ''
 param oidcAuthority string = ''
 param oidcClientId string = ''
 param oidcClientSecretName string = ''
+@description('Optional Google OAuth web client ID for account-owned Drive connections.')
+param googleClientId string = ''
+@description('Key Vault secret name containing the Google OAuth web client secret.')
+param googleClientSecretName string = ''
 
 @description('Existing Azure OpenAI endpoint and deployment name. Required when deploying the runtime.')
 param modelEndpoint string = ''
@@ -173,6 +177,8 @@ module runtime './modules/runtime.bicep' = if (deployRuntime) {
     oidcAuthority: oidcAuthority
     oidcClientId: oidcClientId
     oidcClientSecretName: oidcClientSecretName
+    googleClientId: googleClientId
+    googleClientSecretName: googleClientSecretName
     modelEndpoint: modelEndpoint
     modelDeployment: modelDeployment
     speechEndpoint: resolvedSpeechEndpoint

@@ -1,9 +1,10 @@
 # Local/CI operations and future hosted runbook
 
-Status: local/build preparation, **not cloud readiness**. See D006 and
-[hosting](hosting.md). Only the two workflows, two scripts and these operational
-documents belong to this assignment. API, tests, frontend, contracts and
-migrations remain with their assigned owners.
+Status: local/CI procedures remain useful; hosted readiness must be rechecked
+against the current dev deployment. See D006 and [hosting](hosting.md). The
+founder AI team pivot extends this runbook. Local Chief of Staff projects,
+manual assignments, Today, synthetic Speech dictation and private document
+review exist; connector and agent-run operations are not implemented yet.
 
 ## Local prerequisites
 
@@ -15,9 +16,8 @@ migrations remain with their assigned owners.
   **`ERIOS-Development`**, SQL Server 2025 Express 17.0.4025.3. Never start, alter,
   delete, seed, or test against the user's `MSSQLLocalDB`.
 - Git is needed for immutable GitHub artifact preparation, not for launching
-  local development. This workspace has not been initialized as a Git repository.
-  Do not initialize, create a remote, push or dispatch workflows without Lead's
-  user authorization.
+  local development. This workspace is an existing Git checkout. Do not create
+  another remote, push or dispatch workflows without user authorization.
 - The first slice uses deterministic drafting, manual signals and synthetic text.
   It does not need Azure credentials, Docker, Blob/Queue emulators, arbitrary-audio
   transcription, Speech, Foundry or customer integration credentials.
@@ -52,8 +52,8 @@ The following application interfaces were inspected, not invented by operations:
 | Local migration/seed | API `--migrate [--seed-demo]`, finite explicit CLI; backend restricts this to the project LocalDB, `Erio_` database prefix and local gates. Not a hosted migration interface. |
 | API schema export | API `--export-openapi`, offline metadata export, no listener/SQL/OIDC discovery. Writes `../../contracts/openapi.json` relative to the API content root. Verification redirects the **content root to ignored scratch**, never the source contract. |
 | Frontend | `web`, Vite `127.0.0.1:5173`, same-origin `/api` proxy to `127.0.0.1:5180`. Scripts `build`, `test` (Vitest run), `typecheck`, `api:generate`, `api:check` exist. |
-| Frontend formatting | `npm.cmd --prefix web run format:check` is required by CI. **No such script was present at initial integration inspection. Frontend/Lead must supply a real formatter/check and its locked dependency.** |
-| Test SQL override | **`ERIO_TEST_SQL_CONNECTION` is the Lead-confirmed default.** Verification supplies its base connection for the selected project/CI instance without additional configuration. Backend owns the in-progress `SqlApiFixture` implementation: consume this value, retain unique `Erio_Test_<GUID>` databases and enforce the `(localdb)\ERIOS-*` guard. Integration is not rerun while Access work is active. |
+| Frontend formatting | `npm.cmd --prefix web run format:check` exists and passed in the 2026-12-05 baseline. |
+| Test SQL override | `ERIO_TEST_SQL_CONNECTION` is the default. Verification supplies the project LocalDB connection; `SqlApiFixture` uses unique test databases and the `(localdb)\ERIOS-*` guard. The 2026-12-05 baseline passed 137 API SQL tests. |
 
 Optional non-sensitive integration-name overrides are `ERIO_WEB_DIRECTORY`,
 `ERIO_API_SQL_VARIABLE` (local only), `ERIO_DEMO_VARIABLE` and
@@ -316,9 +316,9 @@ do not retract bytes already transferred externally.
 
 ## Job recovery and unknown external outcomes
 
-Future workers need a tenant/executive-scoped durable SQL state machine with
-stable job/request/operation IDs, bounded attempts/backoff, leases/visibility
-renewal and idempotent state transitions. Enqueue only opaque IDs, not audio,
+The current separate Worker uses an executive-scoped durable SQL job ledger,
+bounded attempts, leases, queue notifications, and recovery paths. The founder
+pivot still needs a distinct project-scoped run contract. Enqueue only opaque IDs, not audio,
 transcripts, prompts or credential-bearing URLs. An outbox reconciler must recover
 SQL-to-queue gaps; queue messages are not the sole record of work.
 
@@ -334,7 +334,8 @@ Do not blindly retry a model/transcription/transfer with potential duplicate
 effects/billing. Persist the provider operation/idempotency ID, query/reconcile
 when authorized, and require operator resolution when the provider cannot prove
 the outcome. Recheck current permissions/evidence/version before replay or export.
-No current worker/retry/reconciliation implementation is certified here.
+The local 2026-12-05 browser run verified one audio job with the Worker active;
+live worker recovery and ambiguous external outcomes remain unverified.
 
 ## Retention, deletion and recovery caveats
 

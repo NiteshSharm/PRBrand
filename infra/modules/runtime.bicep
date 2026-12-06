@@ -30,6 +30,8 @@ param oidcAuthority string
 param oidcClientId string
 @minLength(1)
 param oidcClientSecretName string
+param googleClientId string = ''
+param googleClientSecretName string = ''
 @minLength(1)
 param modelEndpoint string
 @minLength(1)
@@ -45,6 +47,12 @@ param apiReadinessPath string = '/health/readiness'
 
 var appName = 'ca-${baseName}-api-${environment}'
 var appFqdn = '${appName}.${environmentDomain}'
+var googleEnabled = !empty(googleClientId) && !empty(googleClientSecretName)
+var googleEnv = googleEnabled ? [
+  { name: 'Google__ClientId', value: googleClientId }
+  { name: 'Google__ClientSecret', secretRef: 'google-client-secret' }
+  { name: 'Google__RedirectUri', value: 'https://${appFqdn}/api/chief/google/callback' }
+] : []
 var common = [
   { name: 'DOTNET_ENVIRONMENT', value: 'Production' }
   { name: 'LocalDemo__Enabled', value: 'false' }
@@ -75,7 +83,7 @@ var workerCommon = [for setting in common: {
   name: setting.name
   value: replace(setting.value, 'IDENTITY_CLIENT_ID', workerIdentityClientId)
 }]
-var apiEnv = concat(apiCommon, feedHosts, [
+var apiEnv = concat(apiCommon, feedHosts, googleEnv, [
   { name: 'Urls', value: 'http://0.0.0.0:8080' }
   { name: 'ASPNETCORE_ENVIRONMENT', value: 'Production' }
   { name: 'AllowedHosts', value: appFqdn }
@@ -105,11 +113,15 @@ resource app 'Microsoft.App/containerApps@2025-01-01' = {
       activeRevisionsMode: 'Single'
       ingress: { external: true, targetPort: 8080, transport: 'auto', allowInsecure: false }
       registries: [{ server: registryServer, identity: apiIdentityId }]
-      secrets: [{
+      secrets: concat([{
         name: 'oidc-client-secret'
         keyVaultUrl: '${keyVaultUri}secrets/${oidcClientSecretName}'
         identity: apiIdentityId
-      }]
+      }], googleEnabled ? [{
+        name: 'google-client-secret'
+        keyVaultUrl: '${keyVaultUri}secrets/${googleClientSecretName}'
+        identity: apiIdentityId
+      }] : [])
     }
     template: {
       containers: [{

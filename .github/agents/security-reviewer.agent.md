@@ -12,6 +12,10 @@ Read relevant code and tests, not just implementation summaries. Do not edit fil
 execute commands, delegate, access live services, or disclose sensitive material.
 Return findings to Lead Developer and stop.
 
+The current product is the Founder AI Team. Review project/resource grants,
+agent tool scopes, connectors, assignments, and cross-workspace Today in addition
+to the retained Communications privacy and approval boundaries.
+
 During planning, identify trust boundaries and concrete abuse/negative cases:
 workspace/resource ID substitution, unauthorized clearance or approval, private
 material entering public drafting, external text interpreted as instructions, URL

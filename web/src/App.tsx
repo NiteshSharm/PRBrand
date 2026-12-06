@@ -17,6 +17,7 @@ import { PrivateGrants } from './PrivateGrants'
 import { SignalsPage } from './Signals'
 import { IntelligencePage, type OpportunityBrief } from './Intelligence'
 import { OperationsPage } from './Operations'
+import { ChiefPage, ProjectsPage, TodayPage } from './Chief'
 import { Empty, ErrorNotice, Loading, Notice, Providers } from './ui'
 
 export type EditorialPage =
@@ -29,6 +30,12 @@ export type EditorialPage =
   | 'review'
   | 'operations'
   | 'access'
+export type AppPage = EditorialPage | 'chief' | 'today' | 'projects'
+const primarySections: { id: AppPage; label: string; detail: string }[] = [
+  { id: 'chief', label: 'Chief of Staff', detail: 'Start with an outcome' },
+  { id: 'today', label: 'Today', detail: 'Your priorities & decisions' },
+  { id: 'projects', label: 'Projects', detail: 'Work across your teams' },
+]
 const sections: { id: EditorialPage; label: string; detail: string }[] = [
   { id: 'overview', label: 'Overview', detail: 'Profile & positioning' },
   { id: 'capture', label: 'Capture', detail: 'Interview, voice & text' },
@@ -44,18 +51,27 @@ const sections: { id: EditorialPage; label: string; detail: string }[] = [
 export function App() {
   const [session, setSession] = useState<Remote<SessionDto>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const pendingSession = useRef<Promise<SessionDto> | null>(null)
   useEffect(() => {
-    const controller = new AbortController()
+    let active = true
     setSession({ status: 'loading' })
-    void api.session(controller.signal).then(
+    // StrictMode runs this effect twice in development. Share the in-flight
+    // request so two antiforgery responses cannot race cookie against token.
+    const request = pendingSession.current ?? api.session()
+    pendingSession.current = request
+    void request.then(
       (data) => {
-        if (!controller.signal.aborted) setSession({ status: 'ready', data })
+        if (pendingSession.current === request) pendingSession.current = null
+        if (active) setSession({ status: 'ready', data })
       },
       (error) => {
-        if (!controller.signal.aborted) setSession({ status: 'error', error })
+        if (pendingSession.current === request) pendingSession.current = null
+        if (active) setSession({ status: 'error', error })
       },
     )
-    return () => controller.abort()
+    return () => {
+      active = false
+    }
   }, [attempt])
 
   async function authenticate(action: () => Promise<SessionDto>) {
@@ -105,12 +121,12 @@ export function App() {
 
 function Brand() {
   return (
-    <div className="brand" aria-label="Erio editorial workspace">
+    <div className="brand" aria-label="Erio founder workspace">
       <span className="brand-mark" aria-hidden="true">
         e.
       </span>
       <span>
-        erio<span className="brand-caption">EDITORIAL INTELLIGENCE</span>
+        erio<span className="brand-caption">FOUNDER AI TEAM</span>
       </span>
     </div>
   )
@@ -126,29 +142,29 @@ function SignIn({ session, onLogin }: { session: SessionDto; onLogin: (id: strin
     <main className="signin" id="main-content">
       <section className="signin-story">
         <Brand />
-        <p className="eyebrow">PRIVATE THINKING. PUBLIC CLARITY.</p>
+        <p className="eyebrow">ONE PLACE TO MOVE THE WORK FORWARD</p>
         <h1>
-          A considered voice.
+          Tell us what you are building.
           <br />
-          <em>A credible point of view.</em>
+          <em>Get a team that can help.</em>
         </h1>
         <p>
-          An editorial workspace that connects an executive’s thinking to the evidence, review, and
-          care it deserves.
+          Describe an outcome to your Chief of Staff. Shape a plan, start projects, and return to
+          one view of what needs your attention.
         </p>
         <ol className="signin-steps">
-          <li>Capture privately</li>
-          <li>Clear deliberately</li>
-          <li>Write with evidence</li>
-          <li>Approve exactly</li>
+          <li>Describe your goal</li>
+          <li>Correct the proposed plan</li>
+          <li>Start work with your team</li>
+          <li>See progress in Today</li>
         </ol>
         <p className="signin-footnote">
-          No direct publishing. You decide what leaves the workspace.
+          Your existing Communications work remains available to authorized teammates.
         </p>
       </section>
       <section className="signin-panel" aria-labelledby="signin-heading">
-        <p className="eyebrow">WELCOME TO YOUR EDITORIAL DESK</p>
-        <h2 id="signin-heading">Make room for good thinking.</h2>
+        <p className="eyebrow">WELCOME TO YOUR TEAM WORKSPACE</p>
+        <h2 id="signin-heading">What needs to move?</h2>
         {session.demoEnabled && (
           <>
             <Notice tone="warning">
@@ -217,7 +233,7 @@ function WorkspaceShell({
 }) {
   const [session, setSession] = useState(initialSession)
   const [workspaceId, setWorkspaceId] = useState(session.workspaces[0]?.id ?? '')
-  const [page, setPage] = useState<EditorialPage>(session.workspaces.length ? 'overview' : 'access')
+  const [page, setPage] = useState<AppPage>('chief')
   const [authorization, setAuthorization] = useState<Remote<null>>({ status: 'ready', data: null })
   const [revision, setRevision] = useState(0)
   const [refreshMessage, setRefreshMessage] = useState('')
@@ -267,7 +283,7 @@ function WorkspaceShell({
       throw error
     }
   }
-  function navigate(next: EditorialPage) {
+  function navigate(next: AppPage) {
     setPage(next)
     window.setTimeout(() => mainRef.current?.focus(), 0)
   }
@@ -275,15 +291,14 @@ function WorkspaceShell({
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
-        <div className="sidebar-label">YOUR WORKSPACE</div>
-        <nav aria-label="Editorial sections">
+        <div className="sidebar-label">YOUR TEAM</div>
+        <nav aria-label="Workspace sections">
           <ul>
-            {sections.map((section, index) => (
+            {primarySections.map((section, index) => (
               <li key={section.id}>
                 <button
                   type="button"
                   onClick={() => navigate(section.id)}
-                  disabled={!workspace && section.id !== 'access'}
                   aria-current={page === section.id ? 'page' : undefined}
                 >
                   <span className="nav-number" aria-hidden="true">
@@ -300,12 +315,36 @@ function WorkspaceShell({
               </li>
             ))}
           </ul>
+          <p className="sidebar-label communications-label">COMMUNICATIONS</p>
+          <ul>
+            {sections.map((section, index) => (
+              <li key={section.id}>
+                <button
+                  type="button"
+                  onClick={() => navigate(section.id)}
+                  disabled={!workspace && section.id !== 'access'}
+                  aria-current={page === section.id ? 'page' : undefined}
+                >
+                  <span className="nav-number" aria-hidden="true">
+                    {String(index + 4).padStart(2, '0')}
+                  </span>
+                  <span>
+                    {section.label}
+                    <small>{section.detail}</small>
+                  </span>
+                  <span className="nav-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </nav>
         <div className="sidebar-bottom">
           <span className="privacy-dot" aria-hidden="true" />
-          <strong>Private by default.</strong>
-          <p>Clear only what you mean to share. Nothing publishes automatically.</p>
-          <span className="edition">THE FIRST LOCAL EDITION / 01</span>
+          <strong>Scoped to your work.</strong>
+          <p>Projects and Communications follow your current access.</p>
+          <span className="edition">FOUNDER WORKSPACE / 01</span>
         </div>
       </aside>
       <div className="shell-body">
@@ -324,7 +363,7 @@ function WorkspaceShell({
               disabled={authorization.status !== 'ready'}
               onChange={(event) => {
                 setWorkspaceId(event.target.value)
-                setPage((current) => (current === 'access' ? 'access' : 'overview'))
+                setPage((current) => (current === 'access' ? 'access' : current))
                 setRefreshMessage('')
               }}
             >
@@ -369,7 +408,29 @@ function WorkspaceShell({
             {refreshMessage}
           </p>
         )}
-        {workspace ? (
+        {(page === 'chief' || page === 'today' || page === 'projects') &&
+          authorization.status === 'ready' && (
+            <main id="main-content" className="main-content" tabIndex={-1} ref={mainRef}>
+              {page === 'chief' && (
+                <ChiefPage
+                  workspaces={session.workspaces}
+                  onProjectsCreated={() => navigate('today')}
+                  onManageWorkspaces={() => navigate('access')}
+                />
+              )}
+              {page === 'today' && (
+                <TodayPage
+                  workspaces={session.workspaces}
+                  accountId={user.id}
+                  onStart={() => navigate('chief')}
+                />
+              )}
+              {page === 'projects' && (
+                <ProjectsPage workspaces={session.workspaces} accountId={user.id} />
+              )}
+            </main>
+          )}
+        {page !== 'chief' && page !== 'today' && page !== 'projects' && workspace ? (
           <WorkspaceContent
             key={workspace.id}
             workspace={workspace}
@@ -383,7 +444,7 @@ function WorkspaceShell({
             requestRefresh={() => void refreshTask.run(() => refreshAccess())}
             providers={session.providers}
           />
-        ) : (
+        ) : page !== 'chief' && page !== 'today' && page !== 'projects' ? (
           <main id="main-content" className="main-content" tabIndex={-1} ref={mainRef}>
             <AccessPage
               workspace={undefined}
@@ -394,7 +455,7 @@ function WorkspaceShell({
               refreshAccess={refreshAccess}
             />
           </main>
-        )}
+        ) : null}
       </div>
     </div>
   )

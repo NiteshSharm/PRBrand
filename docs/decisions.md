@@ -1,5 +1,187 @@
 # Decision log
 
+## D029 - Separate read-only Google capabilities for Chief context
+
+Status: implemented and locally verified with synthetic Google responses
+(2026-12-06); live authorization remains unverified.
+
+Drive, Gmail and Calendar use separate account-protected grants behind the
+same OAuth client and callback. Consent is initiated for one capability at a
+time; a Drive grant cannot authorize a Gmail or Calendar call. Gmail search
+returns at most ten message IDs, header preview reads no body, and explicit
+message import stores only bounded inline plain text as a private source. HTML,
+attachments and alternate duplicate renderings are excluded. Calendar returns
+only primary-calendar busy intervals for a consented time window; changes to
+that window require renewed UI consent. Neither connection automatically
+supplies planning or project context. A global local disconnect removes grants
+and selections and reports whether provider revocation was confirmed.
+
+The final local gate passed 164 real-SQL API, 60 provider and 101 frontend
+tests; the full synthetic SQL/Chromium suite passed 12 scenarios with Worker.
+The user's Google Cloud OAuth client/test users and dev Key Vault secret are
+still required for a live dev check. Public Gmail verification, provider
+revocation reconciliation, and hosted checks remain release work.
+
+## D028 - Exact private-source passage enters one project
+
+Status: implemented and locally verified with synthetic data (2026-12-05).
+
+A conversation source remains private to its account owner. The owner can
+highlight a 1–4000 UTF-16-unit substring and choose one currently readable
+project from that conversation. The transfer request binds source ID, exact
+offset/length, current source SHA-256, destination workspace/project and an
+idempotency key. The server requires active source ownership, workspace
+membership and a current read/manage project grant before copying only the
+selected text. Project readers can view that copy but not the full source.
+Deleting the source erases its copied passages and tombstones them in the same
+SQL transaction; content-free audit rows remain. Direct real-SQL tests covered
+the transfer/delete race and authorization, and the Chromium journey observed
+the copied passage disappear after source deletion. This does not clear the
+passage for public Communications drafting or export.
+
+## D027 - Opt-in Google Drive import and disconnect ordering
+
+Status: implemented and locally verified with synthetic Google responses
+(2026-12-05); live authorization and provider revocation remain unverified.
+
+Milestone 1 exposes only `drive.readonly` today. An account owner explicitly
+selects one file ID in one conversation before importing it as a private source;
+the provider OAuth grant itself is wider than that app selection. The connector
+does not crawl folders, expose files to the planner, or copy text to projects.
+It uses a one-use, ten-minute PKCE authorization state and account-scoped
+protected tokens. Expired authorization rows are purged by the existing Worker.
+
+Disconnect invalidates pending states under the account lock. An in-flight
+callback must recheck that state after token exchange and cannot restore a
+disconnected account. Selected-file metadata and the bounded download hold the
+same lock, with a ten-second overall provider deadline, so disconnect cannot
+commit while that read continues. Direct SQL/API tests paused a callback and a
+file download across disconnect and confirmed the expected ordering. Local
+disconnect removes credentials and file selections before asking Google to
+revoke the refresh token. A failed or cancelled provider revoke is reported as
+unconfirmed; a durable retry and live provider check are still needed before
+release. Gmail and Calendar scopes are not yet requested.
+
+## D026 - Private document review and recoverable planning
+
+Status: implemented and locally verified with synthetic data (2026-12-05).
+
+Conversation sources are owned by the account, not by a workspace or project.
+Only bounded extracted text is stored in SQL; raw upload bytes are discarded.
+UTF-8 text/Markdown, DOCX and text-bearing PDF can be reviewed and deleted by
+the owner. Unsupported images and scanned PDFs produce an explicit 422 and no
+source. The source list is metadata only; detail reads return text. Deletion
+erases the extracted SQL text and keeps a content-free audit. No source is sent
+to the planner or copied to a project without a future explicit passage choice
+and rechecked project authority. This limits current utility but prevents
+accidental cross-project or public use. PDF parsing is in-process with bounded
+size, page count and extracted length; isolation/CPU limits and backup erasure
+remain release work.
+
+Chief planning now commits a content-free dispatch audit and releases the SQL
+transaction before calling Foundry. On return it locks and revalidates the
+account, conversation version, consent and state before persisting a result.
+A cancelled or interrupted `planning` state becomes retryable after two minutes;
+an older response cannot overwrite a newer attempt. A direct API/SQL test
+cancelled a blocking planner, acquired the account lock from another context,
+and then retried to a valid question state. Hosted Foundry behavior remains
+unverified.
+
+## D025 - Speech returns an editable Chief intake draft
+
+Status: implemented and locally verified with a synthetic Speech adapter
+(2026-12-05).
+
+Chief intake uses the existing Speech provider through an account-scoped upload
+before a conversation exists, or an owner-scoped upload while answering a
+conversation. Authorization and CSRF precede form buffering. The API returns a
+transcript for user correction and stores neither audio nor a turn. A later
+explicit text submission saves the reviewed words. A new nullable conversation
+reference in the account audit permits content-free speech events before intake
+starts; an additive EF migration preserves prior data. The local browser journey
+exercised the upload-to-text handoff using a synthetic fixture. Live microphone
+and Azure Speech behavior have not been checked. M1 still needs documents and
+read-only connectors; M2–M5 remain open.
+
+The first conversation creation also requires an account-scoped idempotency key.
+It stores the key and request hash on the first turn and serializes the account
+row, so retries with the same content return one conversation. Existing later
+turn and project-commit keys retain their separate scopes.
+
+## D024 - Milestone 1 private sources and Google read access
+
+Status: design chosen; implementation and live authorization unverified
+(2026-12-05).
+
+Voice intake will use an account and conversation scoped upload endpoint. It
+will authorize before buffering, return an editable Speech transcript, and
+persist a user turn only after confirmation. Documents and Google imports will
+be conversation scoped private sources with provenance; a project receives
+only passages the user explicitly selects for that project. Existing
+executive scoped audio and job keys cannot represent these sources.
+
+Google connection will use server side OAuth code exchange, one use state,
+encrypted token storage, exact account binding, and disconnect/revocation.
+The requested scopes are `gmail.readonly`, `calendar.events.freebusy`, and
+`drive.readonly`. Drive selection is enforced by this app: the OAuth grant
+itself can read all Drive files. The narrower `drive.file` scope also permits
+edits to selected files and therefore does not meet the read only requirement.
+Selected folders do not authorize unchecked descendant ingestion. Gmail read
+access is a restricted Google scope; live use depends on the operator's Google
+Cloud app configuration and applicable verification. Files and messages are
+untrusted input and are rendered as text, never instructions.
+
+The scope and OAuth behavior were checked against current official
+[Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth),
+[Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes),
+[Calendar scopes](https://developers.google.com/workspace/calendar/api/auth), and
+[web server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)
+documentation. No connector call or OAuth flow has been run.
+
+## D023 - Milestone 1 Chief of Staff text contract
+
+Status: agreed contract; backend implementation assigned (2026-12-05).
+
+`docs/chief-contract.md` owns the first text slice. Intake is account-owned
+and can begin before any workspace or executive profile. User turns and
+proposal corrections are versioned and persisted. The planner sees only
+consented user-supplied turns; an unavailable hosted Foundry call leaves an
+explicit failure state. Workspace mapping is a user decision, not a model
+authority decision. An atomic, idempotent multi-workspace commit rechecks
+Admin/project-create rights, creates project-specific grants, and preserves
+legacy Communications data. Today filters by current membership and grants.
+First assignments are human/manual records; agent execution follows in
+Milestone 2. Voice, document intake and read-only connections remain required
+later in Milestone 1. Architect and Security Reviewer reviewed this direction
+and their required corrections are included in the contract.
+
+
+## D022 - Pivot in place to Founder AI Team
+
+Status: Milestone 0 locally verified; Milestones 1–5 open
+(2026-12-05).
+
+The 2026-12-05 founder AI team handoff supersedes executive branding as the
+primary product direction. Chief of Staff intake, Projects, and Today become
+the front door. Executive branding remains Communications inside project work.
+Keep existing workspace/executive IDs, editorial rows, routes, approval history,
+resource names, and the dev public URL. Use additive SQL migrations and explicit
+compatibility entry points; do not backfill old interviews or drafts into goals.
+New project/assignment access needs explicit grants independent of job titles;
+existing `Capability.Scope` is too broad for project details. Reuse guarded
+approval/export paths for Communications rather than cloning them.
+
+Codex subagents loaded the repository Product Owner, Architect, Security
+Reviewer, and Azure/DevOps role files for bounded assessments. This does not
+verify Copilot's named custom-agent invocation. Copilot frontmatter and its
+activation instructions remain available to that client.
+
+Read-only Azure `az containerapp show` reported dev API revision
+`ca-aibrand-swc-api-dev--0000006` as latest ready with provisioning succeeded.
+Public `health/live` and `api/session` each returned HTTP 200. These checks do
+not establish the deployed source commit, authenticated journey, or pivot.
+
+
 ## D001 - Copilot-native workspace agent configuration
 
 Status: bootstrap choice, based on installed VS Code 1.147.0 and official reference.
@@ -415,3 +597,18 @@ read through the bounded curated reader as one attributed signal with unknown
 publication date and review warnings. It does not become an executive opinion
 or automatically public evidence. Live Speech, Foundry, site ingestion and the
 updated UI still require a GitHub dev deployment and smoke check.
+
+## D022 - First-day ownership, due basis and decision state
+
+Status: implemented and locally exercised; hosted behavior unverified
+(2026-12-06).
+
+A Chief proposal may suggest a due date and priority reason, but only an
+explicit founder correction can mark a deadline founder-confirmed. Persist the
+chosen basis with the project so Today does not display a model suggestion as a
+commitment. A first action may start unassigned; claiming it requires current
+project read/manage/execute authority, the exact version, and an idempotency
+key. Starting work remains limited to its owner. A bounded decision binds
+stable option IDs and can be resolved once against its current version. These
+are manual first-day actions, not autonomous execution or delegation to another
+person. A later milestone must introduce durable runs and reviewable handoff.

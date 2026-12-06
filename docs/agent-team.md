@@ -1,5 +1,14 @@
 # Activate and verify the agent team
 
+## Codex runtime for the founder AI team pivot
+
+The `.github/agents/` files remain the repository role definitions and Copilot
+custom-agent configuration. In Codex, Lead Developer uses bounded Codex
+subagents with those role instructions and reports their actual calls/results.
+That does not verify Copilot's named custom-agent inventory. Do not require a
+VS Code chat restart to continue Codex delivery. The Copilot-specific steps
+below remain for sessions using that target.
+
 ## Configuration
 
 Seven workspace agents live in [the agent directory](../.github/agents/):
@@ -39,25 +48,25 @@ session/harness defaults.
 Resume this project's delivery as Lead Developer. Read AGENTS.md,
 docs/product-brief.md, docs/backlog.md, and docs/decisions.md.
 
-Use the full-release scope now saved in docs/product-brief.md, including the user's
-explicit SQL Server correction. PostgreSQL and provisional SQLite are superseded.
+Use the Founder AI Team pivot now saved in docs/product-brief.md. Preserve
+existing Communications records, routes, privacy rules, and the SQL Server stack.
 
 Confirm all six specialists are in the live named delegation inventory, including
 Azure/DevOps Engineer. First invoke workspace Product Owner as an actual named
-subagent for primary outcome, first-slice versus release scope, and observable
+subagent for the Chief of Staff outcome, Milestone 1 slice, and observable
 acceptance criteria. Verify the returned result and actual read-only tool activity.
 Do not simulate roles or substitute built-ins. If a required custom agent is
 unavailable, report the exact inventory/error and stop product implementation.
 
 Consult Architect and Security Reviewer independently/in parallel, and obtain an
-actual named Azure/DevOps Engineer result for environment/hosting assessment. The
-earlier three attempted calls were interrupted, so no reports can be reused as
-completed consultations. Synthesize contracts and explicit implementation ownership.
+actual named Azure/DevOps Engineer result for delivery compatibility. Synthesize
+contracts and explicit implementation ownership.
 Delegate disjoint frontend, backend, and infra/workflow work only with stable
 contracts and one owner per migration/contract/shared configuration file.
 
-Deliver the runnable SQL Server-backed text workflow first, then continue through
-the rest of the full release without routine confirmation. Integrate actual diffs,
+Verify Milestone 0, then deliver SQL Server-backed text intake, two projects,
+first assignments, and Today. Continue through the remaining pivot milestones.
+Integrate actual diffs,
 run builds/types/tests/browser checks and available Bicep/workflow validation,
 obtain product/architecture/security acceptance, fix/recheck blockers, and update
 the backlog/decisions. Use synthetic deterministic local/CI providers.
@@ -85,10 +94,9 @@ independent local work when credentials are missing and label live paths unverif
 
 ## If activation is blocked
 
-Current delivery session: all six specialists are in the native task inventory.
-Actual named Product Owner, Architect, Security Reviewer, and Azure/DevOps Engineer
-calls returned initial read-only reports. No chat restart is currently required.
-Their reports are design/acceptance recommendations, not application verification.
+Historical Copilot session (2026-11-30): all six specialists appeared in the
+native task inventory and four named read-only consultations returned. This
+does not verify a future Copilot session or the current Codex runtime.
 
 Historical bootstrap: only built-ins were initially exposed; later five specialists
 appeared but not the newly added Azure/DevOps Engineer. Three earlier attempts
@@ -106,19 +114,19 @@ Continue independent documentation/configuration only; leave product work gated.
 
 ## Reference and inspection baseline
 
-Inspected on 2026-11-30:
+Historical bootstrap inspection on 2026-11-30 (superseded by current repository
+and baseline evidence in `docs/backlog.md`):
 
 - Original bootstrap: empty workspace, no project Git metadata or existing
-  instruction/agent files. Current workspace contains team/docs only; no app or CI.
+  instruction/agent files. The repository now has the app, tests, CI and Git.
 - VS Code 1.147.0, bundled GitHub Copilot extension 0.75.0.
 - Installed agent-host code reads `name`, `description`, `tools`,
   `user-invocable`, and `disable-model-invocation`, and maps invocation visibility
   to the SDK custom-agent configuration.
 - No matching delegation override was found in the inspected user VS Code
   settings. This is not an exhaustive organization-policy audit.
-- Latest correction: SQL Server is the required database, not PostgreSQL or SQLite.
-  Stable .NET 10 SDKs, Node 22/npm 10, and Azure CLI are present; Docker and standalone
-  Bicep are not on PATH. No local dependency setup or cloud access was exercised.
+- SQL Server is the required database, not PostgreSQL or SQLite. Current
+  toolchain, local, Bicep and live read-only results are in `docs/backlog.md`.
 
 Official references:
 

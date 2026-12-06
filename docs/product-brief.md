@@ -1,4 +1,55 @@
-# Executive Reputation & Intelligence OS
+# Founder AI Team — current product brief
+
+## Current direction — 2026-12-05
+
+A founder, CEO, or director describes an outcome to an AI Chief of Staff. The
+Chief of Staff asks for missing context, proposes separate projects and the
+people or agents needed, and coordinates bounded assignments. The founder sees
+priorities, progress, decisions, and the next step in Today. They do not need to
+choose an agent or design an org chart to begin.
+
+The first complete path starts with voice or text intake, a corrected plan, two
+persisted projects, a first assignment in each, and a Today view that survives
+sign-out and return. Support several ventures without mixing their records or
+permissions. Distinguish confirmed facts, evidence, inferences, and unknowns.
+The Chief of Staff must surface partial work, failed runs, and decisions instead
+of presenting a proposal as completed execution.
+
+Milestone 1 also adds read-only Gmail, Calendar, selected Drive, and document
+intake. Later increments add durable human and agent assignments; research,
+recurring watches, operations, scoped software delivery, replanning, and project
+PR. Preserve
+the existing SQL Server, React/Vite, ASP.NET Core, worker, Bicep, and GitHub
+Actions stack. Existing communications records and authorized URLs stay valid.
+The product scenarios are Tejomay fundraising, Shuddhilok operations, and
+software delivery; they are acceptance examples, not hardcoded tenants or flows.
+
+Project work requires explicit workspace and project authority. A role title
+does not grant access. Imported content and model output are untrusted data.
+External actions require scoped permission, review where needed, and an
+observable outcome. Reuse the specific-excerpt public clearance, immutable
+draft approval, and exact-version export rules for project communications.
+
+## Pivot milestones
+
+0. Reconcile the current baseline, preserve data and routes, map retain/adapt/
+   retire decisions, and correct stale claims and agent instructions.
+1. Ship the Chief of Staff front door, intake, corrected two-project plan,
+   first assignments, and Today. Add voice and read-only context connections.
+2. Execute bounded research, human delegation, recurring watches, operations,
+   analysis, and scoped software work with durable state and replanning.
+3. Validate Tejomay, Shuddhilok, and software scenarios as reusable workflows.
+4. Make executive branding and PR a project Communications capability with
+   sourced, reviewed assets and tracked human handoffs.
+5. Extend and verify the existing Azure/GitHub delivery path, migrations,
+   boundaries, recovery, and live integration checks before release claims.
+
+The handoff supplied on 2026-12-05 is the source for this pivot. The remainder
+of this file records the earlier communications release requirements. Those
+requirements still apply whenever Communications is used, but they no longer
+define the primary product journey.
+
+## Existing Communications capability (previous release brief)
 
 ## Authority and outcome
 

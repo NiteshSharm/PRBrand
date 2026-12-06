@@ -610,6 +610,134 @@ summary {
   color: #7c8576;
   margin: 0 11px 18px;
 }
+.communications-label {
+  margin-top: 24px;
+  margin-bottom: 8px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+.chief-layout,
+.chief-layout .stack,
+.chief-project-grid {
+  min-width: 0;
+}
+.chief-layout .page-heading,
+.chief-layout > .section-block {
+  max-width: 980px;
+}
+.chief-conversations {
+  display: grid;
+  gap: 7px;
+  max-width: 680px;
+  margin: 0 0 28px;
+}
+.chief-conversations label {
+  font-weight: 700;
+}
+.chief-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+}
+.chief-consent input {
+  margin-top: 5px;
+  flex: none;
+}
+.chief-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chief-turns ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.chief-turns li {
+  border-left: 3px solid var(--line);
+  padding: 2px 0 2px 16px;
+  overflow-wrap: anywhere;
+}
+.chief-turns li p {
+  white-space: pre-wrap;
+  margin: 6px 0 0;
+}
+.chief-source-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.chief-source-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.chief-source-detail {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 16px;
+}
+.chief-source-detail pre {
+  max-height: 340px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f5f4ee;
+  padding: 14px;
+  border-radius: 4px;
+}
+.chief-proposal,
+.chief-candidate,
+.chief-assignment {
+  min-width: 0;
+}
+.chief-candidate {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 20px;
+  display: grid;
+  gap: 14px;
+}
+.chief-candidate legend {
+  font-weight: 700;
+  padding: 0 8px;
+}
+.chief-candidate details li {
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.chief-project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 20px;
+}
+.chief-project {
+  margin: 0;
+}
+.chief-project .subtle,
+.chief-assignment {
+  overflow-wrap: anywhere;
+}
+.chief-assignment {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.chief-assignment p {
+  margin: 6px 0 12px;
+}
 .sidebar nav ul {
   list-style: none;
   padding: 0;
@@ -1792,6 +1920,13 @@ summary {
   .nav-number,
   .sidebar nav button small {
     display: none;
+  }
+  .sidebar .communications-label {
+    display: block;
+    margin: 8px 0 0;
+    padding: 8px 4px 2px;
+    font-size: 8px;
+    text-align: center;
   }
   .sidebar nav ul {
     display: grid;

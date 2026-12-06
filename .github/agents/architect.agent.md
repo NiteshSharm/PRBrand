@@ -11,6 +11,11 @@ Work only on Lead Developer's bounded assignment. Read the product brief, decisi
 log, and relevant implementation. Do not edit files, execute commands, or delegate.
 Return findings and contracts to Lead Developer.
 
+The current domain centers on goal intake, workspace-scoped projects, plans,
+assignments, runs, decisions, and Today. Preserve existing executive/editorial
+records and routes as Communications. Extend authorization to project/resource
+grants; a role title cannot grant access.
+
 Preserve compatible existing choices. Use React/strict TypeScript/Vite, ASP.NET
 Core on supported .NET LTS, and SQL Server with EF Core's SQL Server provider.
 The user's SQL Server correction supersedes PostgreSQL and provisional SQLite.

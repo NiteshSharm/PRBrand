@@ -79,6 +79,43 @@ export type DraftVersionSummaryDto = Schema<'DraftVersionSummaryDto'>
 export type ExportRequest = Schema<'ExportRequest'>
 export type ExportDto = Schema<'ExportDto'>
 export type AuditEventDto = Schema<'AuditEventDto'>
+export type ChiefStartRequest = Schema<'ChiefStartRequest'>
+export type ChiefDictationDto = Schema<'ChiefDictationDto'>
+export type ChiefSourceSummaryDto = Schema<'ChiefSourceSummaryDto'>
+export type ChiefSourceDto = Schema<'ChiefSourceDto'>
+export type ChiefPlanningPassageRequest = Schema<'ChiefPlanningPassageRequest'>
+export type ChiefPlanningPassageDto = Schema<'ChiefPlanningPassageDto'>
+export type ChiefAvailabilitySelectionRequest = Schema<'ChiefAvailabilitySelectionRequest'>
+export type ChiefAvailabilitySelectionDto = Schema<'ChiefAvailabilitySelectionDto'>
+export type ChiefProjectSourcePassageRequest = Schema<'ChiefProjectSourcePassageRequest'>
+export type ChiefProjectSourcePassageDto = Schema<'ChiefProjectSourcePassageDto'>
+export type ChiefGoogleConnectDto = Schema<'ChiefGoogleConnectDto'>
+export type ChiefGoogleConnectionDto = Schema<'ChiefGoogleConnectionDto'>
+export type ChiefGoogleCapabilityConnectionDto = Schema<'ChiefGoogleCapabilityConnectionDto'>
+export type ChiefGoogleDisconnectDto = Schema<'ChiefGoogleDisconnectDto'>
+export type ChiefGmailSearchRequest = Schema<'ChiefGmailSearchRequest'>
+export type ChiefGmailSearchDto = Schema<'ChiefGmailSearchDto'>
+export type ChiefGmailMessageRequest = Schema<'ChiefGmailMessageRequest'>
+export type ChiefGmailPreviewDto = Schema<'ChiefGmailPreviewDto'>
+export type ChiefGmailImportRequest = Schema<'ChiefGmailImportRequest'>
+export type ChiefCalendarFreeBusyRequest = Schema<'ChiefCalendarFreeBusyRequest'>
+export type ChiefCalendarFreeBusyDto = Schema<'ChiefCalendarFreeBusyDto'>
+export type ChiefGoogleDriveSelectionDto = Schema<'ChiefGoogleDriveSelectionDto'>
+export type ChiefTurnRequest = Schema<'ChiefTurnRequest'>
+export type ChiefPlanRequest = Schema<'ChiefPlanRequest'>
+export type ChiefCandidateDto = Schema<'ChiefCandidateDto'>
+export type ChiefDecisionSuggestionDto = Schema<'ChiefDecisionSuggestionDto'>
+export type ChiefDecisionDto = Schema<'ChiefDecisionDto'>
+export type ChiefDecisionResolveRequest = Schema<'ChiefDecisionResolveRequest'>
+export type ChiefProposalDto = Schema<'ChiefProposalDto'>
+export type ChiefConversationDto = Schema<'ChiefConversationDto'>
+export type ChiefProposalCorrectionRequest = Schema<'ChiefProposalCorrectionRequest'>
+export type ChiefCommitRequest = Schema<'ChiefCommitRequest'>
+export type ChiefCommitDto = Schema<'ChiefCommitDto'>
+export type ChiefProjectDto = Schema<'ChiefProjectDto'>
+export type ChiefAssignmentDto = Schema<'ChiefAssignmentDto'>
+export type ChiefTodayDto = Schema<'ChiefTodayDto'>
+export type ChiefAssignmentCompleteRequest = Schema<'ChiefAssignmentCompleteRequest'>
 type LogoutResult =
   paths['/api/auth/logout']['post']['responses'][200]['content']['application/json']['data']
 type DeleteInsightResult =
@@ -136,7 +173,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: object | FormData
   signal?: AbortSignal | undefined
   idempotencyKey?: string
@@ -145,7 +182,11 @@ type RequestOptions = {
 export class EditorialApi {
   private csrfToken = ''
 
-  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    options: RequestOptions = {},
+    expectNoContent = false,
+  ): Promise<T> {
     const method = options.method ?? 'GET'
     const headers: Record<string, string> = { Accept: 'application/json' }
     if (method !== 'GET') {
@@ -179,6 +220,19 @@ export class EditorialApi {
       if (error instanceof DOMException && error.name === 'AbortError') throw error
       throw new Error(
         'The API could not be reached. Check the local backend on port 5180. The outcome is unconfirmed; your form text is kept. Reload current server state before retrying.',
+      )
+    }
+    if (response.status === 204) {
+      if (!expectNoContent) {
+        throw new Error(
+          'The API returned no data where a result was required. Reload server state before retrying.',
+        )
+      }
+      return undefined as T
+    }
+    if (expectNoContent && response.ok) {
+      throw new Error(
+        'The API returned an unexpected response. Reload server state before retrying.',
       )
     }
     let payload: unknown
@@ -217,6 +271,312 @@ export class EditorialApi {
     await this.request<LogoutResult>('/api/auth/logout', { method: 'POST' })
     this.csrfToken = ''
     return this.session()
+  }
+  chiefConversations(signal?: AbortSignal) {
+    return this.request<ChiefConversationDto[]>('/api/chief/conversations', { signal })
+  }
+  chiefConversation(id: string, signal?: AbortSignal) {
+    return this.request<ChiefConversationDto>(
+      `/api/chief/conversations/${encodeURIComponent(id)}`,
+      { signal },
+    )
+  }
+  startChiefConversation(body: ChiefStartRequest, idempotencyKey: string) {
+    return this.request<ChiefConversationDto>('/api/chief/conversations', {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    })
+  }
+  chiefDictation(file: File, locale: string, conversationId?: string) {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('locale', locale)
+    body.append('consentToProcessing', 'true')
+    const path = conversationId
+      ? `/api/chief/conversations/${encodeURIComponent(conversationId)}/dictation`
+      : '/api/chief/dictation'
+    return this.request<ChiefDictationDto>(path, { method: 'POST', body })
+  }
+  chiefSources(conversationId: string, signal?: AbortSignal) {
+    return this.request<ChiefSourceSummaryDto[]>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/sources`,
+      { signal },
+    )
+  }
+  chiefSource(conversationId: string, sourceId: string) {
+    return this.request<ChiefSourceDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/sources/${encodeURIComponent(sourceId)}`,
+    )
+  }
+  uploadChiefSource(conversationId: string, file: File, idempotencyKey: string) {
+    const body = new FormData()
+    body.append('file', file)
+    return this.request<ChiefSourceDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/sources`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  deleteChiefSource(conversationId: string, sourceId: string) {
+    return this.request<{ deleted: boolean }>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/sources/${encodeURIComponent(sourceId)}`,
+      { method: 'DELETE' },
+    )
+  }
+  chiefPlanningPassages(conversationId: string, signal?: AbortSignal) {
+    return this.request<ChiefPlanningPassageDto[]>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/planning-passages`,
+      { signal },
+    )
+  }
+  selectChiefPlanningPassage(
+    conversationId: string,
+    body: ChiefPlanningPassageRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefPlanningPassageDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/planning-passages`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  removeChiefPlanningPassage(
+    conversationId: string,
+    passageId: string,
+    expectedVersion: number,
+    idempotencyKey: string,
+  ) {
+    return this.request<void>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/planning-passages/${encodeURIComponent(passageId)}?expectedVersion=${expectedVersion}`,
+      { method: 'DELETE', idempotencyKey },
+      true,
+    )
+  }
+  chiefAvailabilitySelections(conversationId: string, signal?: AbortSignal) {
+    return this.request<ChiefAvailabilitySelectionDto[]>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/availability-selections`,
+      { signal },
+    )
+  }
+  selectChiefAvailability(
+    conversationId: string,
+    body: ChiefAvailabilitySelectionRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefAvailabilitySelectionDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/availability-selections`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  removeChiefAvailability(
+    conversationId: string,
+    selectionId: string,
+    expectedVersion: number,
+    idempotencyKey: string,
+  ) {
+    return this.request<void>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/availability-selections/${encodeURIComponent(selectionId)}?expectedVersion=${expectedVersion}`,
+      { method: 'DELETE', idempotencyKey },
+      true,
+    )
+  }
+  chiefGoogleConnection(signal?: AbortSignal) {
+    return this.request<ChiefGoogleConnectionDto>('/api/chief/google/connection', { signal })
+  }
+  chiefGoogleConnections(signal?: AbortSignal) {
+    return this.request<ChiefGoogleCapabilityConnectionDto[]>('/api/chief/google/connections', {
+      signal,
+    })
+  }
+  connectChiefGoogle(conversationId: string) {
+    return this.request<ChiefGoogleConnectDto>('/api/chief/google/connect', {
+      method: 'POST',
+      body: { conversationId },
+    })
+  }
+  connectChiefGoogleCapability(conversationId: string, capability: 'gmail' | 'calendar') {
+    return this.request<ChiefGoogleConnectDto>(
+      `/api/chief/google/capabilities/${capability}/connect`,
+      { method: 'POST', body: { conversationId } },
+    )
+  }
+  disconnectChiefGoogle() {
+    return this.request<ChiefGoogleDisconnectDto>('/api/chief/google/connection', {
+      method: 'DELETE',
+    })
+  }
+  chiefDriveSelections(conversationId: string, signal?: AbortSignal) {
+    return this.request<ChiefGoogleDriveSelectionDto[]>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/drive-selections`,
+      { signal },
+    )
+  }
+  selectChiefDriveFile(conversationId: string, fileId: string) {
+    return this.request<ChiefGoogleDriveSelectionDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/drive-selections`,
+      { method: 'POST', body: { fileId } },
+    )
+  }
+  removeChiefDriveFile(conversationId: string, fileId: string) {
+    return this.request<{ removed: boolean }>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/drive-selections/${encodeURIComponent(fileId)}`,
+      { method: 'DELETE' },
+    )
+  }
+  importChiefDriveFile(conversationId: string, fileId: string, idempotencyKey: string) {
+    return this.request<ChiefSourceDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/drive-selections/${encodeURIComponent(fileId)}/import`,
+      { method: 'POST', idempotencyKey },
+    )
+  }
+  searchChiefGmail(conversationId: string, query: string) {
+    return this.request<ChiefGmailSearchDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/gmail/search`,
+      { method: 'POST', body: { query } satisfies ChiefGmailSearchRequest },
+    )
+  }
+  previewChiefGmail(conversationId: string, messageId: string) {
+    return this.request<ChiefGmailPreviewDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/gmail/preview`,
+      { method: 'POST', body: { messageId } satisfies ChiefGmailMessageRequest },
+    )
+  }
+  importChiefGmail(conversationId: string, messageId: string, idempotencyKey: string) {
+    return this.request<ChiefSourceDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/gmail/import`,
+      {
+        method: 'POST',
+        body: { messageId, importConsent: true } satisfies ChiefGmailImportRequest,
+        idempotencyKey,
+      },
+    )
+  }
+  chiefCalendarFreeBusy(conversationId: string, timeMin: string, timeMax: string) {
+    return this.request<ChiefCalendarFreeBusyDto>(
+      `/api/chief/conversations/${encodeURIComponent(conversationId)}/google/calendar/freebusy`,
+      {
+        method: 'POST',
+        body: { timeMin, timeMax, readConsent: true } satisfies ChiefCalendarFreeBusyRequest,
+      },
+    )
+  }
+  appendChiefTurn(id: string, body: ChiefTurnRequest, idempotencyKey: string) {
+    return this.request<ChiefConversationDto>(
+      `/api/chief/conversations/${encodeURIComponent(id)}/turns`,
+      {
+        method: 'POST',
+        body,
+        idempotencyKey,
+      },
+    )
+  }
+  retryChiefPlan(id: string, body: ChiefPlanRequest) {
+    return this.request<ChiefConversationDto>(
+      `/api/chief/conversations/${encodeURIComponent(id)}/plan`,
+      {
+        method: 'POST',
+        body,
+      },
+    )
+  }
+  correctChiefProposal(id: string, body: ChiefProposalCorrectionRequest) {
+    return this.request<ChiefConversationDto>(
+      `/api/chief/conversations/${encodeURIComponent(id)}/proposal`,
+      {
+        method: 'PUT',
+        body,
+      },
+    )
+  }
+  commitChiefConversation(id: string, body: ChiefCommitRequest, idempotencyKey: string) {
+    return this.request<ChiefCommitDto>(
+      `/api/chief/conversations/${encodeURIComponent(id)}/commit`,
+      {
+        method: 'POST',
+        body,
+        idempotencyKey,
+      },
+    )
+  }
+  chiefToday(signal?: AbortSignal) {
+    return this.request<ChiefTodayDto>('/api/today', { signal })
+  }
+  chiefProjects(workspaceId: string, signal?: AbortSignal) {
+    return this.request<ChiefProjectDto[]>(`${workspacePath(workspaceId)}/projects`, { signal })
+  }
+  chiefProject(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefProjectDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}`,
+      { signal },
+    )
+  }
+  chiefProjectPassages(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefProjectSourcePassageDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/source-passages`,
+      { signal },
+    )
+  }
+  shareChiefSourcePassage(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefProjectSourcePassageRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefProjectSourcePassageDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/source-passages`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  startChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: VersionRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/start`,
+      {
+        method: 'POST',
+        body: versioned(body),
+      },
+    )
+  }
+  claimChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: VersionRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/claim`,
+      { method: 'POST', body: versioned(body), idempotencyKey },
+    )
+  }
+  completeChiefAssignment(
+    workspaceId: string,
+    projectId: string,
+    assignmentId: string,
+    body: ChiefAssignmentCompleteRequest,
+  ) {
+    return this.request<ChiefAssignmentDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/assignments/${encodeURIComponent(assignmentId)}/complete`,
+      {
+        method: 'POST',
+        body,
+      },
+    )
+  }
+  resolveChiefDecision(
+    workspaceId: string,
+    projectId: string,
+    decisionId: string,
+    body: ChiefDecisionResolveRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefDecisionDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/decisions/${encodeURIComponent(decisionId)}/resolve`,
+      { method: 'POST', body, idempotencyKey },
+    )
   }
   workspaces(signal?: AbortSignal) {
     return this.request<WorkspaceDto[]>('/api/workspaces', { signal })

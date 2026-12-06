@@ -117,6 +117,18 @@ public sealed partial class EditorialService
                 changed = true;
                 Audit(actor, w, eid, "permission.roles.updated", "account", accountId);
             }
+            if (disabled)
+            {
+                var projectGrants = await db.ChiefProjectGrants.Where(g => g.WorkspaceId == w &&
+                    g.AccountId == accountId && !g.Revoked).ToArrayAsync(ct);
+                foreach (var projectGrant in projectGrants)
+                {
+                    projectGrant.Revoked = true;
+                    projectGrant.Version++;
+                    changed = true;
+                    Audit(actor, w, null, "chief.permission.revoked", "chiefProject", projectGrant.ProjectId);
+                }
+            }
             if (changed)
             {
                 if (disabled || (member.Admin && !admin) || removedAuthority.Count > 0)

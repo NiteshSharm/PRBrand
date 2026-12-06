@@ -20,6 +20,8 @@
   "oidcAuthority": "https://login.microsoftonline.com/d69cd215-cd24-4c0b-afd3-7f029755b0b9/v2.0",
   "oidcClientId": "6296504f-7dbc-404c-a955-148d4139a040",
   "oidcClientSecretName": "branding-app-secret",
+  "googleClientId": "",
+  "googleClientSecretName": "erio-google-oauth-client-secret-dev",
   "modelEndpoint": "https://ai-foundry-branding.openai.azure.com/",
   "modelDeployment": "gpt-6.1-sol",
   "acaSubnetPrefix": "10.90.0.0/23",

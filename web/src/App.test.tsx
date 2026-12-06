@@ -25,6 +25,7 @@ describe('session, capability and scope boundaries', () => {
       workspaces: [{ ...workspace, roles: ['editor'] }],
     }
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json(authenticated ? editorSession : anonymousSession)
       if (request.url === '/api/auth/demo') {
@@ -45,6 +46,7 @@ describe('session, capability and scope boundaries', () => {
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Local demo persona'), ids.editor)
     await user.click(screen.getByRole('button', { name: /Enter local workspace/ }))
+    await user.click(screen.getByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
     expect(await screen.findByText('Nothing is cleared for public use yet')).toBeVisible()
@@ -73,6 +75,7 @@ describe('session, capability and scope boundaries', () => {
 
   it('does not treat workspace admin as private, editing or approval authority', async () => {
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json({
           ...ownerSession,
@@ -83,19 +86,26 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await userEvent
+      .setup({ delay: null })
+      .click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByText('No assigned executive profiles')).toBeVisible()
     expect(screen.getByRole('button', { name: '+ Create executive profile' })).toBeVisible()
     expect(screen.queryByLabelText('Private insight')).not.toBeInTheDocument()
-    expect(requests).toHaveLength(2)
+    expect(requests).toHaveLength(3)
   })
 
   it('does not offer Admin-only profile creation to an Executive without Admin membership', async () => {
     mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session') return json(ownerSession)
       if (request.url === `/api/workspaces/${ids.workspace}/executives`) return json([executive])
       return unexpected(request)
     })
     render(<App />)
+    await userEvent
+      .setup({ delay: null })
+      .click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
     expect(
       screen.queryByRole('button', { name: /Create.*executive profile/ }),
@@ -107,6 +117,7 @@ describe('session, capability and scope boundaries', () => {
     const createdId = '30000000-0000-0000-0000-000000000010'
     let created: ExecutiveDto | undefined
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json({ ...adminSession, csrfToken: created ? 'new-admin-token' : 'admin-token' })
       if (request.url === `/api/workspaces/${ids.workspace}/executives` && request.method === 'GET')
@@ -146,6 +157,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: '+ Create executive profile' }))
     expect(screen.getByText('Creation does not grant editorial or approval access.')).toBeVisible()
     await user.selectOptions(await screen.findByLabelText('Profile owner'), ids.owner)
@@ -177,6 +189,7 @@ describe('session, capability and scope boundaries', () => {
   it('keeps new-profile form text and shows server denial rather than implying successful creation or grants', async () => {
     const user = userEvent.setup({ delay: null })
     mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json({
           ...ownerSession,
@@ -195,6 +208,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: '+ Create executive profile' }))
     await user.selectOptions(await screen.findByLabelText('Profile owner'), ids.owner)
     await user.type(screen.getByLabelText('Executive name'), 'Synthetic unsaved owner')
@@ -218,6 +232,7 @@ describe('session, capability and scope boundaries', () => {
   it('masks the old executive immediately when a different workspace is denied', async () => {
     const user = userEvent.setup({ delay: null })
     mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json({
           ...ownerSession,
@@ -232,6 +247,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Sensitive topics & boundaries')).toHaveValue(
       'PRIVATE PROFILE BOUNDARIES',
     )

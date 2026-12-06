@@ -139,6 +139,7 @@ describe('owner-only private-reference grants', () => {
   it('does not offer owner-only grants to an Admin who can see profile metadata but has no private capability', async () => {
     const user = userEvent.setup({ delay: null })
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session') return json(adminSession)
       if (request.url.endsWith('/executives')) return json([adminProfile])
       if (request.url.endsWith('/excerpts/eligible'))
@@ -146,6 +147,7 @@ describe('owner-only private-reference grants', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByText('Private intake hidden for this role')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -176,6 +178,7 @@ describe('fresh private capabilities', () => {
       completeRefresh = resolve
     })
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session') return ++reads === 1 ? json(editorSession) : refreshed
       if (request.url.endsWith('/executives'))
         return json([
@@ -192,6 +195,7 @@ describe('fresh private capabilities', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByText(executive.examples)).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
     await user.click(await screen.findByRole('button', { name: /Strategy private/ }))
@@ -223,6 +227,7 @@ describe('fresh private capabilities', () => {
     const user = userEvent.setup({ delay: null })
     let fail = false
     mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return fail
           ? problem(503, 'sessionUnavailable', 'Authorization refresh is unavailable.')
@@ -231,6 +236,7 @@ describe('fresh private capabilities', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Sensitive topics & boundaries')).toHaveValue(
       executive.sensitiveTopics,
     )

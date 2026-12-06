@@ -223,6 +223,13 @@ public sealed class SqlApiFactory : WebApplicationFactory<Program>
                 services.RemoveAll<IInterviewAssistant>();
                 services.AddSingleton(interview);
             }
+            if (capture.ChiefPlanner is { } chiefPlanner)
+            {
+                services.RemoveAll<IChiefPlanner>();
+                services.AddSingleton(chiefPlanner);
+            }
+            if (capture.GoogleHandler is { } googleHandler)
+                services.AddHttpClient("chief-google").ConfigurePrimaryHttpMessageHandler(() => googleHandler);
             // Invitation-expiry time travel must not expire authentication.
             services.PostConfigure<CookieAuthenticationOptions>(AuthenticationSetup.Cookie,
                 o => o.TimeProvider = TimeProvider.System);

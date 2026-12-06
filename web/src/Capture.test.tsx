@@ -130,6 +130,7 @@ describe('private Capture authorization and navigation', () => {
     const user = userEvent.setup({ delay: null })
     let revoked = false
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session') return json(ownerSession)
       if (request.url === `/api/workspaces/${ids.workspace}/executives`)
         return json([
@@ -139,6 +140,7 @@ describe('private Capture authorization and navigation', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: 'Start private capture →' }))
     await user.selectOptions(await screen.findByLabelText('Saved private interview'), interview.id)
     expect(await screen.findByLabelText('Corrected interview transcript')).toHaveValue(

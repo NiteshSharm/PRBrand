@@ -7,6 +7,8 @@ using Erio.Api.Endpoints;
 using Erio.Api.Infrastructure;
 using Erio.Application;
 using Erio.Application.Persistence;
+using Erio.Ports;
+using Erio.Providers;
 using Erio.Composition;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -21,6 +23,7 @@ var configurationArgs = args.Where(a => a is not ("--export-openapi" or "--migra
 var builder = WebApplication.CreateBuilder(configurationArgs);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
+builder.Logging.AddFilter("System.Net.Http.HttpClient.chief-google", LogLevel.None);
 if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
     builder.Services.AddOpenTelemetry().UseAzureMonitor()
         .WithMetrics(metrics => metrics.AddMeter("Erio.CaptureJobs"));
@@ -70,6 +73,32 @@ builder.Services.AddDbContext<EditorialDbContext>(o => o.UseSqlServer(
     .EnableSensitiveDataLogging(false).EnableDetailedErrors(false));
 builder.Services.AddScoped<WorkspaceGate>();
 builder.Services.AddScoped<EditorialService>();
+builder.Services.AddScoped<ChiefService>();
+builder.Services.AddScoped<ChiefSourceService>();
+builder.Services.AddScoped<ChiefPlanningSelectionService>();
+builder.Services.AddScoped<ChiefPassageService>();
+builder.Services.AddScoped<ChiefGoogleService>();
+builder.Services.AddHttpClient("chief-google")
+    .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(10))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+builder.Services.AddSingleton<IChiefPlanner>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var local = CaptureComposition.IsLocal(sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>());
+    var mode = (config["Chief:Provider"] ?? (local ? "deterministic" : "azurefoundry")).ToLowerInvariant();
+    if (mode == "deterministic" && local) return new DeterministicChiefPlanner();
+    if (mode != "azurefoundry") return new UnavailableChiefPlanner();
+    var endpoint = config["Capture:Foundry:Endpoint"];
+    var deployment = config["Capture:Foundry:Deployment"];
+    if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(deployment))
+        return new UnavailableChiefPlanner();
+    try
+    {
+        return new AzureChiefPlanner(uri, deployment,
+        ProviderCredentials.Create(local, config["Capture:ManagedIdentityClientId"]));
+    }
+    catch (ProviderFailureException) { return new UnavailableChiefPlanner(); }
+});
 builder.Services.AddScoped<OidcAccountService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
@@ -139,6 +168,7 @@ builder.Services.AddOpenApi("v1", o =>
                         }
                     };
                 if (path.Key.StartsWith("/api/workspaces", StringComparison.Ordinal) ||
+                    path.Key.StartsWith("/api/chief", StringComparison.Ordinal) || path.Key == "/api/today" ||
                     path.Key.StartsWith("/api/organizations", StringComparison.Ordinal) ||
                     path.Key == "/api/invitations/accept" || path.Key == "/api/auth/logout")
                     operation.Security = [new OpenApiSecurityRequirement { [new OpenApiSecuritySchemeReference("cookieAuth", document)] = [] }];
@@ -221,6 +251,10 @@ app.UseStatusCodePages(async c =>
 app.MapSession();
 app.MapEditorial();
 app.MapAccess();
+app.MapChief();
+app.MapChiefDictation();
+app.MapChiefSources();
+app.MapChiefGoogle();
 app.MapInternalReference();
 app.MapCapture();
 app.MapIntelligence();

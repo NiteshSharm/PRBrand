@@ -155,6 +155,9 @@ public sealed partial class EditorialDbContext(DbContextOptions<EditorialDbConte
         b.Entity<DraftVersion>().ToTable(t => t.HasCheckConstraint("CK_DraftVersion_Number", "[Number] > 0"));
         ConfigureCaptureAndJobs(b);
         ConfigureIntelligenceAndOperations(b);
+        ConfigureChief(b);
+        ConfigureChiefPlanning(b);
+        ConfigureChiefGoogle(b);
     }
 
     private static void Scoped<T>(ModelBuilder b) where T : class

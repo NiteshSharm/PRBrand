@@ -1,11 +1,18 @@
-# Executive Reputation & Intelligence OS
+# Founder AI Team
 
-**Dev infrastructure is authored locally, not deployed or release-ready.**
-[Dev Bicep, packaging and the owner-run setup sequence](infra/README.md) are now
-available. Saved application features still need integrated validation, and no
-Azure resource or remote repository has been created.
+**The product pivot is in progress.** The local runnable app now has a Chief of
+Staff intake, Projects, and Today journey, plus the existing executive
+Communications workspace. The new journey has been checked with synthetic
+Speech, document extraction, and SQL-backed browser tests, but Google connections, actual
+agent execution, project Communications and release verification remain open.
+See the [current brief](docs/product-brief.md), [pivot map](docs/pivot-map.md),
+and [delivery log](docs/backlog.md).
+Dev Azure foundation, roles, and an API revision have been observed. On
+2026-12-05, the public health and session endpoints returned 200; the deployed
+source commit, authenticated journey, and this branch's changes are unverified.
+See [dev infrastructure](infra/README.md) for the existing Azure deployment.
 
-Executive communications workspace for agency/client teams: private insights,
+The existing Communications capability supports agency/client teams: private insights,
 revocable excerpt clearance, evidence-backed content, exact-version approval,
 and deliberate handoff. The full-release scope includes voice, monitoring,
 production provider adapters, Azure infrastructure, and GitHub delivery.
@@ -14,22 +21,21 @@ production provider adapters, Azure infrastructure, and GitHub delivery.
 correction to the expanded release brief; PostgreSQL and provisional SQLite are
 superseded.
 
-## Start here: Lead Developer
+## Delivery team
 
-The seven-agent team is active in the current delivery session. Named Product Owner,
-Architect, Security Reviewer, and Azure/DevOps Engineer consultations returned
-actual reports. Backend and frontend implementation assignments are in progress.
-For a future chat:
+Seven role definitions live in `.github/agents/`. Lead Developer is the single
+user-facing coordinator. This Codex session uses bounded Codex subagents that
+read those role files; it does not invoke Copilot's named custom-agent runtime.
+The older Copilot activation steps remain in the
+[team guide](docs/agent-team.md) for that client. For a future chat:
 
-1. Open a new chat in this workspace using the **Copilot** harness.
-2. Run **Chat: Open Customizations**, open **Agents**, and confirm all seven workspace
-   definitions have no file errors.
-3. Select **Lead Developer** and send the
-   [activation and delivery prompt](docs/agent-team.md#fresh-chat-handoff).
+1. Open this repository and read `AGENTS.md`, the current brief, backlog, and
+   decisions.
+2. Read the relevant `.github/agents/` role before bounded delegation.
+3. Use the existing tests and local workflow to verify each pivot increment.
 
-Lead Developer is the only selectable agent among the seven project definitions.
-It consults hidden specialists, assigns bounded implementation, integrates and
-verifies changes, and reports back through one point of entry.
+The Copilot picker visibility described in the team guide applies to Copilot,
+not Codex. Do not equate static role files with an actual agent call.
 
 ## Project state
 
@@ -85,21 +91,19 @@ npm.cmd --prefix web run build
 npm.cmd --prefix web run test:e2e -- --project=chromium
 ```
 
-Lead independently observed **75 API tests against SQL Server**, **53 provider
+Historical checks observed **75 API tests against SQL Server**, **53 provider
 tests**, **56 frontend tests**, generated-client/format/type/build checks, and
-**5 real Chromium scenarios** passing. The browser suite includes a NEW profile
+**5 real Chromium scenarios** passing on an earlier source state. The browser
+suite included a new profile
 created for its owner, explicit scoped role assignment, the complete editorial
 journey, exact export/edit/reapproval/revocation, role/tenant denial, and mobile
 keyboard navigation. The API smoke additionally checks exact UTF-8 approval/export
 hashes and replay rejection after revocation. Test databases are uniquely scoped;
 no private customer content or live providers are used.
 
-See [the HTTP contract](docs/http-api.md), [provider verification](docs/providers.md),
-and [operations](docs/operations.md). These verified milestones do not establish
-full-release completion. Capture/worker and remaining release modules are in progress.
-
-The first runnable slice is an intermediate milestone. Continue through the
-[full-release backlog](docs/backlog.md), including Bicep/Actions and provider adapters.
-External provisioning/deployment and live customer integrations require access and
-authorization. GitHub workflow execution, complete release, live OIDC/Speech/
-Foundry/Buffer and cloud deployment remain unverified. No direct publishing.
+Those counts are historical; see the delivery log for this branch's current
+baseline and pivot checks. See [the HTTP contract](docs/http-api.md),
+[provider verification](docs/providers.md), and [operations](docs/operations.md).
+The current app includes capture, a worker, and dev delivery files. The Chief of
+Staff journey and pivot milestones remain open. Local and live checks are recorded
+separately. No direct publishing is supported.

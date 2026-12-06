@@ -1,0 +1,288 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Erio.Application.Persistence;
+
+public sealed class ChiefConversation
+{
+    public Guid Id { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public int Version { get; set; } = 1;
+    public string Status { get; set; } = "open";
+    public bool AiProcessingConsent { get; set; }
+    public string? Question { get; set; }
+    public int CurrentProposalRevision { get; set; }
+    public string Planner { get; set; } = "";
+    public string PromptVersion { get; set; } = "chief-v1";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class ChiefTurn
+{
+    public Guid Id { get; set; }
+    public Guid ConversationId { get; set; }
+    public int Number { get; set; }
+    public string Role { get; set; } = "user";
+    public string Text { get; set; } = "";
+    public Guid? IdempotencyKey { get; set; }
+    public string? RequestHash { get; set; }
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed class ChiefProposal
+{
+    public Guid Id { get; set; }
+    public Guid ConversationId { get; set; }
+    public int Revision { get; set; }
+    public string Json { get; set; } = "";
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed class ChiefGoal
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public string Text { get; set; } = "";
+}
+
+public sealed class ChiefProject
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid SourceConversationId { get; set; }
+    public Guid CreatedByAccountId { get; set; }
+    public string Title { get; set; } = "";
+    public string Outcome { get; set; } = "";
+    public DateTimeOffset? DueAtUtc { get; set; }
+    public string DueBasis { get; set; } = "unset";
+    public string PriorityReason { get; set; } = "";
+    public string Status { get; set; } = "active";
+    public int Version { get; set; } = 1;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class ChiefPlanVersion
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public int Number { get; set; }
+    public string FirstDayPlan { get; set; } = "";
+    public string ContextJson { get; set; } = "[]";
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed class ChiefAssignment
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid? OwnerAccountId { get; set; }
+    public string Title { get; set; } = "";
+    public string ExpectedOutcome { get; set; } = "";
+    public int TimeLimitMinutes { get; set; }
+    public string Status { get; set; } = "planned";
+    public string? Result { get; set; }
+    public int Version { get; set; } = 1;
+    public Guid? ClaimKey { get; set; }
+    public string? ClaimRequestHash { get; set; }
+}
+
+public sealed class ChiefProjectGrant
+{
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid AccountId { get; set; }
+    public bool CanRead { get; set; }
+    public bool CanManage { get; set; }
+    public bool CanExecute { get; set; }
+    public bool Revoked { get; set; }
+    public DateTimeOffset? ExpiresAt { get; set; }
+    public int Version { get; set; } = 1;
+}
+
+public sealed class ChiefDecision
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public string Question { get; set; } = "";
+    public string OptionsJson { get; set; } = "[]";
+    public string Status { get; set; } = "open";
+    public int Version { get; set; } = 1;
+    public string? ResolvedOptionId { get; set; }
+    public Guid? ResolvedByAccountId { get; set; }
+    public Guid? ResolutionKey { get; set; }
+    public string? ResolutionHash { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+}
+
+public sealed class ChiefCommitReceipt
+{
+    public Guid ConversationId { get; set; }
+    public Guid ActorId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string ResultJson { get; set; } = "";
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed class ChiefAccountAudit
+{
+    public Guid Id { get; set; }
+    public Guid AccountId { get; set; }
+    public Guid? ConversationId { get; set; }
+    public string Action { get; set; } = "";
+    public DateTimeOffset At { get; set; }
+}
+
+public sealed class ChiefSource
+{
+    public Guid Id { get; set; }
+    public Guid ConversationId { get; set; }
+    public Guid OwnerAccountId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string MediaType { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string Origin { get; set; } = "upload";
+    public string? ProviderResourceId { get; set; }
+    public string ExtractedText { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+}
+
+public sealed class ChiefProjectSourcePassage
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid ConversationId { get; set; }
+    public Guid SourceId { get; set; }
+    public Guid CreatedByAccountId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string Text { get; set; } = "";
+    public int StartOffset { get; set; }
+    public int Length { get; set; }
+    public string SourceSha256 { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+}
+
+public sealed partial class EditorialDbContext
+{
+    public DbSet<ChiefConversation> ChiefConversations => Set<ChiefConversation>();
+    public DbSet<ChiefTurn> ChiefTurns => Set<ChiefTurn>();
+    public DbSet<ChiefProposal> ChiefProposals => Set<ChiefProposal>();
+    public DbSet<ChiefGoal> ChiefGoals => Set<ChiefGoal>();
+    public DbSet<ChiefProject> ChiefProjects => Set<ChiefProject>();
+    public DbSet<ChiefPlanVersion> ChiefPlanVersions => Set<ChiefPlanVersion>();
+    public DbSet<ChiefAssignment> ChiefAssignments => Set<ChiefAssignment>();
+    public DbSet<ChiefProjectGrant> ChiefProjectGrants => Set<ChiefProjectGrant>();
+    public DbSet<ChiefDecision> ChiefDecisions => Set<ChiefDecision>();
+    public DbSet<ChiefCommitReceipt> ChiefCommitReceipts => Set<ChiefCommitReceipt>();
+    public DbSet<ChiefAccountAudit> ChiefAccountAudits => Set<ChiefAccountAudit>();
+    public DbSet<ChiefSource> ChiefSources => Set<ChiefSource>();
+    public DbSet<ChiefProjectSourcePassage> ChiefProjectSourcePassages => Set<ChiefProjectSourcePassage>();
+
+    private static void ConfigureChief(ModelBuilder b)
+    {
+        b.Entity<ChiefConversation>().HasKey(x => x.Id);
+        b.Entity<ChiefConversation>().HasOne<Account>().WithMany().HasForeignKey(x => x.OwnerAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefConversation>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefConversation>().Property(x => x.Question).HasMaxLength(1000);
+        b.Entity<ChiefConversation>().Property(x => x.Planner).HasMaxLength(80);
+        b.Entity<ChiefConversation>().Property(x => x.PromptVersion).HasMaxLength(80);
+        b.Entity<ChiefConversation>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefConversation>().HasIndex(x => new { x.OwnerAccountId, x.UpdatedAt });
+        b.Entity<ChiefTurn>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefTurn>().HasIndex(x => new { x.ConversationId, x.Number }).IsUnique();
+        b.Entity<ChiefTurn>().HasIndex(x => new { x.ConversationId, x.IdempotencyKey }).IsUnique()
+            .HasFilter("[IdempotencyKey] IS NOT NULL");
+        b.Entity<ChiefTurn>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefTurn>().Property(x => x.Role).HasMaxLength(16);
+        b.Entity<ChiefProposal>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProposal>().HasIndex(x => new { x.ConversationId, x.Revision }).IsUnique();
+        b.Entity<ChiefProject>().HasAlternateKey(x => new { x.WorkspaceId, x.Id });
+        b.Entity<ChiefProject>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProject>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.SourceConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProject>().HasOne<Account>().WithMany().HasForeignKey(x => x.CreatedByAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProject>().Property(x => x.Title).HasMaxLength(200);
+        b.Entity<ChiefProject>().Property(x => x.Outcome).HasMaxLength(1000);
+        b.Entity<ChiefProject>().Property(x => x.DueBasis).HasMaxLength(20).HasDefaultValue("unset");
+        b.Entity<ChiefProject>().Property(x => x.PriorityReason).HasMaxLength(300).HasDefaultValue("");
+        b.Entity<ChiefProject>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefProject>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefGoal>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefGoal>().HasIndex(x => new { x.WorkspaceId, x.ProjectId }).IsUnique();
+        b.Entity<ChiefGoal>().Property(x => x.Text).HasMaxLength(1000);
+        b.Entity<ChiefPlanVersion>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefPlanVersion>().HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.Number }).IsUnique();
+        b.Entity<ChiefPlanVersion>().Property(x => x.FirstDayPlan).HasMaxLength(3000);
+        b.Entity<ChiefAssignment>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefAssignment>().HasOne<Membership>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.OwnerAccountId }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefAssignment>().Property(x => x.Title).HasMaxLength(200);
+        b.Entity<ChiefAssignment>().Property(x => x.ExpectedOutcome).HasMaxLength(1000);
+        b.Entity<ChiefAssignment>().Property(x => x.Result).HasMaxLength(4000);
+        b.Entity<ChiefAssignment>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefAssignment>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefAssignment>().Property(x => x.ClaimRequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefProjectGrant>().HasKey(x => new { x.WorkspaceId, x.ProjectId, x.AccountId });
+        b.Entity<ChiefProjectGrant>().HasOne<ChiefProject>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.ProjectId }).HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectGrant>().HasOne<Membership>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.AccountId }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectGrant>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefDecision>().HasKey(x => x.Id);
+        b.Entity<ChiefDecision>().HasOne<ChiefProject>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefDecision>().HasOne<Account>().WithMany()
+            .HasForeignKey(x => x.ResolvedByAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefDecision>().HasIndex(x => new { x.WorkspaceId, x.ProjectId }).IsUnique();
+        b.Entity<ChiefDecision>().Property(x => x.Question).HasMaxLength(300);
+        b.Entity<ChiefDecision>().Property(x => x.Status).HasMaxLength(16);
+        b.Entity<ChiefDecision>().Property(x => x.ResolvedOptionId).HasMaxLength(40);
+        b.Entity<ChiefDecision>().Property(x => x.ResolutionHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefDecision>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefCommitReceipt>().HasKey(x => x.ConversationId);
+        b.Entity<ChiefCommitReceipt>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefCommitReceipt>().HasOne<Account>().WithMany().HasForeignKey(x => x.ActorId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefCommitReceipt>().HasIndex(x => new { x.ActorId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefCommitReceipt>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefAccountAudit>().HasKey(x => x.Id);
+        b.Entity<ChiefAccountAudit>().HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefAccountAudit>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefAccountAudit>().Property(x => x.Action).HasMaxLength(80);
+        b.Entity<ChiefAccountAudit>().HasIndex(x => new { x.AccountId, x.At });
+        b.Entity<ChiefSource>().HasKey(x => x.Id);
+        b.Entity<ChiefSource>().HasOne<ChiefConversation>().WithMany().HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefSource>().HasOne<Account>().WithMany().HasForeignKey(x => x.OwnerAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefSource>().HasIndex(x => new { x.OwnerAccountId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefSource>().HasIndex(x => new { x.ConversationId, x.CreatedAt });
+        b.Entity<ChiefSource>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefSource>().Property(x => x.Sha256).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefSource>().Property(x => x.FileName).HasMaxLength(200);
+        b.Entity<ChiefSource>().Property(x => x.MediaType).HasMaxLength(120);
+        b.Entity<ChiefSource>().Property(x => x.Origin).HasMaxLength(32);
+        b.Entity<ChiefSource>().Property(x => x.ProviderResourceId).HasMaxLength(200);
+        b.Entity<ChiefSource>().Property(x => x.ExtractedText).HasMaxLength(20000);
+        b.Entity<ChiefProjectSourcePassage>().HasKey(x => x.Id);
+        b.Entity<ChiefProjectSourcePassage>().HasOne<ChiefProject>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectSourcePassage>().HasOne<ChiefSource>().WithMany()
+            .HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectSourcePassage>().HasOne<ChiefConversation>().WithMany()
+            .HasForeignKey(x => x.ConversationId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectSourcePassage>().HasOne<Account>().WithMany()
+            .HasForeignKey(x => x.CreatedByAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefProjectSourcePassage>().HasIndex(x => new { x.CreatedByAccountId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefProjectSourcePassage>().HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.DeletedAt });
+        b.Entity<ChiefProjectSourcePassage>().HasIndex(x => new { x.SourceId, x.DeletedAt });
+        b.Entity<ChiefProjectSourcePassage>().Property(x => x.Text).HasMaxLength(4000);
+        b.Entity<ChiefProjectSourcePassage>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefProjectSourcePassage>().Property(x => x.SourceSha256).HasMaxLength(64).IsFixedLength();
+    }
+}

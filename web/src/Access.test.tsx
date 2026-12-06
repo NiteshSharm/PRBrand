@@ -61,6 +61,7 @@ describe('workspace onboarding and authoritative access refresh', () => {
     let hasOrganization = false
     let hasWorkspace = false
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json({
           ...emptySession,
@@ -88,9 +89,10 @@ describe('workspace onboarding and authoritative access refresh', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Workspace & team/ }))
     expect(await screen.findByText('No authorized workspaces')).toBeVisible()
     const teamNav = screen
-      .getByRole('navigation', { name: 'Editorial sections' })
+      .getByRole('navigation', { name: 'Workspace sections' })
       .querySelector('[aria-current="page"]')
     expect(teamNav).toHaveTextContent('Workspace & team')
     await user.type(await screen.findByLabelText('New organization name'), organization.name)
@@ -136,6 +138,7 @@ describe('workspace onboarding and authoritative access refresh', () => {
       completeRefresh = resolve
     })
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return ++sessionReads === 1 ? json(emptySession) : refreshed
       if (request.url === '/api/organizations') return json([])
@@ -145,6 +148,7 @@ describe('workspace onboarding and authoritative access refresh', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Workspace & team/ }))
     const token = 'T'.repeat(43)
     await user.type(await screen.findByLabelText('Invitation token'), token)
     await user.click(screen.getByRole('button', { name: 'Accept invitation & switch' }))
@@ -173,12 +177,14 @@ describe('workspace onboarding and authoritative access refresh', () => {
     async (status, code, detail) => {
       const user = userEvent.setup({ delay: null })
       const requests = mockApi((request) => {
+        if (request.url === '/api/chief/conversations') return json([])
         if (request.url === '/api/session') return json(emptySession)
         if (request.url === '/api/organizations') return json([])
         if (request.url === '/api/invitations/accept') return problem(status, code, detail)
         return unexpected(request)
       })
       render(<App />)
+      await user.click(await screen.findByRole('button', { name: /Workspace & team/ }))
       await user.type(await screen.findByLabelText('Invitation token'), 'T'.repeat(43))
       await user.click(screen.getByRole('button', { name: 'Accept invitation & switch' }))
       expect(await screen.findByRole('alert')).toHaveTextContent(code)
@@ -194,6 +200,7 @@ describe('workspace onboarding and authoritative access refresh', () => {
     const user = userEvent.setup({ delay: null })
     let accepted = false
     mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return accepted
           ? problem(503, 'sessionUnavailable', 'Permissions could not be refreshed.')
@@ -206,6 +213,7 @@ describe('workspace onboarding and authoritative access refresh', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByRole('button', { name: /Workspace & team/ }))
     await user.type(await screen.findByLabelText('Invitation token'), 'T'.repeat(43))
     await user.click(screen.getByRole('button', { name: 'Accept invitation & switch' }))
     expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('sessionUnavailable')
@@ -359,6 +367,7 @@ describe('scoped team management', () => {
     const user = userEvent.setup({ delay: null })
     let updated = false
     const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/session')
         return json(
           updated

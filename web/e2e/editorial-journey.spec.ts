@@ -47,6 +47,10 @@ async function signIn(
   await page.getByLabel('Local demo persona').selectOption(personaId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
   await expect(page.getByLabel('Active workspace')).toHaveValue(DemoIds.Workspace)
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Overview/ })
+    .click()
   if (expectedExecutiveId)
     await expect(page.getByLabel('Active executive')).toHaveValue(expectedExecutiveId)
   // An Admin may already own a profile from an earlier persistent test run.
@@ -421,7 +425,7 @@ test('real API: Admin creates a profile for Owner, explicitly assigns its Editor
   await expect(page.getByText('Private intake hidden for this role', { exact: true })).toBeVisible()
 
   await page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Workspace & team/ })
     .click()
   await page.getByRole('button', { name: 'Manage Avery Morgan', exact: true }).click()
@@ -556,7 +560,7 @@ test('real API: mobile keyboard entry retains active scope and an accessible nav
   if (!heading || !scopeBar) throw new Error('The active scope and main heading must be rendered.')
   expect(heading.y).toBeGreaterThanOrEqual(scopeBar.y + scopeBar.height)
   await page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /\bReview\b/ })
     .focus()
   await page.keyboard.press('Enter')
@@ -564,7 +568,7 @@ test('real API: mobile keyboard entry retains active scope and an accessible nav
     page.getByRole('heading', { name: 'Confidence before it leaves.', exact: true }),
   ).toBeVisible()
   await page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Workspace & team/ })
     .focus()
   await page.keyboard.press('Enter')

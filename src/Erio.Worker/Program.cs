@@ -59,6 +59,7 @@ if (health)
     }
 }
 var batch = Math.Clamp(builder.Configuration.GetValue("Worker:BatchSize", 20), 1, 100);
+var lastGoogleCleanup = DateTimeOffset.MinValue;
 await host.StartAsync();
 var lifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
 var stopping = lifetime.ApplicationStopping;
@@ -68,7 +69,16 @@ try
     {
         var processed = 0;
         await using (var schedulerScope = host.Services.CreateAsyncScope())
+        {
             await schedulerScope.ServiceProvider.GetRequiredService<FeedScheduler>().ScheduleDueAsync(stopping);
+            var now = TimeProvider.System.GetUtcNow();
+            if (now - lastGoogleCleanup >= TimeSpan.FromHours(1))
+            {
+                var db = schedulerScope.ServiceProvider.GetRequiredService<EditorialDbContext>();
+                await db.ChiefGoogleAuthorizations.Where(x => x.ExpiresAt <= now).ExecuteDeleteAsync(stopping);
+                lastGoogleCleanup = now;
+            }
+        }
         for (var i = 0; i < batch && !stopping.IsCancellationRequested; i++)
         {
             await using var scope = host.Services.CreateAsyncScope();

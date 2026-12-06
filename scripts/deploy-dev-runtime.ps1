@@ -7,6 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $config = Get-Content -LiteralPath (Join-Path $root 'infra/dev.pipeline.json') -Raw | ConvertFrom-Json
+if (-not [string]::IsNullOrWhiteSpace($config.googleClientId) -and
+    [string]::IsNullOrWhiteSpace($config.googleClientSecretName)) {
+    throw 'Set googleClientSecretName in infra/dev.pipeline.json when enabling the Google OAuth client.'
+}
 $parameterFile = Join-Path $root '.local/dev-runtime.parameters.json'
 $null = New-Item -ItemType Directory -Path (Split-Path -Parent $parameterFile) -Force
 
@@ -80,6 +84,8 @@ try {
         oidcAuthority = $config.oidcAuthority
         oidcClientId = $config.oidcClientId
         oidcClientSecretName = $config.oidcClientSecretName
+        googleClientId = $config.googleClientId
+        googleClientSecretName = $config.googleClientSecretName
         modelEndpoint = $config.modelEndpoint
         modelDeployment = $config.modelDeployment
         speechEndpoint = "https://$($config.speechCustomDomain).cognitiveservices.azure.com/"

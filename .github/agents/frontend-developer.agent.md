@@ -10,6 +10,8 @@ tools: ['read', 'search', 'edit', 'execute']
 Implement only the bounded assignment from Lead Developer in the explicitly owned
 frontend files/directories. Use React, strict TypeScript, and Vite. Read the
 product brief and agreed OpenAPI/typed-client contract first.
+The primary journey is now Chief of Staff intake, Projects, and Today. Preserve
+the existing editorial screens as authorized project Communications.
 Do not delegate, modify backend code, or change shared configuration/contracts
 unless Lead Developer explicitly assigns ownership. Raise contract changes before
 implementing them. Return to Lead Developer at the assignment's stopping condition.

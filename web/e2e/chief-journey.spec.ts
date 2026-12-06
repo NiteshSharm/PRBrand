@@ -1,0 +1,379 @@
+import { expect, test } from '@playwright/test'
+
+const adminId = '40000000-0000-0000-0000-000000000004'
+const seedWorkspaceId = '20000000-0000-0000-0000-000000000001'
+
+// Matches the deterministic local Speech fixture. It is a synthetic tone,
+// so this verifies upload and review, not live microphone recognition.
+function chiefSpeechFixture() {
+  const sampleRate = 16_000
+  const bytes = Buffer.alloc(44 + sampleRate * 2)
+  bytes.write('RIFF', 0)
+  bytes.writeInt32LE(bytes.length - 8, 4)
+  bytes.write('WAVEfmt ', 8)
+  bytes.writeInt32LE(16, 16)
+  bytes.writeInt16LE(1, 20)
+  bytes.writeInt16LE(1, 22)
+  bytes.writeInt32LE(sampleRate, 24)
+  bytes.writeInt32LE(sampleRate * 2, 28)
+  bytes.writeInt16LE(2, 32)
+  bytes.writeInt16LE(16, 34)
+  bytes.write('data', 36)
+  bytes.writeInt32LE(sampleRate * 2, 40)
+  for (let index = 0; index < sampleRate; index += 1) {
+    bytes.writeInt16LE(
+      Math.trunc(Math.sin((index * 2 * Math.PI * 440) / sampleRate) * 1000),
+      44 + index * 2,
+    )
+  }
+  return bytes
+}
+
+test('real API and SQL: exact private planning context requires acknowledgement for two project destinations', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const suffix = Date.now().toString(36)
+  const firstTitle = `Synthetic passage venture ${suffix}`
+  const secondTitle = `Synthetic availability venture ${suffix}`
+  const secondWorkspaceName = `Synthetic context workspace ${suffix}`
+  const passageText = `Use only this synthetic planning phrase ${suffix}.`
+  const sourceText = `${passageText}\nPrivate ending that must not be selected.`
+  const start = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
+  const end = new Date(start.getTime() + 60 * 60 * 1000)
+  const localInput = (value: Date) =>
+    new Date(value.getTime() - value.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Workspace & team/ })
+    .click()
+  await page.getByLabel('New organization name').fill(`Synthetic context org ${suffix}`)
+  await page.getByRole('button', { name: 'Create organization', exact: true }).click()
+  await expect(page.getByRole('option', { name: `Synthetic context org ${suffix}` })).toBeAttached()
+  await page.getByLabel('New workspace name').fill(secondWorkspaceName)
+  await page.getByRole('button', { name: 'Create workspace & switch' }).click()
+  const secondWorkspaceId = await page.getByLabel('Active workspace').inputValue()
+
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Chief of Staff/ })
+    .click()
+  await page.getByLabel('Outcome or challenge').fill('I need a first-day plan across two ventures.')
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await expect(page.getByText('Chief of Staff asks')).toBeVisible()
+  const conversationId = await page.getByLabel('Resume a conversation').inputValue()
+  await page.getByLabel('Choose a private reference document').setInputFiles({
+    name: `synthetic-private-${suffix}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(sourceText),
+  })
+  await page.getByRole('button', { name: 'Extract and review privately' }).click()
+  await expect(page.locator('.chief-source-detail pre')).toHaveText(sourceText)
+  await page.getByText('Use an exact passage in Chief planning').click()
+  const selection = page.getByLabel('Select text for Chief planning')
+  await selection.focus()
+  await selection.press('Home')
+  await selection.press('Shift+End')
+  await expect(page.locator('.chief-source-detail blockquote')).toHaveText(passageText)
+  await page.getByLabel('I consent to use only these highlighted words in Chief planning.').check()
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/chief/conversations/${conversationId}`) &&
+        response.request().method() === 'GET',
+    ),
+    page.getByRole('button', { name: 'Select exact passage for planning' }).click(),
+  ])
+  await expect(page.getByRole('list', { name: 'Selected planning passages' })).toContainText(
+    passageText,
+  )
+  await page.getByLabel('Founder-stated start').fill(localInput(start))
+  await page.getByLabel('Founder-stated end').fill(localInput(end))
+  await page.getByLabel('I consent to use this founder-stated window in Chief planning.').check()
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/chief/conversations/${conversationId}`) &&
+        response.request().method() === 'GET',
+    ),
+    page.getByRole('button', { name: 'Select founder-stated window for planning' }).click(),
+  ])
+  await expect(page.getByRole('list', { name: 'Selected planning windows' })).toContainText(
+    'Founder-stated window',
+  )
+
+  await page.getByLabel('Add an answer or correction').fill(`${firstTitle}\n${secondTitle}`)
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByLabel('Project 1 title')).toHaveValue(firstTitle)
+  await expect(page.getByLabel('Project 2 title')).toHaveValue(secondTitle)
+  await expect(
+    page.getByText(
+      /This proposal used 1 selected private passage and 1 selected availability window/,
+    ),
+  ).toBeVisible()
+  await page.getByLabel(`Workspace for ${firstTitle}`).selectOption(seedWorkspaceId)
+  await page.getByLabel(`Workspace for ${secondTitle}`).selectOption(secondWorkspaceId)
+  const commit = page.getByRole('button', { name: 'Create projects and first assignments' })
+  await expect(commit).toBeDisabled()
+  const firstAck = page.getByLabel(
+    new RegExp(
+      `I acknowledge these exact private passages may influence the plan for ${firstTitle}`,
+    ),
+  )
+  const secondAck = page.getByLabel(
+    new RegExp(
+      `I acknowledge these exact private passages may influence the plan for ${secondTitle}`,
+    ),
+  )
+  await firstAck.check()
+  await expect(commit).toBeDisabled()
+  await secondAck.check()
+  await expect(commit).toBeEnabled()
+  await commit.click()
+  await expect(page.getByText('2 projects created.')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Today' }).click()
+  await expect(page.getByRole('heading', { name: firstTitle })).toBeVisible()
+  await expect(page.getByRole('heading', { name: secondTitle })).toBeVisible()
+})
+
+test('real API and SQL: one named venture creates one corrected project that persists in Today', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36)
+  const title = `Synthetic single venture ${suffix}`
+  const plan = `Confirm the first customer interview for ${title}.`
+  const priorityReason = `The founder chose a customer interview first ${suffix}.`
+  const due = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
+  const dueLocal = new Date(due.getTime() - due.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16)
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByLabel('Outcome or challenge')
+    .fill('I need a realistic first day for one venture.')
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await expect(page.getByText('Chief of Staff asks')).toBeVisible()
+  await page.getByLabel('Add an answer or correction').fill(title)
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
+  await expect(page.getByLabel('Project 2 title')).toHaveCount(0)
+  await page.getByLabel('Project 1 first-day plan').fill(plan)
+  await page.getByLabel('Project 1 due date').fill(dueLocal)
+  await expect(page.getByText('Due date basis: Confirmed by you')).toBeVisible()
+  await page.getByLabel('Project 1 priority reason').fill(priorityReason)
+  await page.getByLabel('Project 1 first-action owner').selectOption('unassigned')
+  await page
+    .getByLabel('Project 1 decision question')
+    .fill('Which customer step should we approve?')
+  await page.getByLabel('Project 1 decision option 1').fill('Review customer criteria')
+  await page.getByRole('button', { name: 'Save corrected plan' }).click()
+  await expect(page.getByText('Revision 2')).toBeVisible()
+  await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
+  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await expect(page.getByText('1 project created.')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Today' }).click()
+  const project = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: title }) })
+  await expect(project).toBeVisible()
+  await expect(project.getByText(plan)).toBeVisible()
+  await expect(project.getByText(priorityReason)).toBeVisible()
+  await expect(project.getByText(/confirmed by founder/)).toBeVisible()
+  await expect(project.getByText(/Human owner: Unassigned/)).toBeVisible()
+  await expect(project.getByRole('button', { name: 'Start manual assignment' })).toHaveCount(0)
+  await project.getByRole('button', { name: 'Assign first action to me' }).click()
+  await expect(project.getByRole('button', { name: 'Start manual assignment' })).toBeVisible()
+  await project.getByLabel(`Choose a decision for ${title}`).selectOption('review-goal')
+  await project.getByRole('button', { name: 'Resolve decision' }).click()
+  await expect(project.getByText('Resolved: Review customer criteria.')).toBeVisible()
+  await project.getByRole('button', { name: 'Start manual assignment' }).click()
+  await expect(project.getByText(/inProgress/)).toBeVisible()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+  await expect(page.getByText(plan)).toBeVisible()
+  await expect(page.getByText(priorityReason)).toBeVisible()
+  await expect(project.getByText('Resolved: Review customer criteria.')).toBeVisible()
+})
+
+test('real API and SQL: founder corrects two project plans, starts manual work, and returns to Today', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36)
+  const secondWorkspaceName = `Synthetic second venture ${suffix}`
+  const investorTitle = `Synthetic investor outreach ${suffix}`
+  const operationsTitle = `Synthetic operations venture ${suffix}`
+  const investorPlan = `Review synthetic fundraising criteria ${suffix} and choose five prospects.`
+  const operationsPlan = `Review synthetic operations sites ${suffix} and compare two options.`
+  const manualResult = `Reviewed a synthetic prospect outline ${suffix}.`
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await expect(
+    page.getByRole('heading', { name: 'What are you trying to accomplish?' }),
+  ).toBeVisible()
+
+  // Create the second workspace through the actual UI before mapping projects.
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Workspace & team/ })
+    .click()
+  await page.getByLabel('New organization name').fill(`Synthetic second org ${suffix}`)
+  await page.getByRole('button', { name: 'Create organization', exact: true }).click()
+  const createdOrganization = page.getByRole('option', { name: `Synthetic second org ${suffix}` })
+  await expect(createdOrganization).toBeAttached()
+  const organizationId = await createdOrganization.getAttribute('value')
+  expect(organizationId).toBeTruthy()
+  await expect(page.getByLabel('Organization for new workspace')).toHaveValue(organizationId!)
+  await expect(page.getByRole('button', { name: 'Create workspace & switch' })).toBeEnabled()
+  await page.getByLabel('New workspace name').fill(secondWorkspaceName)
+  await page.getByRole('button', { name: 'Create workspace & switch' }).click()
+  await expect(page.getByLabel('Active workspace')).not.toHaveValue(seedWorkspaceId)
+  const secondWorkspaceId = await page.getByLabel('Active workspace').inputValue()
+
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Chief of Staff/ })
+    .click()
+  await page.getByText('Speak instead of typing').first().click()
+  await page.getByLabel('Or choose a recorded audio file').first().setInputFiles({
+    name: 'synthetic-chief-intake.wav',
+    mimeType: 'audio/wav',
+    buffer: chiefSpeechFixture(),
+  })
+  await page
+    .getByLabel(/I consent to upload this audio to the configured Speech provider/)
+    .first()
+    .check()
+  await page.getByRole('button', { name: 'Transcribe for review' }).first().click()
+  await expect(page.getByLabel('Outcome or challenge')).toHaveValue(
+    'Synthetic fixture only: I believe operational progress begins with small measurable experiments.',
+  )
+  await page
+    .getByLabel('Outcome or challenge')
+    .fill('I have two ventures that need a realistic first-day plan. Ask me what matters most.')
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await expect(page.getByText('Chief of Staff asks')).toBeVisible()
+  const conversationId = await page.getByLabel('Resume a conversation').inputValue()
+  const passageText = `Synthetic private reference ${suffix}.`
+  const sourceText = `${passageText}\nPrivate ending for the conversation only.`
+  await page.getByLabel('Choose a private reference document').setInputFiles({
+    name: `synthetic-chief-reference-${suffix}.txt`,
+    mimeType: 'text/plain',
+    buffer: Buffer.from(sourceText),
+  })
+  await page.getByRole('button', { name: 'Extract and review privately' }).click()
+  await expect(page.locator('.chief-source-detail pre')).toHaveText(sourceText)
+  await page
+    .getByLabel('Add an answer or correction')
+    .fill(`Synthetic fundraising venture ${suffix}\n${operationsTitle}`)
+  await page.getByRole('button', { name: 'Send answer' }).click()
+  await expect(page.getByLabel('Project 1 title')).toHaveValue(
+    `Synthetic fundraising venture ${suffix}`,
+  )
+  await page.getByLabel('Project 1 title').fill(investorTitle)
+  await page.getByLabel('Project 1 first-day plan').fill(investorPlan)
+  await page.getByLabel('Project 2 first-day plan').fill(operationsPlan)
+  await page.getByRole('button', { name: 'Save corrected plan' }).click()
+  await expect(page.getByText('Revision 2')).toBeVisible()
+  await page.getByLabel(`Workspace for ${investorTitle}`).selectOption(seedWorkspaceId)
+  await page.getByLabel(`Workspace for ${operationsTitle}`).selectOption(secondWorkspaceId)
+  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await expect(page.getByText('2 projects created.')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Today' }).click()
+  await expect(page.getByRole('heading', { name: investorTitle })).toBeVisible()
+  await expect(page.getByRole('heading', { name: operationsTitle })).toBeVisible()
+  const firstProject = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: investorTitle }) })
+  const secondProject = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: operationsTitle }) })
+  await expect(firstProject.getByText(investorPlan)).toBeVisible()
+  await expect(secondProject.getByText(operationsPlan)).toBeVisible()
+  await expect(firstProject.getByText(operationsPlan)).toHaveCount(0)
+  await expect(secondProject.getByText(investorPlan)).toHaveCount(0)
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Chief of Staff/ })
+    .click()
+  await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: 'Review text' }).click()
+  await page.getByText('Share an exact passage with a project').click()
+  const selection = page.getByLabel('Select text to share')
+  await selection.focus()
+  await selection.press('Home')
+  await selection.press('Shift+End')
+  await expect(page.locator('.chief-source-detail blockquote')).toHaveText(passageText)
+  await page.getByLabel('Project that may use this passage').selectOption({ label: investorTitle })
+  await page.getByRole('button', { name: 'Share selected passage' }).click()
+  await expect(page.getByText('The exact passage is now available in that project.')).toBeVisible()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  const investorWithPassage = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: investorTitle }) })
+  const operationsWithoutPassage = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: operationsTitle }) })
+  await investorWithPassage.getByText('Selected reference passages').click()
+  await operationsWithoutPassage.getByText('Selected reference passages').click()
+  await expect(investorWithPassage.getByText(passageText)).toBeVisible()
+  await expect(operationsWithoutPassage.getByText(passageText)).toHaveCount(0)
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Chief of Staff/ })
+    .click()
+  await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: 'Review text' }).click()
+  await page.getByRole('button', { name: 'Delete this private source' }).click()
+  await page.getByRole('button', { name: 'Confirm deletion' }).click()
+  await expect(page.locator('.chief-source-detail')).toHaveCount(0)
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  const investorAfterDeletion = page
+    .locator('.chief-project')
+    .filter({ has: page.getByRole('heading', { name: investorTitle }) })
+  await investorAfterDeletion.getByText('Selected reference passages').click()
+  await expect(investorAfterDeletion.getByText(passageText)).toHaveCount(0)
+  await firstProject.getByRole('button', { name: 'Start manual assignment' }).click()
+  await expect(firstProject.getByText(/inProgress/)).toBeVisible()
+  await firstProject.getByLabel('Result for Write and review the first action').fill(manualResult)
+  await firstProject.getByRole('button', { name: 'Complete manual assignment' }).click()
+  await expect(firstProject.getByText(`Result: ${manualResult}`)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Today Your priorities/ })
+    .click()
+  await expect(page.getByRole('heading', { name: investorTitle })).toBeVisible()
+  await expect(page.getByRole('heading', { name: operationsTitle })).toBeVisible()
+  await expect(page.getByText(`Result: ${manualResult}`)).toBeVisible()
+})

@@ -1,5 +1,128 @@
 # Delivery log and release backlog
 
+## Milestone 1 active — Chief of Staff intake and first day, 2026-12-05
+
+- Implemented account-owned text intake before workspace creation, a resumable
+  question/proposal conversation, explicit AI consent, corrected proposals,
+  atomic and idempotent multi-workspace commit, creator project grants, manual
+  first assignments, and a grant-filtered Today view. The frontend now opens on
+  Chief of Staff and retains authorized Communications navigation. Two additive
+  EF migrations create the Chief tables and allow pre-conversation speech audit.
+- Implemented account/conversation-scoped Speech dictation with authorization
+  and CSRF before upload buffering. It returns editable text; only a separate
+  confirmed intake action saves a turn. Speech upload/dispatch/outcome audits
+  contain no transcript or audio. A local synthetic tone exercises this path;
+  live microphone/Azure Speech behavior remains unverified.
+- Implemented private conversation document intake: owner-only upload/list/detail
+  and deletion; bounded UTF-8, DOCX and text-bearing PDF extraction; content-bound
+  upload retries; and an additive SQL migration. Raw files are discarded, and
+  extracted text remains outside planning unless explicitly transferred. Images
+  and scanned PDFs return an explicit 422; the UI gives a manual transcription
+  or OCR-to-TXT path. Built-in OCR and backup erasure remain open.
+- Planner dispatch now commits its audit before the model call and releases SQL
+  locks during the call. A cancelled request can be retried after a two-minute
+  lease; a stale response cannot overwrite a newer attempt.
+- Added opt-in, separate read-only Google Drive, Gmail and Calendar grants.
+  Drive imports an exact selected file; Gmail searches IDs, previews headers,
+  then imports one consented plain-text body without attachments; Calendar
+  returns primary-calendar busy intervals for a requested range. Account-bound
+  one-use PKCE state, protected tokens, disconnect fences, bounded reads, and
+  Worker state cleanup are in place. Dev Bicep injects an optional client ID
+  and Key Vault secret reference; neither is checked in. Live authorization,
+  provider revocation, and hosted deployment remain unrun.
+- Added explicit project passage transfer: the source owner highlights exact
+  text, selects one project from that conversation, and sends a source-hash-
+  bound idempotent request. The API rechecks membership and project manage
+  grant, copies only that substring, and atomically erases dependent project
+  passages when the private source is deleted. This text is project-internal;
+  it does not enter the planner or Communications public drafting path.
+- Verified on the settled connector/passage increment: `./scripts/verify.ps1`
+  passed 164/164 real-SQL API, 60/60 provider, and 101/101 frontend tests,
+  zero-warning build, .NET/frontend format, production frontend build and
+  OpenAPI/generated-client comparison. `./scripts/validate-infra.ps1` compiled
+  dev/prod Bicep. With a separate local Worker, the complete SQL-backed
+  Chromium suite passed 12/12, including one- and two-venture Chief journeys,
+  exact passage transfer/deletion, Capture, Communications, access denials and
+  mobile navigation. This supersedes an earlier 138/140 diagnostic; no hosted
+  pivot deployment or live provider check has run.
+- The first browser launch after connector work stopped on EF
+  `PendingModelChangesWarning`; rebuilding the Application assembly exposed an
+  aligned snapshot. The additive passage migration then applied to the local
+  development DB and the browser rerun passed. `dotnet ef migrations
+  has-pending-model-changes --no-build` returned no changes after the rebuild.
+- Added a corrected first-day plan: candidate due date with suggested versus
+  founder-confirmed basis, priority reason, founder or unassigned first-action
+  owner, and an optional bounded decision with stable option IDs. Commit persists
+  these fields. Today sorts and displays due/priority, lets the founder resolve
+  the exact current decision version, and lets an authorized executor claim an
+  unassigned action before starting it. Direct SQL-backed Chief API tests passed
+  30/30, focused frontend tests 8/8, and the complete local SQL-backed Chromium
+  suite passed 12/12 after scoping one repeated-text assertion to its project.
+  The full repository `./scripts/verify.ps1` passed after stopping the
+  API/Worker that initially locked build output files on Windows: zero-warning
+  solution build, 167/167 real-SQL API tests, 60/60 provider tests, OpenAPI and
+  generated-client match, frontend format/types, 102/102 frontend tests, and
+  production frontend build. `./scripts/validate-infra.ps1` compiled dev/prod
+  Bicep; `git diff --check` passed. The independent Security Reviewer found no
+  remaining P1/P2 in the new claim/decision paths by read-only code review.
+- Still required for M1: explicit selection/consent before Calendar availability or a
+  private passage informs planning, and a destination-specific approved-source
+  action for a founder-entered website URL. An entered URL remains inert until
+  authorized action. Google OAuth setup and live authorization require operator
+  input; failed provider revocation has no durable retry yet.
+- M2–M5 remain open: durable agent/human execution and replanning; three reusable
+  acceptance scenarios; project Communications handoff; and release, migration,
+  retention, delivery, and live integration checks. Do not label the pivot complete
+  from the first-day slice.
+
+
+## Founder AI Team pivot — Milestone 0 complete locally, 2026-12-05
+
+- The 2026-12-05 handoff is the current product direction. The existing app is
+  still executive Communications. Retain/adapt/retire mapping is in
+  `docs/pivot-map.md`; the brief, shared rules, role instructions, and stale
+  README/operations claims have been reconciled. Existing records, routes,
+  resource names, and dev URL are preserved.
+- Product Owner, Architect, Security Reviewer, and Azure/DevOps bounded Codex
+  subagents read the corresponding repository role files and returned read-only
+  assessments. These were Codex delegations, not Copilot named custom-agent
+  calls. Their shared requirement is explicit project/resource authority before
+  new work or tools, while preserving the exact Communications approval path.
+- `git status --short` was clean before edits. The first attempted full verify
+  command with `-CreateLocalDb` failed its documented CI-only instance guard.
+  `./scripts/verify.ps1` against `ERIOS-Development` then passed: restore,
+  .NET format, zero-warning solution build, 137/137 real-SQL API tests,
+  60/60 provider tests, offline OpenAPI comparison, frontend format/type,
+  90/90 frontend tests, production build, and generated-client synchronization.
+- `./scripts/start-local.ps1` booted API and Vite, but the first
+  `./scripts/smoke.ps1` failed at demo login with HTTP 500 because the existing
+  local development DB lacked `EmailVerified` and `OidcIdentityKey`. After
+  stopping only the launcher-owned processes, `start-local.ps1 -Migrate -Seed`
+  applied the explicit local migration and synthetic seed. The rerun of
+  `smoke.ps1` passed all 14 SQL-backed workflow assertions. The first Chromium
+  run passed 9/10; the audio test remained queued because the separate Worker
+  was not started by the API/Vite launcher. With the Worker running, that
+  focused scenario passed, then the full Chromium suite passed 10/10. The
+  launcher and Worker were stopped; ports 5173/5180 have no listener. Existing
+  local records were not bulk-deleted.
+- Azure read-only check: dev Container App latest ready revision
+  `ca-aibrand-swc-api-dev--0000006`, provisioning succeeded. Public
+  `/health/live` and `/api/session` returned 200. The live source commit,
+  authenticated workflow, and pivot are not verified.
+- `git diff --check` passed for the cleanup. Local Bicep compilation passed for
+  the subscription/workload files and dev/prod example parameters. Milestone 0
+  is local-only; the current live source commit and authenticated hosted journey
+  remain unknown.
+- Product Owner acceptance review found stale Copilot guide and operations
+  statements plus an implicit retire/defer choice. Those docs were corrected
+  and the retire/defer condition is now explicit in `docs/pivot-map.md`. These
+  final edits are documentation-only; the application checks above were run on
+  unchanged application code. A final `git diff --check` passed.
+- Next: stabilize the Milestone 1 API/data contract, then implement the text
+  intake to two persisted projects and Today with project authorization. Voice,
+  documents, and read-only connections follow within Milestone 1. No remote
+  deployment or push in this turn.
+
 ## Spoken profile and interview website references — 2026-12-05
 
 - Added consented Speech transcription to profile creation, an admin-scoped

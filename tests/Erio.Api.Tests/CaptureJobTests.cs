@@ -809,6 +809,8 @@ public sealed class CaptureTestOptions
     public Dictionary<string, string?> Configuration { get; } = [];
     public ISpeechTranscriber? Speech { get; set; }
     public IInterviewAssistant? Interview { get; set; }
+    public IChiefPlanner? ChiefPlanner { get; set; }
+    public HttpMessageHandler? GoogleHandler { get; set; }
     public CaptureBodyProbe BodyProbe { get; } = new();
     public static string ProjectRoot
     {
@@ -835,7 +837,11 @@ internal sealed class CaptureBodyProbeFilter(CaptureBodyProbe probe) : IStartupF
     {
         app.Use(async (http, continuation) =>
         {
-            if (http.Request.Method == "POST" && http.Request.Path.Value!.EndsWith("/recordings", StringComparison.Ordinal))
+            if (http.Request.Method == "POST" &&
+                (http.Request.Path.Value!.EndsWith("/recordings", StringComparison.Ordinal) ||
+                 http.Request.Path.StartsWithSegments("/api/chief") &&
+                 (http.Request.Path.Value!.EndsWith("/dictation", StringComparison.Ordinal) ||
+                  http.Request.Path.Value!.EndsWith("/sources", StringComparison.Ordinal))))
                 http.Request.Body = new ProbedReadStream(http.Request.Body, probe);
             await continuation(http);
         });

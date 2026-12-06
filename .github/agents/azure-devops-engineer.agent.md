@@ -13,6 +13,10 @@ Do not delegate, change application contracts/migrations, or edit shared
 configuration without assigned ownership. Raise incompatibilities to Lead
 Developer and stop at the assignment boundary.
 
+The current product is the Founder AI Team. Carry forward existing dev resources,
+names, identities, public URL, and Communications data while adding project,
+worker, connector, and environment requirements in later pivot milestones.
+
 Before provisioning, compare hosting with Architect: App Service versus Azure
 Container Apps for web/API, and Functions versus Container Apps Jobs for scheduled
 or asynchronous work. Compare idle cost, execution model, operational complexity,

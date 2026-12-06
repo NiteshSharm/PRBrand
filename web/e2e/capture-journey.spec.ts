@@ -42,6 +42,10 @@ async function signIn(page: Page, persona: string = ids.owner) {
   await page.getByLabel('Local demo persona').selectOption(persona)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
   await expect(page.getByLabel('Active workspace')).toHaveValue(ids.workspace)
+  await page
+    .getByRole('navigation', { name: 'Workspace sections' })
+    .getByRole('button', { name: /Overview/ })
+    .click()
   await expect(page.getByLabel('Active executive')).toHaveValue(ids.executive)
   const session = await dataOf<SessionDto>(await page.request.get('/api/session'))
   expect(session.demoEnabled).toBe(true)
@@ -50,7 +54,7 @@ async function signIn(page: Page, persona: string = ids.owner) {
 
 async function openCapture(page: Page) {
   await page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Capture/ })
     .click()
   await expect(page.getByRole('heading', { name: 'Make space for your thinking.' })).toBeVisible()
@@ -181,7 +185,7 @@ test('real API: guided private interview saves before advancing, resumes from th
   current = await interviewAction(page, current, 'pause')
   expect(current.status).toBe('paused')
   await page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Overview/ })
     .click()
   await openCapture(page)
@@ -415,7 +419,7 @@ test('real API: mobile keyboard Capture navigation keeps the active workspace an
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page)
   const capture = page
-    .getByRole('navigation', { name: 'Editorial sections' })
+    .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Capture/ })
   await capture.focus()
   await page.keyboard.press('Enter')

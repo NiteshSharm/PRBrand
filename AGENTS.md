@@ -12,9 +12,10 @@
   completed without an actual invocation/result or observed check evidence.
 - Keep the backlog short and current. Record consequential decisions, tradeoffs,
   unresolved assumptions, and verification gaps so a new chat can resume.
-- The full-release brief supersedes the earlier local-only scope. The first
-  runnable slice is a milestone, not completion. Continue through the release
-  backlog unless blocked by activation, a material decision, or external access.
+- The founder AI team pivot in the product brief is the current product direction.
+  The earlier executive branding release remains the Communications capability,
+  with its existing privacy and approval rules. Continue through the pivot
+  milestones; a runnable slice is a milestone, not completion.
 
 ## Implementation discipline
 
@@ -46,10 +47,10 @@
 
 ## Privacy and integrity invariants
 
-- Enforce membership and permissions server-side before evidence retrieval,
-  drafting, approval, or export. Scope resources, retrieval, blobs, jobs, cache
-  keys, and integration credentials to the authenticated workspace and selected
-  executive. A client-supplied identity/workspace identifier alone is not
+- Enforce membership and permissions server-side before project work, tool use,
+  evidence retrieval, drafting, approval, or export. Scope resources, retrieval,
+  blobs, jobs, cache keys, and integration credentials to the authenticated
+  workspace and relevant project or executive. A client-supplied identifier alone is not
   authorization. Audit membership, permissions, clearance, approval, export,
   and integration actions without logging private content.
 - Executive insights and raw transcripts start private. Only an authorized explicit
