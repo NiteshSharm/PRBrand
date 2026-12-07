@@ -29,5 +29,5 @@
   "apiMinReplicas": 1,
   "apiMaxReplicas": 2,
   "workerSchedule": "*/5 * * * *",
-  "curatedHosts": ["www.haritikagroup.com"]
+  "curatedHosts": ["www.haritikagroup.com", "tejomay.haritikagroup.com"]
 }

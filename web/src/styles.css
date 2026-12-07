@@ -625,6 +625,103 @@ summary {
 .chief-layout > .section-block {
   max-width: 980px;
 }
+.chief-stage-nav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0 8px;
+  scroll-margin-top: 110px;
+}
+.chief-first-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  list-style-position: inside;
+  padding: 0;
+  margin: 0 0 24px;
+}
+.chief-first-steps li {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.chief-first-steps li:first-child {
+  border-color: #235d4c;
+  background: #e6eee6;
+}
+.chief-first-steps strong {
+  margin-left: 6px;
+}
+.chief-first-steps span {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chief-stage-nav button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  row-gap: 3px;
+  align-items: baseline;
+  text-align: left;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f7f6f1;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chief-stage-nav button.active {
+  border-color: #235d4c;
+  background: #e6eee6;
+}
+.chief-stage-nav button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.chief-stage-nav button span {
+  grid-row: span 2;
+  color: var(--muted);
+  font-size: 13px;
+}
+.chief-stage-nav button small {
+  grid-column: 2;
+  color: var(--muted);
+}
+.chief-stage-caption {
+  margin: 8px 0 16px;
+  font-weight: 700;
+  color: #235d4c;
+}
+.chief-stage-panel[hidden] {
+  display: none;
+}
+.chief-stage-actions {
+  margin: 18px 0 24px;
+}
+.chief-context-group {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 12px;
+  padding: 14px;
+  background: var(--paper);
+}
+.chief-context-group > summary {
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chief-context-group[open] > summary {
+  margin-bottom: 16px;
+}
+@media (max-width: 700px) {
+  .chief-stage-nav,
+  .chief-first-steps {
+    grid-template-columns: 1fr;
+  }
+}
 .chief-conversations {
   display: grid;
   gap: 7px;

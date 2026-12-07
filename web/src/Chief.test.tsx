@@ -320,6 +320,9 @@ describe('founder first-day journey', () => {
     })
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Resume a conversation'), conversationId)
+    await user.click(screen.getByRole('button', { name: /02 Add context/ }))
+    await user.click(screen.getByText('Google Drive, Gmail, and Calendar'))
+    await user.click(screen.getByText('Websites and private documents'))
     await user.type(
       await screen.findByLabelText('Google Drive file link or ID'),
       `https://drive.google.com/file/d/${fileId}/view`,
@@ -394,6 +397,10 @@ describe('founder first-day journey', () => {
     })
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Resume a conversation'), conversationId)
+    await user.click(screen.getByRole('button', { name: /02 Add context/ }))
+    expect(screen.getByLabelText('Add an answer or correction')).not.toBeVisible()
+    expect(screen.getByText('Step 2 of 3 · Optional context')).toBeVisible()
+    await user.click(screen.getByText('Websites and private documents'))
     const sources = await screen.findByRole('region', { name: 'Private conversation sources' })
     await user.upload(
       screen.getByLabelText('Choose a private reference document'),
@@ -490,6 +497,8 @@ describe('founder first-day journey', () => {
     })
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Resume a conversation'), conversationId)
+    await user.click(screen.getByRole('button', { name: /02 Add context/ }))
+    await user.click(screen.getByText('Websites and private documents'))
     await user.click(await screen.findByRole('button', { name: 'Review text' }))
     await user.click(screen.getByText('Share an exact passage with a project'))
     const selection = await screen.findByLabelText('Select text to share')

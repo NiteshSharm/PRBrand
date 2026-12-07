@@ -16,6 +16,40 @@ const selectedText = 'Approved planning words'
 const startOffset = sourceText.indexOf(selectedText)
 
 describe('selected private planning context', () => {
+  it('explains that a project horizon is not a planning availability window before sending a request', async () => {
+    const user = userEvent.setup({ delay: null })
+    const base = `/api/chief/conversations/${conversationId}/availability-selections`
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === base && request.method === 'GET') return json([])
+      return unexpected(request)
+    })
+    await api.session()
+    render(
+      <ChiefAvailability
+        conversationId={conversationId}
+        conversationVersion={1}
+        revision={0}
+        onPlanningContextChanged={() => {}}
+        onRefreshConversation={() => {}}
+      />,
+    )
+    fireEvent.change(screen.getByLabelText('Founder-stated start'), {
+      target: { value: '2026-12-07T09:00' },
+    })
+    fireEvent.change(screen.getByLabelText('Founder-stated end'), {
+      target: { value: '2027-07-21T09:00' },
+    })
+    await user.click(
+      screen.getByLabelText('I consent to use this founder-stated window in Chief planning.'),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Select founder-stated window for planning' }),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('seven days or less')
+    expect(requests.some((item) => item.method === 'POST')).toBe(false)
+  })
+
   it('selects and revokes only highlighted source words with separate consent and versioned 204 deletion', async () => {
     const user = userEvent.setup({ delay: null })
     const sha256 = 'a'.repeat(64)

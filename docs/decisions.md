@@ -1,5 +1,18 @@
 # Decision log
 
+## D030 - Chief onboarding uses three stages with optional context
+
+Status: implemented locally 2026-12-07; hosted dev browser check pending.
+
+Chief keeps voice/text conversation first, shows external references and
+integrations in an optional second stage, and requires review of the proposed
+plan before project creation. The context stage uses collapsed sections so
+the founder can skip unconfigured Google access and return to the answer.
+Website fetching still requires explicit consent and an approved exact host;
+the dev allowlist now includes the Tejomay subdomain reported by the founder.
+Availability is for a bounded working window of at most seven days; longer
+project deadlines belong in the conversation and the project plan.
+
 ## D029 - Separate read-only Google capabilities for Chief context
 
 Status: implemented and locally verified with synthetic Google responses

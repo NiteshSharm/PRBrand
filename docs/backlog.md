@@ -1,5 +1,29 @@
 # Delivery log and release backlog
 
+## Chief dev onboarding repair — 2026-12-07
+
+- The founder's hosted dev screenshots exposed three avoidable dead ends: the
+  Tejomay subdomain was absent from the approved fetch hosts, a months-long
+  project horizon was entered into a seven-day availability window, and the
+  optional Google connector was shown although its OAuth client is not yet
+  configured. Added the exact Tejomay host to dev deployment parameters,
+  explained and checked the availability limit before API submission, and
+  moved optional sources into a separate Chief onboarding stage with collapsed
+  website/document, availability, and Google sections.
+- Chief now presents Tell Chief, Add context (optional), and Review & start as
+  visible stages. The answer remains the primary action, and a proposal opens
+  the review stage. Focused frontend tests passed 11/11 for stage navigation,
+  existing Chief flows, and long-window rejection; typecheck, Prettier, the
+  production frontend build, Playwright test discovery, and Bicep compilation
+  also passed. A whole-frontend Vitest invocation produced no result after
+  several minutes and was interrupted; it is not counted as passed.
+- The real SQL/Chromium journey remains unrun in this environment: the
+  `ERIOS-Development` LocalDB instance does not exist here, and the local
+  launcher could not read the user's NuGet config from this sandbox. Hosted
+  dev deployment and website fetching must be checked after a user push and
+  pipeline run. Google OAuth still needs the operator setup in `infra/README.md`;
+  it is optional for finishing Chief onboarding.
+
 ## CI LocalDB database creation timeout — 2026-12-06
 
 - GitHub run `47706747799` built successfully with zero warnings, then its

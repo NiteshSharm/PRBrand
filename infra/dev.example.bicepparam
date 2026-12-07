@@ -29,7 +29,7 @@ param createSpeech = false
 
 param modelEndpoint = 'https://ai-foundry-branding.openai.azure.com/'
 param modelDeployment = 'gpt-6.1-sol'
-param curatedHosts = ['www.haritikagroup.com']
+param curatedHosts = ['www.haritikagroup.com', 'tejomay.haritikagroup.com']
 param oidcAuthority = 'https://login.microsoftonline.com/d69cd215-cd24-4c0b-afd3-7f029755b0b9/v2.0'
 param oidcClientId = '6296504f-7dbc-404c-a955-148d4139a040'
 param oidcClientSecretName = 'branding-app-secret'

@@ -157,8 +157,22 @@ export function ChiefAvailability({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!consent) return
-    if (!start || !end || new Date(start) >= new Date(end)) {
+    const startDate = new Date(start)
+    const endDate = new Date(end)
+    if (
+      !start ||
+      !end ||
+      !Number.isFinite(startDate.getTime()) ||
+      !Number.isFinite(endDate.getTime()) ||
+      startDate >= endDate
+    ) {
       setError('Choose an end after the start.')
+      return
+    }
+    if (endDate.getTime() - startDate.getTime() > 7 * 24 * 60 * 60 * 1000) {
+      setError(
+        'Choose a window of seven days or less. Put longer project deadlines in your answer to Chief.',
+      )
       return
     }
     setError('')
@@ -191,8 +205,9 @@ export function ChiefAvailability({
     <section className="section-block stack" aria-label="Planning availability">
       <h2>Availability for Chief planning</h2>
       <p className="subtle">
-        State a window yourself or check Calendar below. A window is private and is used in planning
-        only after you select it with separate consent. It is not a calendar event.
+        Optional: state a time when you are available to work, up to seven days, or check Calendar
+        below. For a project deadline months away, tell Chief in your answer instead. A selected
+        window is private planning context, not a calendar event.
       </p>
       <form className="stack" onSubmit={submit}>
         <label htmlFor="chief-manual-window-start">Founder-stated start</label>
@@ -347,6 +362,10 @@ export function ChiefPage({
   const [mapping, setMapping] = useState<Record<string, string>>({})
   const [commitKey, setCommitKey] = useState(newKey)
   const [created, setCreated] = useState<ChiefProjectDto[] | null>(null)
+  const [activeStage, setActiveStage] = useState<'conversation' | 'context' | 'review'>(
+    'conversation',
+  )
+  const stageNavRef = useRef<HTMLElement>(null)
   const [sourceRevision, setSourceRevision] = useState(0)
   const [googleRevision, setGoogleRevision] = useState(0)
   const [googleDisconnectNotice, setGoogleDisconnectNotice] = useState('')
@@ -381,6 +400,7 @@ export function ChiefPage({
       setConversation(current)
       setDraft(activeProposal(current))
       setCreated(null)
+      setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
     } catch (error) {
       setLoadError(error)
     }
@@ -392,13 +412,14 @@ export function ChiefPage({
     const google = query.get('google')
     if ((google !== 'connected' && google !== 'denied') || !conversationId) return
     window.history.replaceState(window.history.state, '', window.location.pathname)
-    void open(conversationId).then(() =>
+    void open(conversationId).then(() => {
+      setActiveStage('context')
       setGoogleCallbackNotice(
         google === 'denied'
           ? 'Google connection was declined. No new Google access was granted; your conversation is unchanged.'
           : 'Google connection completed. Choose what to read or import below.',
-      ),
-    )
+      )
+    })
   }, [open])
 
   async function refreshConversation() {
@@ -440,6 +461,7 @@ export function ChiefPage({
         setSelectedId(current.id)
         setConversation(current)
         setDraft(activeProposal(current))
+        setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
         reload()
       },
     )
@@ -459,6 +481,7 @@ export function ChiefPage({
       (current) => {
         setConversation(current)
         setDraft(activeProposal(current))
+        setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
         setAcknowledged({})
         setTurnText('')
         setTurnKey(newKey())
@@ -567,14 +590,17 @@ export function ChiefPage({
     conversation?.status === 'planning' &&
     Date.now() - Date.parse(conversation.updatedAt) >= 2 * 60 * 1000,
   )
+  useEffect(() => {
+    if (conversation) stageNavRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [activeStage, conversation?.id])
   return (
     <div className="chief-layout">
       <header className="page-heading">
         <p className="eyebrow">01 / CHIEF OF STAFF</p>
-        <h1>What are you trying to accomplish?</h1>
+        <h1>Start with Chief of Staff</h1>
         <p className="lede">
-          Describe the outcome. We will ask what is missing and propose a plan you can correct
-          before creating projects.
+          Tell Chief what you want to accomplish by speaking or typing. Answer a few follow-up
+          questions, then review the plan before any projects start.
         </p>
       </header>
       {remote.status === 'loading' && <Loading label="Loading your conversations…" />}
@@ -585,7 +611,16 @@ export function ChiefPage({
           <select
             id="chief-conversation-select"
             value={selectedId}
-            onChange={(event) => void open(event.target.value)}
+            onChange={(event) => {
+              if (event.target.value) void open(event.target.value)
+              else {
+                setSelectedId('')
+                setConversation(null)
+                setDraft(null)
+                setCreated(null)
+                setActiveStage('conversation')
+              }
+            }}
           >
             <option value="">Start a new conversation</option>
             {remote.data.map((item) => (
@@ -600,53 +635,70 @@ export function ChiefPage({
         <ErrorNotice error={loadError} retry={() => void refreshConversation()} />
       )}
       {!selectedId && (
-        <form className="chief-start section-block stack" onSubmit={(event) => void start(event)}>
-          <Field
-            label="Outcome or challenge"
-            hint="Include ventures, people, deadlines, commitments, and where you need help. You can add or correct details later."
-          >
-            {(id) => (
-              <textarea
-                id={id}
-                rows={7}
-                value={initialText}
-                onChange={(event) => {
-                  setInitialText(event.target.value)
-                  setStartKey(newKey())
-                }}
-                required
-                maxLength={4000}
-              />
-            )}
-          </Field>
-          <ChiefVoiceInput
-            onTranscript={(text) => {
-              setInitialText((current) => (current ? `${current}\n${text}` : text))
-              setStartKey(newKey())
-            }}
-          />
-          <label className="chief-consent">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(event) => {
-                setConsent(event.target.checked)
+        <>
+          <p className="chief-stage-caption">Step 1 of 3 · Tell Chief your goal</p>
+          <ol className="chief-first-steps" aria-label="What happens next">
+            <li>
+              <strong>Tell Chief</strong>
+              <span>Speak or type your goal and answer follow-ups.</span>
+            </li>
+            <li>
+              <strong>Add context</strong>
+              <span>Optional websites, documents, or availability.</span>
+            </li>
+            <li>
+              <strong>Review &amp; start</strong>
+              <span>Correct the plan, choose workspaces, then create projects.</span>
+            </li>
+          </ol>
+          <form className="chief-start section-block stack" onSubmit={(event) => void start(event)}>
+            <Field
+              label="Outcome or challenge"
+              hint="Include ventures, people, deadlines, commitments, and where you need help. You can add or correct details later."
+            >
+              {(id) => (
+                <textarea
+                  id={id}
+                  rows={7}
+                  value={initialText}
+                  onChange={(event) => {
+                    setInitialText(event.target.value)
+                    setStartKey(newKey())
+                  }}
+                  required
+                  maxLength={4000}
+                />
+              )}
+            </Field>
+            <ChiefVoiceInput
+              onTranscript={(text) => {
+                setInitialText((current) => (current ? `${current}\n${text}` : text))
                 setStartKey(newKey())
               }}
-            />{' '}
-            I agree to send this conversation to the configured AI planning provider. Without
-            consent, my words are saved privately and planning waits.
-          </label>
-          <button className="button primary" disabled={startTask.busy || !initialText.trim()}>
-            {consent ? 'Start with Chief of Staff' : 'Save private conversation'}
-          </button>
-          <TaskFeedback {...startTask} />
-          {Boolean(startTask.error) && (
-            <button type="button" className="button secondary" onClick={reload}>
-              Check saved conversations before retrying
+            />
+            <label className="chief-consent">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(event) => {
+                  setConsent(event.target.checked)
+                  setStartKey(newKey())
+                }}
+              />{' '}
+              I agree to send this conversation to the configured AI planning provider. Without
+              consent, my words are saved privately and planning waits.
+            </label>
+            <button className="button primary" disabled={startTask.busy || !initialText.trim()}>
+              {consent ? 'Start with Chief of Staff' : 'Save private conversation'}
             </button>
-          )}
-        </form>
+            <TaskFeedback {...startTask} />
+            {Boolean(startTask.error) && (
+              <button type="button" className="button secondary" onClick={reload}>
+                Check saved conversations before retrying
+              </button>
+            )}
+          </form>
+        </>
       )}
       {selectedId && !conversation && !loadError && (
         <Loading label="Loading this private conversation…" />
@@ -670,735 +722,863 @@ export function ChiefPage({
               {conversation.planner} · {conversation.promptVersion}
             </span>
           </div>
-          <section aria-label="Conversation" className="chief-turns section-block">
-            <h2>Conversation</h2>
-            <ol>
-              {conversation.turns.map((turn) => (
-                <li key={turn.id}>
-                  <strong>{turn.role === 'user' ? 'You' : 'Chief of Staff'}</strong>
-                  <p>{turn.text}</p>
-                </li>
-              ))}
-            </ol>
-            {conversation.question && (
-              <Notice>
-                <strong>Chief of Staff asks</strong>
-                <p>{conversation.question}</p>
-              </Notice>
-            )}
-          </section>
-          <ChiefSources
-            key={`${conversation.id}-${sourceRevision}`}
-            conversationId={conversation.id}
-            conversationVersion={conversation.version}
-            suggestedUrls={referencedWebsites(conversation.turns)}
-            onPlanningContextChanged={() => void syncPlanningContext()}
-            onRefreshConversation={() => void syncPlanningContext()}
-          />
-          {Boolean(contextError) && (
-            <ErrorNotice error={contextError} retry={() => void syncPlanningContext()} />
-          )}
-          <ChiefAvailability
-            conversationId={conversation.id}
-            conversationVersion={conversation.version}
-            revision={availabilityRevision}
-            onPlanningContextChanged={() => void syncPlanningContext()}
-            onRefreshConversation={() => void syncPlanningContext()}
-          />
-          {googleDisconnectNotice && <Notice>{googleDisconnectNotice}</Notice>}
-          <ChiefGoogleDrive
-            key={`drive-${conversation.id}-${googleRevision}`}
-            conversationId={conversation.id}
-            onImported={() => setSourceRevision((current) => current + 1)}
-            onDisconnected={() => {
-              setGoogleDisconnectNotice(
-                'All Google access was disconnected. Imported private sources remain until you delete them.',
-              )
-              setGoogleRevision((current) => current + 1)
-            }}
-          />
-          <ChiefGoogleContext
-            key={`context-${conversation.id}-${googleRevision}`}
-            conversationId={conversation.id}
-            onImported={() => setSourceRevision((current) => current + 1)}
-            conversationVersion={conversation.version}
-            onAvailabilitySelected={() => {
-              setAvailabilityRevision((current) => current + 1)
-              void syncPlanningContext()
-            }}
-            onRefreshConversation={() => void syncPlanningContext()}
-            onDisconnected={() => {
-              setGoogleDisconnectNotice(
-                'All Google access was disconnected. Imported private sources remain until you delete them.',
-              )
-              setGoogleRevision((current) => current + 1)
-            }}
-          />
-          {conversation.status === 'planning' && (
-            <section className="section-block stack">
-              <Notice>
-                Planning is in progress. Your words are saved. Reload the status; if planning was
-                interrupted, you can retry after two minutes.
-              </Notice>
-              <div className="actions">
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => void refreshConversation()}
-                >
-                  Reload planning status
-                </button>
-                {interruptedPlanning && (
-                  <button
-                    type="button"
-                    className="button secondary"
-                    disabled={planTask.busy}
-                    onClick={() =>
-                      void planTask.run(
-                        () => api.retryChiefPlan(conversation.id, { aiProcessingConsent: true }),
-                        (current) => {
-                          setConversation(current)
-                          setDraft(activeProposal(current))
-                        },
-                      )
-                    }
-                  >
-                    Retry interrupted planning
-                  </button>
-                )}
-              </div>
-              <TaskFeedback {...planTask} />
-            </section>
-          )}
-          {(conversation.status === 'plannerFailed' ||
-            conversation.status === 'consentRequired') && (
-            <section className="section-block stack">
-              <Notice tone="warning">
-                Your conversation is saved, but planning did not finish. You can retry without
-                retyping your answer.
-              </Notice>
-              {conversation.status === 'consentRequired' && (
-                <label className="chief-consent">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(event) => setConsent(event.target.checked)}
-                  />{' '}
-                  I agree to send this conversation to the configured AI planning provider.
-                </label>
+          <nav ref={stageNavRef} className="chief-stage-nav" aria-label="Chief onboarding steps">
+            <button
+              type="button"
+              className={activeStage === 'conversation' ? 'active' : ''}
+              aria-current={activeStage === 'conversation' ? 'step' : undefined}
+              onClick={() => setActiveStage('conversation')}
+            >
+              <span>01</span>
+              <strong>Tell Chief</strong>
+              <small>Goal and follow-ups</small>
+            </button>
+            <button
+              type="button"
+              className={activeStage === 'context' ? 'active' : ''}
+              aria-current={activeStage === 'context' ? 'step' : undefined}
+              onClick={() => setActiveStage('context')}
+            >
+              <span>02</span>
+              <strong>Add context</strong>
+              <small>Optional sources</small>
+            </button>
+            <button
+              type="button"
+              className={activeStage === 'review' ? 'active' : ''}
+              aria-current={activeStage === 'review' ? 'step' : undefined}
+              disabled={!draft || (conversation.status !== 'proposed' && !created)}
+              onClick={() => setActiveStage('review')}
+            >
+              <span>03</span>
+              <strong>Review &amp; start</strong>
+              <small>
+                {created
+                  ? 'Projects created'
+                  : draft && conversation.status === 'proposed'
+                    ? 'Plan ready'
+                    : 'After Chief proposes a plan'}
+              </small>
+            </button>
+          </nav>
+          <p className="chief-stage-caption" aria-live="polite">
+            Step {activeStage === 'conversation' ? '1' : activeStage === 'context' ? '2' : '3'} of 3
+            ·{' '}
+            {activeStage === 'conversation'
+              ? 'Tell Chief your goal'
+              : activeStage === 'context'
+                ? 'Optional context'
+                : 'Review before creating projects'}
+          </p>
+          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
+            <section aria-label="Conversation" className="chief-turns section-block">
+              <h2>Conversation</h2>
+              <ol>
+                {conversation.turns.map((turn) => (
+                  <li key={turn.id}>
+                    <strong>{turn.role === 'user' ? 'You' : 'Chief of Staff'}</strong>
+                    <p>{turn.text}</p>
+                  </li>
+                ))}
+              </ol>
+              {conversation.question && (
+                <Notice>
+                  <strong>Chief of Staff asks</strong>
+                  <p>{conversation.question}</p>
+                </Notice>
               )}
+            </section>
+            <div className="actions chief-stage-actions">
               <button
                 type="button"
                 className="button secondary"
-                disabled={planTask.busy || (conversation.status === 'consentRequired' && !consent)}
-                onClick={() =>
-                  void planTask.run(
-                    () => api.retryChiefPlan(conversation.id, { aiProcessingConsent: true }),
-                    (current) => {
-                      setConversation(current)
-                      setDraft(activeProposal(current))
-                    },
-                  )
-                }
+                onClick={() => setActiveStage('context')}
               >
-                Retry planning
+                Add optional context
               </button>
-              <TaskFeedback {...planTask} />
-              {Boolean(planTask.error) && (
+              {draft && conversation.status === 'proposed' && (
                 <button
                   type="button"
                   className="button secondary"
-                  onClick={() => void refreshConversation()}
+                  onClick={() => setActiveStage('review')}
                 >
-                  Reload saved conversation
+                  Review proposed plan
                 </button>
               )}
-            </section>
-          )}
-          {(conversation.status === 'question' || conversation.status === 'proposed') && (
-            <form className="section-block stack" onSubmit={(event) => void sendTurn(event)}>
-              <Field
-                label="Add an answer or correction"
-                hint="Earlier turns stay in the record. A website URL is a reference in your answer; it is not fetched here."
-              >
-                {(id) => (
-                  <textarea
-                    id={id}
-                    rows={4}
-                    value={turnText}
-                    onChange={(event) => {
-                      setTurnText(event.target.value)
-                      setTurnKey(newKey())
-                    }}
-                    required
-                    maxLength={4000}
-                  />
-                )}
-              </Field>
-              <ChiefVoiceInput
+            </div>
+          </div>
+          <div className="chief-stage-panel" hidden={activeStage !== 'context'}>
+            <div className="section-block stack chief-stage-intro">
+              <h2>Add context if it helps</h2>
+              <p>
+                Websites, private files, short availability windows, and connected accounts are
+                optional. Review and select only the exact information Chief should use. You can
+                finish without these.
+              </p>
+            </div>
+            <details className="chief-context-group">
+              <summary>Websites and private documents</summary>
+              <ChiefSources
+                key={`${conversation.id}-${sourceRevision}`}
                 conversationId={conversation.id}
-                onTranscript={(text) => {
-                  setTurnText((current) => (current ? `${current}\n${text}` : text))
-                  setTurnKey(newKey())
+                conversationVersion={conversation.version}
+                suggestedUrls={referencedWebsites(conversation.turns)}
+                onPlanningContextChanged={() => void syncPlanningContext()}
+                onRefreshConversation={() => void syncPlanningContext()}
+              />
+              {Boolean(contextError) && (
+                <ErrorNotice error={contextError} retry={() => void syncPlanningContext()} />
+              )}
+            </details>
+            <details className="chief-context-group">
+              <summary>Availability for planning</summary>
+              <ChiefAvailability
+                conversationId={conversation.id}
+                conversationVersion={conversation.version}
+                revision={availabilityRevision}
+                onPlanningContextChanged={() => void syncPlanningContext()}
+                onRefreshConversation={() => void syncPlanningContext()}
+              />
+            </details>
+            <details className="chief-context-group">
+              <summary>Google Drive, Gmail, and Calendar</summary>
+              <p className="subtle">
+                Google connections require separate operator setup in this dev environment. If they
+                are not configured, skip this section; your conversation and plan can still be
+                completed.
+              </p>
+              {googleDisconnectNotice && <Notice>{googleDisconnectNotice}</Notice>}
+              <ChiefGoogleDrive
+                key={`drive-${conversation.id}-${googleRevision}`}
+                conversationId={conversation.id}
+                onImported={() => setSourceRevision((current) => current + 1)}
+                onDisconnected={() => {
+                  setGoogleDisconnectNotice(
+                    'All Google access was disconnected. Imported private sources remain until you delete them.',
+                  )
+                  setGoogleRevision((current) => current + 1)
                 }}
               />
-              <div className="actions">
-                <button className="button primary" disabled={turnTask.busy || !turnText.trim()}>
-                  Send answer
+            </details>
+            <ChiefGoogleContext
+              key={`context-${conversation.id}-${googleRevision}`}
+              conversationId={conversation.id}
+              onImported={() => setSourceRevision((current) => current + 1)}
+              conversationVersion={conversation.version}
+              onAvailabilitySelected={() => {
+                setAvailabilityRevision((current) => current + 1)
+                void syncPlanningContext()
+              }}
+              onRefreshConversation={() => void syncPlanningContext()}
+              onDisconnected={() => {
+                setGoogleDisconnectNotice(
+                  'All Google access was disconnected. Imported private sources remain until you delete them.',
+                )
+                setGoogleRevision((current) => current + 1)
+              }}
+            />
+            <div className="actions chief-stage-actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setActiveStage('conversation')}
+              >
+                Back to conversation
+              </button>
+              {draft && conversation.status === 'proposed' && (
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => setActiveStage('review')}
+                >
+                  Continue to plan review
                 </button>
+              )}
+            </div>
+          </div>
+          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
+            {conversation.status === 'planning' && (
+              <section className="section-block stack">
+                <Notice>
+                  Planning is in progress. Your words are saved. Reload the status; if planning was
+                  interrupted, you can retry after two minutes.
+                </Notice>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => void refreshConversation()}
+                  >
+                    Reload planning status
+                  </button>
+                  {interruptedPlanning && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={planTask.busy}
+                      onClick={() =>
+                        void planTask.run(
+                          () => api.retryChiefPlan(conversation.id, { aiProcessingConsent: true }),
+                          (current) => {
+                            setConversation(current)
+                            setDraft(activeProposal(current))
+                            setActiveStage(
+                              current.status === 'proposed' ? 'review' : 'conversation',
+                            )
+                          },
+                        )
+                      }
+                    >
+                      Retry interrupted planning
+                    </button>
+                  )}
+                </div>
+                <TaskFeedback {...planTask} />
+              </section>
+            )}
+            {(conversation.status === 'plannerFailed' ||
+              conversation.status === 'consentRequired') && (
+              <section className="section-block stack">
+                <Notice tone="warning">
+                  Your conversation is saved, but planning did not finish. You can retry without
+                  retyping your answer.
+                </Notice>
+                {conversation.status === 'consentRequired' && (
+                  <label className="chief-consent">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(event) => setConsent(event.target.checked)}
+                    />{' '}
+                    I agree to send this conversation to the configured AI planning provider.
+                  </label>
+                )}
                 <button
                   type="button"
                   className="button secondary"
-                  onClick={() => void refreshConversation()}
+                  disabled={
+                    planTask.busy || (conversation.status === 'consentRequired' && !consent)
+                  }
+                  onClick={() =>
+                    void planTask.run(
+                      () => api.retryChiefPlan(conversation.id, { aiProcessingConsent: true }),
+                      (current) => {
+                        setConversation(current)
+                        setDraft(activeProposal(current))
+                        setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
+                      },
+                    )
+                  }
                 >
-                  Reload server state
+                  Retry planning
                 </button>
-              </div>
-              <TaskFeedback {...turnTask} />
-              {Boolean(turnTask.error) && (
-                <p className="subtle">
-                  Your answer may have been saved even if planning failed. Reload server state
-                  before sending it again.
-                </p>
-              )}
-            </form>
-          )}
-          {draft && (
-            <form
-              className="section-block stack chief-proposal"
-              onSubmit={(event) => void saveCorrection(event)}
-            >
-              <div className="section-topline">
-                <h2>Proposed first-day plan</h2>
-                <span>Revision {conversation.proposal?.revision ?? draft.revision}</span>
-              </div>
-              <Notice tone="warning">
-                This is a proposal. No project or assignment starts until you choose workspaces and
-                confirm below.
-              </Notice>
-              {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) && (
-                <Notice>
-                  This proposal used {manifestPassageIds.length} selected private passage
-                  {manifestPassageIds.length === 1 ? '' : 's'} and {manifestAvailabilityIds.length}{' '}
-                  selected availability window{manifestAvailabilityIds.length === 1 ? '' : 's'}.
-                  Review each destination before creating projects.
-                </Notice>
-              )}
-              <Field label="First-day plan">
-                {(id) => (
-                  <textarea
-                    id={id}
-                    rows={5}
-                    value={draft.firstDayPlan}
-                    onChange={(event) => setDraft({ ...draft, firstDayPlan: event.target.value })}
-                    maxLength={3000}
-                  />
+                <TaskFeedback {...planTask} />
+                {Boolean(planTask.error) && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => void refreshConversation()}
+                  >
+                    Reload saved conversation
+                  </button>
                 )}
-              </Field>
-              {draft.candidates.map((candidate, index) => (
-                <fieldset className="chief-candidate" key={candidate.id}>
-                  <legend>Proposed project {index + 1}</legend>
-                  <Field label={`Project ${index + 1} title`}>
-                    {(id) => (
-                      <input
-                        id={id}
-                        value={candidate.title}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { title: event.target.value })
-                        }
-                        required
-                        maxLength={200}
-                      />
-                    )}
-                  </Field>
-                  <Field label={`Project ${index + 1} goal`}>
-                    {(id) => (
-                      <textarea
-                        id={id}
-                        rows={2}
-                        value={candidate.goal}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { goal: event.target.value })
-                        }
-                        required
-                        maxLength={1000}
-                      />
-                    )}
-                  </Field>
-                  <Field label={`Project ${index + 1} outcome`}>
-                    {(id) => (
-                      <textarea
-                        id={id}
-                        rows={2}
-                        value={candidate.outcome}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { outcome: event.target.value })
-                        }
-                        required
-                        maxLength={1000}
-                      />
-                    )}
-                  </Field>
-                  <Field
-                    label={`Project ${index + 1} first-day plan`}
-                    hint="Only this project's plan will be visible to its workspace and project members."
+              </section>
+            )}
+            {(conversation.status === 'question' || conversation.status === 'proposed') && (
+              <form className="section-block stack" onSubmit={(event) => void sendTurn(event)}>
+                <Field
+                  label="Add an answer or correction"
+                  hint="Earlier turns stay in the record. A website URL is a reference in your answer; it is not fetched here."
+                >
+                  {(id) => (
+                    <textarea
+                      id={id}
+                      rows={4}
+                      value={turnText}
+                      onChange={(event) => {
+                        setTurnText(event.target.value)
+                        setTurnKey(newKey())
+                      }}
+                      required
+                      maxLength={4000}
+                    />
+                  )}
+                </Field>
+                <ChiefVoiceInput
+                  conversationId={conversation.id}
+                  onTranscript={(text) => {
+                    setTurnText((current) => (current ? `${current}\n${text}` : text))
+                    setTurnKey(newKey())
+                  }}
+                />
+                <div className="actions">
+                  <button className="button primary" disabled={turnTask.busy || !turnText.trim()}>
+                    Send answer
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => void refreshConversation()}
                   >
-                    {(id) => (
-                      <textarea
-                        id={id}
-                        rows={3}
-                        value={candidate.firstDayPlan}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { firstDayPlan: event.target.value })
-                        }
-                        required
-                        maxLength={3000}
-                      />
-                    )}
-                  </Field>
-                  <Field
-                    label={`Project ${index + 1} due date`}
-                    hint="A Chief suggestion is not a confirmed deadline. Editing the date confirms it as your choice."
-                  >
-                    {(id) => (
-                      <input
-                        id={id}
-                        type="datetime-local"
-                        value={localDateTime(candidate.dueAtUtc)}
-                        onChange={(event) =>
-                          candidateChange(
-                            candidate.id,
-                            event.target.value
-                              ? {
-                                  dueAtUtc: new Date(event.target.value).toISOString(),
-                                  dueBasis: 'founderConfirmed',
-                                }
-                              : { dueAtUtc: null, dueBasis: 'unset' },
-                          )
-                        }
-                      />
-                    )}
-                  </Field>
-                  <p className="field-hint">
-                    Due date basis:{' '}
-                    {candidate.dueBasis === 'suggested'
-                      ? 'Chief suggestion, not yet confirmed'
-                      : candidate.dueBasis === 'founderConfirmed'
-                        ? 'Confirmed by you'
-                        : 'No due date set'}
+                    Reload server state
+                  </button>
+                </div>
+                <TaskFeedback {...turnTask} />
+                {Boolean(turnTask.error) && (
+                  <p className="subtle">
+                    Your answer may have been saved even if planning failed. Reload server state
+                    before sending it again.
                   </p>
-                  {candidate.dueBasis === 'suggested' && candidate.dueAtUtc && (
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() =>
-                        candidateChange(candidate.id, { dueBasis: 'founderConfirmed' })
-                      }
-                    >
-                      Confirm project {index + 1} suggested due date
-                    </button>
+                )}
+              </form>
+            )}
+          </div>
+          <div className="chief-stage-panel" hidden={activeStage !== 'review'}>
+            {draft && (
+              <form
+                className="section-block stack chief-proposal"
+                onSubmit={(event) => void saveCorrection(event)}
+              >
+                <div className="section-topline">
+                  <h2>Proposed first-day plan</h2>
+                  <span>Revision {conversation.proposal?.revision ?? draft.revision}</span>
+                </div>
+                <Notice tone="warning">
+                  This is a proposal. No project or assignment starts until you choose workspaces
+                  and confirm below.
+                </Notice>
+                {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) && (
+                  <Notice>
+                    This proposal used {manifestPassageIds.length} selected private passage
+                    {manifestPassageIds.length === 1 ? '' : 's'} and{' '}
+                    {manifestAvailabilityIds.length} selected availability window
+                    {manifestAvailabilityIds.length === 1 ? '' : 's'}. Review each destination
+                    before creating projects.
+                  </Notice>
+                )}
+                <Field label="First-day plan">
+                  {(id) => (
+                    <textarea
+                      id={id}
+                      rows={5}
+                      value={draft.firstDayPlan}
+                      onChange={(event) => setDraft({ ...draft, firstDayPlan: event.target.value })}
+                      maxLength={3000}
+                    />
                   )}
-                  {candidate.dueAtUtc && (
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() =>
-                        candidateChange(candidate.id, { dueAtUtc: null, dueBasis: 'unset' })
-                      }
+                </Field>
+                {draft.candidates.map((candidate, index) => (
+                  <fieldset className="chief-candidate" key={candidate.id}>
+                    <legend>Proposed project {index + 1}</legend>
+                    <Field label={`Project ${index + 1} title`}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          value={candidate.title}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { title: event.target.value })
+                          }
+                          required
+                          maxLength={200}
+                        />
+                      )}
+                    </Field>
+                    <Field label={`Project ${index + 1} goal`}>
+                      {(id) => (
+                        <textarea
+                          id={id}
+                          rows={2}
+                          value={candidate.goal}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { goal: event.target.value })
+                          }
+                          required
+                          maxLength={1000}
+                        />
+                      )}
+                    </Field>
+                    <Field label={`Project ${index + 1} outcome`}>
+                      {(id) => (
+                        <textarea
+                          id={id}
+                          rows={2}
+                          value={candidate.outcome}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { outcome: event.target.value })
+                          }
+                          required
+                          maxLength={1000}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      label={`Project ${index + 1} first-day plan`}
+                      hint="Only this project's plan will be visible to its workspace and project members."
                     >
-                      Clear project {index + 1} due date
-                    </button>
-                  )}
-                  <Field label={`Project ${index + 1} priority reason`}>
-                    {(id) => (
-                      <textarea
-                        id={id}
-                        rows={2}
-                        value={candidate.priorityReason ?? ''}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { priorityReason: event.target.value })
-                        }
-                        maxLength={300}
-                        placeholder="Why this work deserves attention now"
-                      />
-                    )}
-                  </Field>
-                  <Field label={`Project ${index + 1} first human assignment`}>
-                    {(id) => (
-                      <input
-                        id={id}
-                        value={candidate.firstAssignment}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { firstAssignment: event.target.value })
-                        }
-                        required
-                        maxLength={200}
-                      />
-                    )}
-                  </Field>
-                  <Field
-                    label={`Project ${index + 1} first-action owner`}
-                    hint="Unassigned work cannot be started until an owner is set."
-                  >
-                    {(id) => (
-                      <select
-                        id={id}
-                        value={candidate.firstActionOwner ?? 'founder'}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, { firstActionOwner: event.target.value })
+                      {(id) => (
+                        <textarea
+                          id={id}
+                          rows={3}
+                          value={candidate.firstDayPlan}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { firstDayPlan: event.target.value })
+                          }
+                          required
+                          maxLength={3000}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      label={`Project ${index + 1} due date`}
+                      hint="A Chief suggestion is not a confirmed deadline. Editing the date confirms it as your choice."
+                    >
+                      {(id) => (
+                        <input
+                          id={id}
+                          type="datetime-local"
+                          value={localDateTime(candidate.dueAtUtc)}
+                          onChange={(event) =>
+                            candidateChange(
+                              candidate.id,
+                              event.target.value
+                                ? {
+                                    dueAtUtc: new Date(event.target.value).toISOString(),
+                                    dueBasis: 'founderConfirmed',
+                                  }
+                                : { dueAtUtc: null, dueBasis: 'unset' },
+                            )
+                          }
+                        />
+                      )}
+                    </Field>
+                    <p className="field-hint">
+                      Due date basis:{' '}
+                      {candidate.dueBasis === 'suggested'
+                        ? 'Chief suggestion, not yet confirmed'
+                        : candidate.dueBasis === 'founderConfirmed'
+                          ? 'Confirmed by you'
+                          : 'No due date set'}
+                    </p>
+                    {candidate.dueBasis === 'suggested' && candidate.dueAtUtc && (
+                      <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() =>
+                          candidateChange(candidate.id, { dueBasis: 'founderConfirmed' })
                         }
                       >
-                        <option value="founder">Me</option>
-                        <option value="unassigned">Unassigned</option>
-                      </select>
+                        Confirm project {index + 1} suggested due date
+                      </button>
                     )}
-                  </Field>
-                  <Field label={`Project ${index + 1} assignment result`}>
-                    {(id) => (
-                      <input
-                        id={id}
-                        value={candidate.firstAssignmentOutcome}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, {
-                            firstAssignmentOutcome: event.target.value,
-                          })
+                    {candidate.dueAtUtc && (
+                      <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() =>
+                          candidateChange(candidate.id, { dueAtUtc: null, dueBasis: 'unset' })
                         }
-                        required
-                        maxLength={1000}
-                      />
+                      >
+                        Clear project {index + 1} due date
+                      </button>
                     )}
-                  </Field>
-                  <Field label={`Project ${index + 1} time limit in minutes`}>
-                    {(id) => (
-                      <input
-                        id={id}
-                        type="number"
-                        min="5"
-                        max="480"
-                        value={candidate.timeLimitMinutes}
-                        onChange={(event) =>
-                          candidateChange(candidate.id, {
-                            timeLimitMinutes: Number(event.target.value),
-                          })
-                        }
-                        required
-                      />
-                    )}
-                  </Field>
-                  {candidate.decision ? (
-                    <div className="stack">
-                      <Field label={`Project ${index + 1} decision question`}>
-                        {(id) => (
-                          <input
-                            id={id}
-                            value={candidate.decision?.question ?? ''}
-                            onChange={(event) =>
-                              candidateChange(candidate.id, {
-                                decision: {
-                                  ...candidate.decision!,
-                                  question: event.target.value,
-                                },
-                              })
-                            }
-                            required
-                            maxLength={300}
-                          />
-                        )}
-                      </Field>
-                      {candidate.decision.options.map((option, optionIndex) => (
-                        <div className="actions" key={option.id}>
-                          <Field label={`Project ${index + 1} decision option ${optionIndex + 1}`}>
-                            {(id) => (
-                              <input
-                                id={id}
-                                value={option.label}
-                                onChange={(event) =>
+                    <Field label={`Project ${index + 1} priority reason`}>
+                      {(id) => (
+                        <textarea
+                          id={id}
+                          rows={2}
+                          value={candidate.priorityReason ?? ''}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { priorityReason: event.target.value })
+                          }
+                          maxLength={300}
+                          placeholder="Why this work deserves attention now"
+                        />
+                      )}
+                    </Field>
+                    <Field label={`Project ${index + 1} first human assignment`}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          value={candidate.firstAssignment}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { firstAssignment: event.target.value })
+                          }
+                          required
+                          maxLength={200}
+                        />
+                      )}
+                    </Field>
+                    <Field
+                      label={`Project ${index + 1} first-action owner`}
+                      hint="Unassigned work cannot be started until an owner is set."
+                    >
+                      {(id) => (
+                        <select
+                          id={id}
+                          value={candidate.firstActionOwner ?? 'founder'}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, { firstActionOwner: event.target.value })
+                          }
+                        >
+                          <option value="founder">Me</option>
+                          <option value="unassigned">Unassigned</option>
+                        </select>
+                      )}
+                    </Field>
+                    <Field label={`Project ${index + 1} assignment result`}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          value={candidate.firstAssignmentOutcome}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, {
+                              firstAssignmentOutcome: event.target.value,
+                            })
+                          }
+                          required
+                          maxLength={1000}
+                        />
+                      )}
+                    </Field>
+                    <Field label={`Project ${index + 1} time limit in minutes`}>
+                      {(id) => (
+                        <input
+                          id={id}
+                          type="number"
+                          min="5"
+                          max="480"
+                          value={candidate.timeLimitMinutes}
+                          onChange={(event) =>
+                            candidateChange(candidate.id, {
+                              timeLimitMinutes: Number(event.target.value),
+                            })
+                          }
+                          required
+                        />
+                      )}
+                    </Field>
+                    {candidate.decision ? (
+                      <div className="stack">
+                        <Field label={`Project ${index + 1} decision question`}>
+                          {(id) => (
+                            <input
+                              id={id}
+                              value={candidate.decision?.question ?? ''}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  decision: {
+                                    ...candidate.decision!,
+                                    question: event.target.value,
+                                  },
+                                })
+                              }
+                              required
+                              maxLength={300}
+                            />
+                          )}
+                        </Field>
+                        {candidate.decision.options.map((option, optionIndex) => (
+                          <div className="actions" key={option.id}>
+                            <Field
+                              label={`Project ${index + 1} decision option ${optionIndex + 1}`}
+                            >
+                              {(id) => (
+                                <input
+                                  id={id}
+                                  value={option.label}
+                                  onChange={(event) =>
+                                    candidateChange(candidate.id, {
+                                      decision: {
+                                        ...candidate.decision!,
+                                        options: candidate.decision!.options.map((item) =>
+                                          item.id === option.id
+                                            ? { ...item, label: event.target.value }
+                                            : item,
+                                        ),
+                                      },
+                                    })
+                                  }
+                                  required
+                                  maxLength={120}
+                                />
+                              )}
+                            </Field>
+                            {(candidate.decision?.options.length ?? 0) > 2 && (
+                              <button
+                                type="button"
+                                className="button secondary"
+                                onClick={() =>
                                   candidateChange(candidate.id, {
                                     decision: {
                                       ...candidate.decision!,
-                                      options: candidate.decision!.options.map((item) =>
-                                        item.id === option.id
-                                          ? { ...item, label: event.target.value }
-                                          : item,
+                                      options: candidate.decision!.options.filter(
+                                        (item) => item.id !== option.id,
                                       ),
                                     },
                                   })
                                 }
-                                required
-                                maxLength={120}
-                              />
+                              >
+                                Remove option {optionIndex + 1}
+                              </button>
                             )}
-                          </Field>
-                          {(candidate.decision?.options.length ?? 0) > 2 && (
-                            <button
-                              type="button"
-                              className="button secondary"
-                              onClick={() =>
-                                candidateChange(candidate.id, {
-                                  decision: {
-                                    ...candidate.decision!,
-                                    options: candidate.decision!.options.filter(
-                                      (item) => item.id !== option.id,
-                                    ),
-                                  },
-                                })
-                              }
-                            >
-                              Remove option {optionIndex + 1}
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                      {candidate.decision.options.length < 4 && (
+                          </div>
+                        ))}
+                        {candidate.decision.options.length < 4 && (
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() =>
+                              candidateChange(candidate.id, {
+                                decision: {
+                                  ...candidate.decision!,
+                                  options: [...candidate.decision!.options, newDecisionOption()],
+                                },
+                              })
+                            }
+                          >
+                            Add project {index + 1} decision option
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="button secondary"
-                          onClick={() =>
-                            candidateChange(candidate.id, {
-                              decision: {
-                                ...candidate.decision!,
-                                options: [...candidate.decision!.options, newDecisionOption()],
-                              },
-                            })
-                          }
+                          onClick={() => candidateChange(candidate.id, { decision: null })}
                         >
-                          Add project {index + 1} decision option
+                          Remove project {index + 1} decision
                         </button>
-                      )}
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         className="button secondary"
-                        onClick={() => candidateChange(candidate.id, { decision: null })}
+                        onClick={() =>
+                          candidateChange(candidate.id, {
+                            decision: {
+                              question: '',
+                              options: [newDecisionOption(), newDecisionOption()],
+                            } satisfies ChiefDecisionSuggestionDto,
+                          })
+                        }
                       >
-                        Remove project {index + 1} decision
+                        Add project {index + 1} decision
                       </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className="button secondary"
-                      onClick={() =>
-                        candidateChange(candidate.id, {
-                          decision: {
-                            question: '',
-                            options: [newDecisionOption(), newDecisionOption()],
-                          } satisfies ChiefDecisionSuggestionDto,
-                        })
-                      }
-                    >
-                      Add project {index + 1} decision
-                    </button>
-                  )}
-                  <details>
-                    <summary>What the plan used</summary>
-                    <ul>
-                      {candidate.context.map((item, contextIndex) => (
-                        <li key={`${candidate.id}-${contextIndex}`}>
-                          <strong>
-                            {item.provenance === 'selectedSource'
-                              ? planningPassages.status === 'ready' &&
-                                planningPassages.data.some(
-                                  (passage) =>
-                                    passage.id === item.planningPassageId &&
-                                    passage.sourceOrigin === 'website',
-                                )
-                                ? 'Selected website excerpt · external claims need review'
-                                : 'Selected private passage'
-                              : item.provenance}
-                          </strong>{' '}
-                          · {item.text}{' '}
-                          {item.userTurnNumber && <small>(your turn {item.userTurnNumber})</small>}
-                          {item.planningPassageId && (
-                            <small>(passage {item.planningPassageId})</small>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </fieldset>
-              ))}
-              <button
-                className="button secondary"
-                disabled={
-                  !proposalDirty || correctionTask.busy || conversation.status === 'committed'
-                }
-              >
-                Save corrected plan
-              </button>
-              <TaskFeedback {...correctionTask} />
-            </form>
-          )}
-          {draft && conversation.proposal && conversation.status === 'proposed' && (
-            <section className="section-block stack">
-              <h2>Choose where each project belongs</h2>
-              {workspaces.length === 0 && (
-                <Empty title="Create a workspace to start projects">
-                  Your conversation is saved. Create an organization and workspace, then return here
-                  to continue.
-                </Empty>
-              )}
-              {workspaces.length === 0 && (
-                <button type="button" className="button secondary" onClick={onManageWorkspaces}>
-                  Create or join a workspace
-                </button>
-              )}
-              {workspaces.length > 0 && adminWorkspaces.length === 0 && (
-                <Notice tone="warning">
-                  You need workspace project-creation authority to start projects. Ask an
-                  administrator, or create a workspace you administer.
-                </Notice>
-              )}
-              {adminWorkspaces.length > 0 &&
-                draft.candidates.map((candidate) => (
-                  <Field
-                    key={candidate.id}
-                    label={`Workspace for ${candidate.title}`}
-                    hint={
-                      candidate.workspaceSuggestion
-                        ? `Chief suggested: ${candidate.workspaceSuggestion}. You choose the actual workspace.`
-                        : 'You choose the actual workspace.'
-                    }
-                  >
-                    {(id) => (
-                      <select
-                        id={id}
-                        value={mapping[candidate.id] ?? ''}
-                        onChange={(event) => {
-                          setMapping({ ...mapping, [candidate.id]: event.target.value })
-                          setAcknowledged((current) => ({ ...current, [candidate.id]: false }))
-                        }}
-                        required
-                      >
-                        <option value="">Choose a workspace</option>
-                        {adminWorkspaces.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
                     )}
-                  </Field>
+                    <details>
+                      <summary>What the plan used</summary>
+                      <ul>
+                        {candidate.context.map((item, contextIndex) => (
+                          <li key={`${candidate.id}-${contextIndex}`}>
+                            <strong>
+                              {item.provenance === 'selectedSource'
+                                ? planningPassages.status === 'ready' &&
+                                  planningPassages.data.some(
+                                    (passage) =>
+                                      passage.id === item.planningPassageId &&
+                                      passage.sourceOrigin === 'website',
+                                  )
+                                  ? 'Selected website excerpt · external claims need review'
+                                  : 'Selected private passage'
+                                : item.provenance}
+                            </strong>{' '}
+                            · {item.text}{' '}
+                            {item.userTurnNumber && (
+                              <small>(your turn {item.userTurnNumber})</small>
+                            )}
+                            {item.planningPassageId && (
+                              <small>(passage {item.planningPassageId})</small>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </fieldset>
                 ))}
-              {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
-                !manifestContextReady && (
+                <button
+                  className="button secondary"
+                  disabled={
+                    !proposalDirty || correctionTask.busy || conversation.status === 'committed'
+                  }
+                >
+                  Save corrected plan
+                </button>
+                <TaskFeedback {...correctionTask} />
+              </form>
+            )}
+            {draft && conversation.proposal && conversation.status === 'proposed' && (
+              <section className="section-block stack">
+                <h2>Choose where each project belongs</h2>
+                {workspaces.length === 0 && (
+                  <Empty title="Create a workspace to start projects">
+                    Your conversation is saved. Create an organization and workspace, then return
+                    here to continue.
+                  </Empty>
+                )}
+                {workspaces.length === 0 && (
+                  <button type="button" className="button secondary" onClick={onManageWorkspaces}>
+                    Create or join a workspace
+                  </button>
+                )}
+                {workspaces.length > 0 && adminWorkspaces.length === 0 && (
                   <Notice tone="warning">
-                    Selected private context is still loading or unavailable. Refresh it before
-                    acknowledging a destination.
+                    You need workspace project-creation authority to start projects. Ask an
+                    administrator, or create a workspace you administer.
                   </Notice>
                 )}
-              {manifestPassageIds.length > 0 && planningPassages.status === 'error' && (
-                <ErrorNotice error={planningPassages.error} retry={reloadPlanningPassages} />
-              )}
-              {manifestAvailabilityIds.length > 0 && planningAvailability.status === 'error' && (
-                <ErrorNotice
-                  error={planningAvailability.error}
-                  retry={reloadPlanningAvailability}
-                />
-              )}
-              {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
-                manifestContextReady &&
-                draft.candidates.map((candidate) => {
-                  const destination = workspaces.find((item) => item.id === mapping[candidate.id])
-                  if (!destination) return null
-                  return (
-                    <div className="stack" key={`ack-${candidate.id}`}>
-                      <p>
-                        <strong>{candidate.title}</strong> in <strong>{destination.name}</strong>{' '}
-                        may reflect this selected private context:
-                      </p>
-                      {manifestPassageIds.length > 0 && (
-                        <ul aria-label="Selected private passages">
-                          {manifestPassageIds.map((id) => (
-                            <li key={id}>
-                              Passage {id}: <q>{passageForId(id)?.text ?? 'Unavailable passage'}</q>
-                            </li>
+                {adminWorkspaces.length > 0 &&
+                  draft.candidates.map((candidate) => (
+                    <Field
+                      key={candidate.id}
+                      label={`Workspace for ${candidate.title}`}
+                      hint={
+                        candidate.workspaceSuggestion
+                          ? `Chief suggested: ${candidate.workspaceSuggestion}. You choose the actual workspace.`
+                          : 'You choose the actual workspace.'
+                      }
+                    >
+                      {(id) => (
+                        <select
+                          id={id}
+                          value={mapping[candidate.id] ?? ''}
+                          onChange={(event) => {
+                            setMapping({ ...mapping, [candidate.id]: event.target.value })
+                            setAcknowledged((current) => ({ ...current, [candidate.id]: false }))
+                          }}
+                          required
+                        >
+                          <option value="">Choose a workspace</option>
+                          {adminWorkspaces.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
                           ))}
-                        </ul>
+                        </select>
                       )}
-                      {manifestAvailabilityIds.length > 0 && (
-                        <ul aria-label="Selected availability windows">
-                          {manifestAvailabilityIds.map((id) => {
-                            const window = availabilityForId(id)
-                            return (
+                    </Field>
+                  ))}
+                {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                  !manifestContextReady && (
+                    <Notice tone="warning">
+                      Selected private context is still loading or unavailable. Refresh it before
+                      acknowledging a destination.
+                    </Notice>
+                  )}
+                {manifestPassageIds.length > 0 && planningPassages.status === 'error' && (
+                  <ErrorNotice error={planningPassages.error} retry={reloadPlanningPassages} />
+                )}
+                {manifestAvailabilityIds.length > 0 && planningAvailability.status === 'error' && (
+                  <ErrorNotice
+                    error={planningAvailability.error}
+                    retry={reloadPlanningAvailability}
+                  />
+                )}
+                {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                  manifestContextReady &&
+                  draft.candidates.map((candidate) => {
+                    const destination = workspaces.find((item) => item.id === mapping[candidate.id])
+                    if (!destination) return null
+                    return (
+                      <div className="stack" key={`ack-${candidate.id}`}>
+                        <p>
+                          <strong>{candidate.title}</strong> in <strong>{destination.name}</strong>{' '}
+                          may reflect this selected private context:
+                        </p>
+                        {manifestPassageIds.length > 0 && (
+                          <ul aria-label="Selected private passages">
+                            {manifestPassageIds.map((id) => (
                               <li key={id}>
-                                Window {id}:{' '}
-                                {window?.kind === 'calendar'
-                                  ? 'Calendar checked'
-                                  : 'Founder stated'}{' '}
-                                ·{' '}
-                                {window
-                                  ? new Date(window.startUtc).toLocaleString()
-                                  : 'Unavailable'}{' '}
-                                to{' '}
-                                {window ? new Date(window.endUtc).toLocaleString() : 'Unavailable'}
+                                Passage {id}:{' '}
+                                <q>{passageForId(id)?.text ?? 'Unavailable passage'}</q>
                               </li>
-                            )
-                          })}
-                        </ul>
-                      )}
-                      <label className="check-label">
-                        <input
-                          type="checkbox"
-                          checked={acknowledged[candidate.id] ?? false}
-                          onChange={(event) =>
-                            setAcknowledged((current) => ({
-                              ...current,
-                              [candidate.id]: event.target.checked,
-                            }))
-                          }
-                        />
-                        I acknowledge these selected private passages and availability windows may
-                        influence the plan for {candidate.title} in {destination.name}.
-                      </label>
-                    </div>
-                  )
-                })}
-              {adminWorkspaces.length > 0 && (
-                <button
-                  type="button"
-                  className="button primary"
-                  disabled={
-                    commitTask.busy ||
-                    proposalDirty ||
-                    draft.candidates.some((item) => !mapping[item.id]) ||
-                    ((manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
-                      (!manifestContextReady ||
-                        draft.candidates.some((item) => !acknowledged[item.id])))
-                  }
-                  onClick={() => void commit()}
-                >
-                  Create projects and first assignments
+                            ))}
+                          </ul>
+                        )}
+                        {manifestAvailabilityIds.length > 0 && (
+                          <ul aria-label="Selected availability windows">
+                            {manifestAvailabilityIds.map((id) => {
+                              const window = availabilityForId(id)
+                              return (
+                                <li key={id}>
+                                  Window {id}:{' '}
+                                  {window?.kind === 'calendar'
+                                    ? 'Calendar checked'
+                                    : 'Founder stated'}{' '}
+                                  ·{' '}
+                                  {window
+                                    ? new Date(window.startUtc).toLocaleString()
+                                    : 'Unavailable'}{' '}
+                                  to{' '}
+                                  {window
+                                    ? new Date(window.endUtc).toLocaleString()
+                                    : 'Unavailable'}
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        )}
+                        <label className="check-label">
+                          <input
+                            type="checkbox"
+                            checked={acknowledged[candidate.id] ?? false}
+                            onChange={(event) =>
+                              setAcknowledged((current) => ({
+                                ...current,
+                                [candidate.id]: event.target.checked,
+                              }))
+                            }
+                          />
+                          I acknowledge these selected private passages and availability windows may
+                          influence the plan for {candidate.title} in {destination.name}.
+                        </label>
+                      </div>
+                    )
+                  })}
+                {adminWorkspaces.length > 0 && (
+                  <button
+                    type="button"
+                    className="button primary"
+                    disabled={
+                      commitTask.busy ||
+                      proposalDirty ||
+                      draft.candidates.some((item) => !mapping[item.id]) ||
+                      ((manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
+                        (!manifestContextReady ||
+                          draft.candidates.some((item) => !acknowledged[item.id])))
+                    }
+                    onClick={() => void commit()}
+                  >
+                    Create projects and first assignments
+                  </button>
+                )}
+                {proposalDirty && (
+                  <p className="field-hint">Save your corrections before creating projects.</p>
+                )}
+                <TaskFeedback {...commitTask} />
+                {Boolean(commitTask.error) && (
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => void refreshConversation()}
+                  >
+                    Check project status before retrying
+                  </button>
+                )}
+              </section>
+            )}
+            {created && (
+              <Notice tone="success">
+                <strong>
+                  {created.length} project{created.length === 1 ? '' : 's'} created.
+                </strong>
+                <p>
+                  First assignments use the ownership you chose. Unassigned work needs an owner
+                  before it can start. Starting an agent run is a later capability.
+                </p>
+                <button type="button" className="button primary" onClick={onProjectsCreated}>
+                  Open Today
                 </button>
-              )}
-              {proposalDirty && (
-                <p className="field-hint">Save your corrections before creating projects.</p>
-              )}
-              <TaskFeedback {...commitTask} />
-              {Boolean(commitTask.error) && (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => void refreshConversation()}
-                >
-                  Check project status before retrying
-                </button>
-              )}
-            </section>
-          )}
-          {created && (
-            <Notice tone="success">
-              <strong>
-                {created.length} project{created.length === 1 ? '' : 's'} created.
-              </strong>
-              <p>
-                First assignments use the ownership you chose. Unassigned work needs an owner before
-                it can start. Starting an agent run is a later capability.
-              </p>
-              <button type="button" className="button primary" onClick={onProjectsCreated}>
-                Open Today
-              </button>
-            </Notice>
-          )}
+              </Notice>
+            )}
+          </div>
         </div>
       )}
     </div>

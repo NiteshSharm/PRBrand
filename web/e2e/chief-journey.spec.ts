@@ -70,6 +70,8 @@ test('real API and SQL: exact private planning context requires acknowledgement 
   await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
   await expect(page.getByText('Chief of Staff asks')).toBeVisible()
   const conversationId = await page.getByLabel('Resume a conversation').inputValue()
+  await page.getByRole('button', { name: /02 Add context/ }).click()
+  await page.getByText('Websites and private documents').click()
   await page.getByLabel('Choose a private reference document').setInputFiles({
     name: `synthetic-private-${suffix}.txt`,
     mimeType: 'text/plain',
@@ -95,6 +97,7 @@ test('real API and SQL: exact private planning context requires acknowledgement 
   await expect(page.getByRole('list', { name: 'Selected planning passages' })).toContainText(
     passageText,
   )
+  await page.getByText('Availability for planning').click()
   await page.getByLabel('Founder-stated start').fill(localInput(start))
   await page.getByLabel('Founder-stated end').fill(localInput(end))
   await page.getByLabel('I consent to use this founder-stated window in Chief planning.').check()
@@ -110,6 +113,7 @@ test('real API and SQL: exact private planning context requires acknowledgement 
     'Founder-stated window',
   )
 
+  await page.getByRole('button', { name: /01 Tell Chief/ }).click()
   await page.getByLabel('Add an answer or correction').fill(`${firstTitle}\n${secondTitle}`)
   await page.getByRole('button', { name: 'Send answer' }).click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(firstTitle)
@@ -243,6 +247,8 @@ test('real API and SQL: a founder reviews an intake URL before selecting its exa
     .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
     .check()
   await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await page.getByRole('button', { name: /02 Add context/ }).click()
+  await page.getByText('Websites and private documents').click()
   await page.getByText('Website references in this conversation').click()
   await expect(page.getByRole('button', { name: `Use ${site}` })).toBeVisible()
   await page.getByRole('button', { name: `Use ${site}` }).click()
@@ -269,6 +275,7 @@ test('real API and SQL: a founder reviews an intake URL before selecting its exa
   await expect(page.getByRole('list', { name: 'Selected planning passages' })).toContainText(
     'This synthetic website describes',
   )
+  await page.getByRole('button', { name: /01 Tell Chief/ }).click()
   await page.getByLabel('Add an answer or correction').fill(title)
   await page.getByRole('button', { name: 'Send answer' }).click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
@@ -351,6 +358,8 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
   const conversationId = await page.getByLabel('Resume a conversation').inputValue()
   const passageText = `Synthetic private reference ${suffix}.`
   const sourceText = `${passageText}\nPrivate ending for the conversation only.`
+  await page.getByRole('button', { name: /02 Add context/ }).click()
+  await page.getByText('Websites and private documents').click()
   await page.getByLabel('Choose a private reference document').setInputFiles({
     name: `synthetic-chief-reference-${suffix}.txt`,
     mimeType: 'text/plain',
@@ -358,6 +367,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
   })
   await page.getByRole('button', { name: 'Extract and review privately' }).click()
   await expect(page.locator('.chief-source-detail pre')).toHaveText(sourceText)
+  await page.getByRole('button', { name: /01 Tell Chief/ }).click()
   await page
     .getByLabel('Add an answer or correction')
     .fill(`Synthetic fundraising venture ${suffix}\n${operationsTitle}`)
@@ -392,6 +402,8 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
   await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: /02 Add context/ }).click()
+  await page.getByText('Websites and private documents').click()
   await page.getByRole('button', { name: 'Review text' }).click()
   await page.getByText('Share an exact passage with a project').click()
   const selection = page.getByLabel('Select text to share')
