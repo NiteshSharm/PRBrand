@@ -79,11 +79,11 @@ jobs:
           retention-days: 3
           overwrite: false
 
-      - name: Record deployment boundary even when verification fails
+      - name: Record CI and deployment boundary even when verification fails
         if: always()
         run: |
           @(
-            '## Deployment: UNCONFIGURED_NOT_AUTHORIZED'
-            'This is local/CI verification only. Check the preceding steps for actual pass/fail results.'
-            'No infrastructure, preview, Azure identity, deployment, hosted migration or live-provider check is configured.'
+            '## CI verification only'
+            'Check the preceding steps for actual pass/fail results. This workflow does not sign in to Azure or deploy.'
+            'The separate, manually dispatched Deploy dev workflow handles dev images, runtime deployment and migration. CI success alone does not verify a hosted workflow or live provider.'
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8

@@ -19,6 +19,35 @@ public sealed record ChiefProjectWebsiteDto(Guid Id, Guid WorkspaceId, Guid Proj
     string Url, string Title, string Summary, string Publisher, string[] Warnings,
     string Status, string? ErrorCode, int Version, DateTimeOffset RequestedAt,
     DateTimeOffset? FetchedAt, DateTimeOffset? ReviewedAt);
+public sealed record ChiefResearchSourceRequest(Guid Id, int Version);
+public sealed record ChiefResearchRunRequest(int ExpectedProjectVersion, string Question, int TimeLimitMinutes,
+    ChiefResearchSourceRequest[] Sources);
+public sealed record ChiefResearchReviewRequest(int ExpectedVersion, bool Accept);
+public sealed record ChiefResearchRetryRequest(int ExpectedVersion);
+public sealed record ChiefResearchFindingDto(Guid SourceId, int SourceVersion, string Url,
+    string Title, string Publisher, string Claim, string SupportingText,
+    string Status, string? ErrorCode);
+public sealed record ChiefResearchRunDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
+    string Question, int TimeLimitMinutes, DateTimeOffset DeadlineAt, string Status,
+    int Version, int Attempts, string ReviewStatus,
+    ChiefResearchFindingDto[] Findings, DateTimeOffset RequestedAt,
+    DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt,
+    DateTimeOffset? ReviewedAt, string? ErrorCode);
+public sealed record ChiefWebsiteWatchCreateRequest(int ExpectedProjectVersion, Guid WebsiteId,
+    int ExpectedWebsiteVersion, int FrequencyMinutes, DateTimeOffset ExpiresAt, bool FetchConsent);
+public sealed record ChiefWebsiteWatchVersionRequest(int ExpectedVersion);
+public sealed record ChiefWebsiteWatchResumeRequest(int ExpectedVersion,
+    int ExpectedWebsiteVersion, bool FetchConsent);
+public sealed record ChiefWebsiteWatchCheckReviewRequest(int ExpectedVersion,
+    int ExpectedWebsiteVersion, bool Accept);
+public sealed record ChiefWebsiteWatchDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
+    Guid WebsiteId, int WebsiteVersion, int FrequencyMinutes, DateTimeOffset ExpiresAt,
+    string Status, int Version, DateTimeOffset? NextCheckAt, DateTimeOffset? LastCheckAt,
+    string? LastErrorCode, DateTimeOffset CreatedAt);
+public sealed record ChiefWebsiteWatchCheckDto(Guid Id, Guid WatchId, int WebsiteVersion,
+    DateTimeOffset SlotAt, string Status, int Version, string Url, string Title,
+    string Summary, string Publisher, string[] Warnings, string? ErrorCode,
+    DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, DateTimeOffset? ReviewedAt);
 public sealed record ChiefConversationWebsiteRequest(string Url, bool FetchConsent);
 public sealed record ChiefConversationWebsiteReviewRequest(int ExpectedVersion, bool Accept);
 public sealed record ChiefConversationWebsiteDto(Guid Id, Guid ConversationId, string Url,

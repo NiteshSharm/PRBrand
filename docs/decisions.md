@@ -687,3 +687,64 @@ content. An owner may decline an offer. A manager may revoke a teammate's
 project grant, which blocks in-flight assignments and later execution; a
 previously submitted result remains available for review. This is human work
 tracking, not autonomous agent execution, research, or a completed M2.
+
+## D031 - Project research begins with reviewed website summaries
+
+Status: implemented and locally exercised; broader M2 research remains open
+(2026-12-07).
+
+The first research increment scans only the bounded summaries of one to three
+current project websites already accepted by a manager. It does not fetch a new
+URL, contact Foundry, or infer a founder statement. Each exact matching passage
+is attributed to its website/version and marked external and unverified;
+unmatched sources are unknown. A manager can accept a completed or partial run
+for internal review, but this does not add it to Chief planning, Today, or
+Communications. Source removal redacts dependent findings and invalidates the
+run. The Worker rechecks active project and creator authority on each step. An
+active-run and rolling request limit bound local queue work. New external
+research requires separate authority, provenance, and review flows.
+
+## D032 - Opt-in project website watches
+
+Status: implemented with focused local verification; browser/integrated and hosted
+verification pending (2026-12-08).
+
+A current project manager may watch one already accepted project website only
+after explicit fetch consent. The manager chooses a bounded cadence and expiry.
+The Worker rechecks the creator's current project authority, source version, and
+approved host before and after each network read. Changed text awaits an exact-
+version human review; it does not revise a plan or enter public Communications.
+Accepting a change updates that project's accepted website version and
+invalidates research based on the older version. Pause, resume, stop, expiry,
+and source removal prevent future fetches; source removal redacts stored check
+content. A stopped watch retains its earlier reviewed checks until a manager
+explicitly deletes its history. No recurring watch is inferred from a URL typed
+in a conversation.
+
+## D033 - Explicit research and watch history deletion
+
+Status: implemented and locally verified; hosted behavior and environment
+retention remain open (2026-12-08).
+
+A current project manager may delete one research run or website watch using its
+exact current version. This removes its child findings or checks and parent row
+in one workspace-scoped SQL transaction, while retaining a content-free audit
+event that distinguishes the deleter from the original requester/creator.
+Research and watch idempotency keys are account-global within their respective
+operation types. Create and delete acquire the same transaction-owned SQL Server
+application lock after the workspace gate. A new owner-attributed tombstone
+blocks that owner's key across workspaces, but not another account's use of the
+same key. A legacy tombstone with unknown owner blocks a matching key globally
+within that operation type because its owner cannot be recovered; this
+fail-closed policy can deny another account that reuses the exact key.
+
+The focused local SQL API suite passed 6/6, including a research Worker paused
+after candidate selection and released only after deletion, cross-workspace
+create/delete contention, legacy tombstones, repeat deletion, and child-content
+removal. Watch coverage includes deletion during a late fetch and retention of
+reviewed history after stop. Focused frontend tests passed 15/15, EF reported no
+pending model changes, and `git diff --check` passed. These checks do not verify
+hosted migrations, backup erasure, or the environment retention matrix. A
+repeated delete returns not found. Stop remains separate: it ends future
+fetching but leaves reviewed history available until deletion. This API does not
+alter database backups.

@@ -136,6 +136,48 @@ public sealed class ChiefWebsiteService(
             website.WarningsJson = "[]";
             website.ErrorCode = null;
             website.Version++;
+            var dependentRunIds = await db.ChiefResearchRunSources.Where(x => x.WebsiteId == websiteId)
+                .Select(x => x.RunId).ToArrayAsync(ct);
+            if (dependentRunIds.Length > 0)
+            {
+                foreach (var run in await db.ChiefResearchRuns.Where(x => dependentRunIds.Contains(x.Id)).ToArrayAsync(ct))
+                {
+                    run.Status = "invalidated";
+                    run.ReviewStatus = "pending";
+                    run.ErrorCode = "researchSourceChanged";
+                    run.Version++;
+                }
+                foreach (var source in await db.ChiefResearchRunSources.Where(x => dependentRunIds.Contains(x.RunId)).ToArrayAsync(ct))
+                {
+                    source.Status = "invalidated";
+                    source.Claim = "";
+                    source.SupportingText = "";
+                    source.ErrorCode = "researchSourceChanged";
+                }
+            }
+            foreach (var watch in await db.ChiefWebsiteWatches.Where(x =>
+                x.WorkspaceId == workspaceId && x.ProjectId == projectId &&
+                x.WebsiteId == websiteId).ToArrayAsync(ct))
+            {
+                watch.Status = "stopped";
+                watch.NextCheckAt = null;
+                watch.LastErrorCode = "watchSourceRemoved";
+                watch.Version++;
+                foreach (var check in await db.ChiefWebsiteWatchChecks.Where(x =>
+                    x.WatchId == watch.Id).ToArrayAsync(ct))
+                {
+                    if (check.Status is "fetching" or "pendingReview")
+                        check.Status = "invalidated";
+                    check.Url = "";
+                    check.Title = "";
+                    check.Summary = "";
+                    check.Publisher = "";
+                    check.WarningsJson = "[]";
+                    check.ContentDigest = "";
+                    check.ErrorCode = "watchSourceRemoved";
+                    check.Version++;
+                }
+            }
             Audit(actor, website, "chief.website.removed");
             return true;
         }, ct);

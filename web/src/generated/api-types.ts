@@ -10792,6 +10792,2271 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto[]"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefResearchRunRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query: {
+                    expectedVersion: number;
+                };
+                header: {
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs/{runId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefResearchReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefResearchRetryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto[]"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefWebsiteWatchCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query: {
+                    expectedVersion: number;
+                };
+                header: {
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefWebsiteWatchVersionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefWebsiteWatchResumeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefWebsiteWatchVersionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchCheckDto[]"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/website-watches/{watchId}/checks/{checkId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    watchId: string;
+                    checkId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefWebsiteWatchCheckReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefWebsiteWatchCheckDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspaceId}/projects/{projectId}/assignments/{assignmentId}/claim": {
         parameters: {
             query?: never;
@@ -20882,6 +23147,12 @@ export interface components {
         "ApiResponseOfChiefProjectWebsiteDto[]": {
             data: components["schemas"]["ChiefProjectWebsiteDto"][] | null;
         };
+        ApiResponseOfChiefResearchRunDto: {
+            data: (null) | components["schemas"]["ChiefResearchRunDto"];
+        };
+        "ApiResponseOfChiefResearchRunDto[]": {
+            data: components["schemas"]["ChiefResearchRunDto"][] | null;
+        };
         ApiResponseOfChiefSourceDto: {
             data: (null) | components["schemas"]["ChiefSourceDto"];
         };
@@ -20890,6 +23161,18 @@ export interface components {
         };
         ApiResponseOfChiefTodayDto: {
             data: (null) | components["schemas"]["ChiefTodayDto"];
+        };
+        ApiResponseOfChiefWebsiteWatchCheckDto: {
+            data: (null) | components["schemas"]["ChiefWebsiteWatchCheckDto"];
+        };
+        "ApiResponseOfChiefWebsiteWatchCheckDto[]": {
+            data: components["schemas"]["ChiefWebsiteWatchCheckDto"][] | null;
+        };
+        ApiResponseOfChiefWebsiteWatchDto: {
+            data: (null) | components["schemas"]["ChiefWebsiteWatchDto"];
+        };
+        "ApiResponseOfChiefWebsiteWatchDto[]": {
+            data: components["schemas"]["ChiefWebsiteWatchDto"][] | null;
         };
         "ApiResponseOfClearanceEventDto[]": {
             data: components["schemas"]["ClearanceEventDto"][] | null;
@@ -21478,6 +23761,71 @@ export interface components {
             candidates: components["schemas"]["ChiefCandidateDto"][];
             inputManifest?: (null) | components["schemas"]["ChiefPlanningInputManifestDto"];
         };
+        ChiefResearchFindingDto: {
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: int32 */
+            sourceVersion: number;
+            url: string;
+            title: string;
+            publisher: string;
+            claim: string;
+            supportingText: string;
+            status: string;
+            errorCode: string | null;
+        };
+        ChiefResearchRetryRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
+        };
+        ChiefResearchReviewRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
+            accept: boolean;
+        };
+        ChiefResearchRunDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            question: string;
+            /** Format: int32 */
+            timeLimitMinutes: number;
+            /** Format: date-time */
+            deadlineAt: string;
+            status: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            attempts: number;
+            reviewStatus: string;
+            findings: components["schemas"]["ChiefResearchFindingDto"][];
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            errorCode: string | null;
+        };
+        ChiefResearchRunRequest: {
+            /** Format: int32 */
+            expectedProjectVersion: number;
+            question: string;
+            /** Format: int32 */
+            timeLimitMinutes: number;
+            sources: components["schemas"]["ChiefResearchSourceRequest"][];
+        };
+        ChiefResearchSourceRequest: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            version: number;
+        };
         ChiefSourceDto: {
             /** Format: uuid */
             id: string;
@@ -21535,6 +23883,88 @@ export interface components {
             /** Format: int32 */
             expectedVersion: number;
             text: string;
+        };
+        ChiefWebsiteWatchCheckDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            watchId: string;
+            /** Format: int32 */
+            websiteVersion: number;
+            /** Format: date-time */
+            slotAt: string;
+            status: string;
+            /** Format: int32 */
+            version: number;
+            url: string;
+            title: string;
+            summary: string;
+            publisher: string;
+            warnings: string[];
+            errorCode: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        ChiefWebsiteWatchCheckReviewRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
+            /** Format: int32 */
+            expectedWebsiteVersion: number;
+            accept: boolean;
+        };
+        ChiefWebsiteWatchCreateRequest: {
+            /** Format: int32 */
+            expectedProjectVersion: number;
+            /** Format: uuid */
+            websiteId: string;
+            /** Format: int32 */
+            expectedWebsiteVersion: number;
+            /** Format: int32 */
+            frequencyMinutes: number;
+            /** Format: date-time */
+            expiresAt: string;
+            fetchConsent: boolean;
+        };
+        ChiefWebsiteWatchDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            websiteId: string;
+            /** Format: int32 */
+            websiteVersion: number;
+            /** Format: int32 */
+            frequencyMinutes: number;
+            /** Format: date-time */
+            expiresAt: string;
+            status: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            nextCheckAt: string | null;
+            /** Format: date-time */
+            lastCheckAt: string | null;
+            lastErrorCode: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ChiefWebsiteWatchResumeRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
+            /** Format: int32 */
+            expectedWebsiteVersion: number;
+            fetchConsent: boolean;
+        };
+        ChiefWebsiteWatchVersionRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
         };
         ClaimDto: {
             /** Format: uuid */

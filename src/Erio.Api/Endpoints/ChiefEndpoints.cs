@@ -127,6 +127,74 @@ internal static class ChiefEndpoints
                 [FromHeader(Name = "Idempotency-Key")] string key,
                 HttpContext h, ChiefWebsiteService s, CancellationToken ct) =>
                 Reply(s.ReviewAsync(h.Actor(), workspaceId, projectId, websiteId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/research-runs",
+            (Guid workspaceId, Guid projectId, ChiefResearchRunRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.StartAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/research-runs",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/research-runs/{runId:guid}",
+            (Guid workspaceId, Guid projectId, Guid runId, HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.GetAsync(h.Actor(), workspaceId, projectId, runId, ct)));
+        p.MapDelete("/{projectId:guid}/research-runs/{runId:guid}", async
+            (Guid workspaceId, Guid projectId, Guid runId, int expectedVersion,
+                HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+            {
+                await s.DeleteAsync(h.Actor(), workspaceId, projectId, runId, expectedVersion, ct);
+                return TypedResults.NoContent();
+            });
+        p.MapPost("/{projectId:guid}/research-runs/{runId:guid}/review",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefResearchReviewRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.ReviewAsync(h.Actor(), workspaceId, projectId, runId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/research-runs/{runId:guid}/retry",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefResearchRetryRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.RetryAsync(h.Actor(), workspaceId, projectId, runId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/website-watches",
+            (Guid workspaceId, Guid projectId, ChiefWebsiteWatchCreateRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.CreateAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/website-watches",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/website-watches/{watchId:guid}",
+            (Guid workspaceId, Guid projectId, Guid watchId, HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.GetAsync(h.Actor(), workspaceId, projectId, watchId, ct)));
+        p.MapDelete("/{projectId:guid}/website-watches/{watchId:guid}", async
+            (Guid workspaceId, Guid projectId, Guid watchId, int expectedVersion,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+            {
+                await s.DeleteAsync(h.Actor(), workspaceId, projectId, watchId, expectedVersion, ct);
+                return TypedResults.NoContent();
+            });
+        p.MapPost("/{projectId:guid}/website-watches/{watchId:guid}/pause",
+            (Guid workspaceId, Guid projectId, Guid watchId, ChiefWebsiteWatchVersionRequest r,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.PauseAsync(h.Actor(), workspaceId, projectId, watchId, r, ct)));
+        p.MapPost("/{projectId:guid}/website-watches/{watchId:guid}/resume",
+            (Guid workspaceId, Guid projectId, Guid watchId, ChiefWebsiteWatchResumeRequest r,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.ResumeAsync(h.Actor(), workspaceId, projectId, watchId, r, ct)));
+        p.MapPost("/{projectId:guid}/website-watches/{watchId:guid}/stop",
+            (Guid workspaceId, Guid projectId, Guid watchId, ChiefWebsiteWatchVersionRequest r,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.StopAsync(h.Actor(), workspaceId, projectId, watchId, r, ct)));
+        p.MapGet("/{projectId:guid}/website-watches/{watchId:guid}/checks",
+            (Guid workspaceId, Guid projectId, Guid watchId, HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.ChecksAsync(h.Actor(), workspaceId, projectId, watchId, ct)));
+        p.MapPost("/{projectId:guid}/website-watches/{watchId:guid}/checks/{checkId:guid}/review",
+            (Guid workspaceId, Guid projectId, Guid watchId, Guid checkId,
+                ChiefWebsiteWatchCheckReviewRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefWatchService s, CancellationToken ct) =>
+                Reply(s.ReviewAsync(h.Actor(), workspaceId, projectId, watchId, checkId,
+                    r, Key(key), ct)));
         p.MapPost("/{projectId:guid}/assignments/{assignmentId:guid}/claim",
             (Guid workspaceId, Guid projectId, Guid assignmentId, VersionRequest r,
                 [FromHeader(Name = "Idempotency-Key")] string key,

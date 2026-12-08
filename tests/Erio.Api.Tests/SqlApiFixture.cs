@@ -164,6 +164,22 @@ public sealed class SqlApiFixture : IAsyncDisposable
         Factory = new(ConnectionString, Barrier, Clock, Capture);
     }
 
+    public async Task WaitForSqlLockBlockAsync(int holder, int waiter)
+    {
+        await using var observer = new SqlConnection(ConnectionString);
+        await observer.OpenAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (true)
+        {
+            await using var command = observer.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE session_id = @waiter AND blocking_session_id = @holder AND wait_type LIKE 'LCK%';";
+            command.Parameters.AddWithValue("@waiter", waiter);
+            command.Parameters.AddWithValue("@holder", holder);
+            if (Convert.ToInt32(await command.ExecuteScalarAsync(timeout.Token)) == 1) return;
+            await Task.Yield();
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         Barrier.Release();
@@ -322,15 +338,47 @@ public sealed class GateBarrier : DbCommandInterceptor
     private int armed;
     private int arrivals;
     private Guid firstCommand;
+    private int idempotencyArmed;
+    private int idempotencyArrivals;
+    private Guid firstIdempotencyCommand;
     private TaskCompletionSource<int> firstHeld = NewSignal();
     private TaskCompletionSource<int> secondExecuting = NewSignal();
     private TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource<int> firstIdempotencyHeld = NewSignal();
+    private TaskCompletionSource<int> secondIdempotencyExecuting = NewSignal();
+    private TaskCompletionSource idempotencyReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task<int> FirstHeld => firstHeld.Task;
     public Task<int> SecondExecuting => secondExecuting.Task;
+    public Task<int> FirstIdempotencyHeld => firstIdempotencyHeld.Task;
+    public Task<int> SecondIdempotencyExecuting => secondIdempotencyExecuting.Task;
 
     private static TaskCompletionSource<int> NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public void Arm() => Volatile.Write(ref armed, 1);
-    public void Release() => released.TrySetResult();
+    public void Arm()
+    {
+        arrivals = 0;
+        firstCommand = Guid.Empty;
+        firstHeld = NewSignal();
+        secondExecuting = NewSignal();
+        released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref idempotencyArmed, 0);
+        Volatile.Write(ref armed, 1);
+    }
+
+    public void ArmIdempotencyLock()
+    {
+        idempotencyArrivals = 0;
+        firstIdempotencyCommand = Guid.Empty;
+        firstIdempotencyHeld = NewSignal();
+        secondIdempotencyExecuting = NewSignal();
+        idempotencyReleased = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Volatile.Write(ref armed, 0);
+        Volatile.Write(ref idempotencyArmed, 1);
+    }
+    public void Release()
+    {
+        released.TrySetResult();
+        idempotencyReleased.TrySetResult();
+    }
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
         DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
@@ -342,6 +390,34 @@ public sealed class GateBarrier : DbCommandInterceptor
             if (arrival == 2) secondExecuting.TrySetResult(((SqlConnection)command.Connection!).ServerProcessId);
         }
         return ValueTask.FromResult(result);
+    }
+
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
+    {
+        if (Volatile.Read(ref idempotencyArmed) == 1 &&
+            command.CommandText.Contains("sp_getapplock", StringComparison.Ordinal))
+        {
+            var arrival = Interlocked.Increment(ref idempotencyArrivals);
+            if (arrival == 1) firstIdempotencyCommand = eventData.CommandId;
+            if (arrival == 2)
+                secondIdempotencyExecuting.TrySetResult(((SqlConnection)command.Connection!).ServerProcessId);
+        }
+        return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<int> NonQueryExecutedAsync(
+        DbCommand command, CommandExecutedEventData eventData, int result,
+        CancellationToken cancellationToken = default)
+    {
+        if (Volatile.Read(ref idempotencyArmed) == 1 &&
+            eventData.CommandId == firstIdempotencyCommand)
+        {
+            firstIdempotencyHeld.TrySetResult(((SqlConnection)command.Connection!).ServerProcessId);
+            await idempotencyReleased.Task.WaitAsync(cancellationToken);
+        }
+        return result;
     }
 
     public override async ValueTask<DbDataReader> ReaderExecutedAsync(

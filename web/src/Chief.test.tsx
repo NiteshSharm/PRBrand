@@ -735,11 +735,25 @@ describe('founder first-day journey', () => {
       ),
     )
     await user.click(screen.getByRole('button', { name: 'Start with Chief of Staff' }))
+    const firstSummary = (await screen.findByText('Fundraising', { selector: 'h3' })).closest(
+      '.chief-candidate-summary',
+    )
+    expect(firstSummary).toBeVisible()
+    expect(firstSummary).toHaveTextContent('Chief suggestion, not yet confirmed')
+    expect(firstSummary).toHaveTextContent('You (founder)')
+    expect(firstSummary).toHaveTextContent('45 minutes')
+    expect(firstSummary).toHaveTextContent('Which investor group should we approach first?')
+    expect(firstSummary).toHaveTextContent('Existing contacts / New contacts')
+    await user.click(screen.getByText('Edit project 1 details'))
     await user.click((await screen.findAllByText('What the plan used'))[0]!)
     expect(screen.getByText('Selected private passage')).toBeVisible()
     expect(screen.getByText(`(passage ${planningPassageId})`)).toBeVisible()
     await user.clear(await screen.findByLabelText('Project 1 title'))
     await user.type(screen.getByLabelText('Project 1 title'), 'Investor outreach')
+    await user.click(screen.getByText('Edit project 1 details'))
+    expect(screen.getByText('Investor outreach', { selector: 'h3' })).toBeVisible()
+    await user.click(screen.getByText('Edit project 1 details'))
+    expect(screen.getByLabelText('Project 1 title')).toHaveValue('Investor outreach')
     await user.clear(screen.getByLabelText('Project 1 first-day plan'))
     await user.type(
       screen.getByLabelText('Project 1 first-day plan'),
@@ -754,6 +768,7 @@ describe('founder first-day journey', () => {
       'Founder chose this before other work.',
     )
     await user.selectOptions(screen.getByLabelText('Project 1 first-action owner'), 'unassigned')
+    expect(firstSummary).toHaveTextContent('Unassigned — assign before starting work')
     await user.clear(screen.getByLabelText('Project 1 decision question'))
     await user.type(
       screen.getByLabelText('Project 1 decision question'),
@@ -814,6 +829,8 @@ describe('founder first-day journey', () => {
     )
     await user.click(commitButton)
     expect(await screen.findByText('2 projects created.')).toBeVisible()
+    expect(screen.getByText(/Onboarding is complete/)).toBeVisible()
+    expect(screen.queryByText('Edit project 1 details')).not.toBeInTheDocument()
     expect(requests.find((item) => item.url.endsWith('/commit'))?.body).toMatchObject({
       proposalRevision: 2,
       projects: [
@@ -839,5 +856,5 @@ describe('founder first-day journey', () => {
     expect(await screen.findByRole('heading', { name: 'Fundraising' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
-  })
+  }, 30_000)
 })

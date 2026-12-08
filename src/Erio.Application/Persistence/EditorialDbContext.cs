@@ -143,6 +143,7 @@ public sealed partial class EditorialDbContext(DbContextOptions<EditorialDbConte
         b.Entity<ExportReceipt>().Property(x => x.BodyHash).HasMaxLength(64).IsFixedLength();
         b.Entity<AuditEvent>().HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.NoAction);
         b.Entity<AuditEvent>().HasIndex(x => new { x.WorkspaceId, x.At });
+        b.Entity<AuditEvent>().Property(x => x.SubjectAccountId);
         b.Entity<AuditEvent>().Property(x => x.Action).HasMaxLength(100);
         b.Entity<AuditEvent>().Property(x => x.ResourceType).HasMaxLength(60);
         b.Entity<AuditEvent>().Property(x => x.CorrelationId).HasMaxLength(100);

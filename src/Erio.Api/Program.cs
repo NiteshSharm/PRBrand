@@ -78,6 +78,8 @@ builder.Services.AddScoped<ChiefSourceService>();
 builder.Services.AddScoped<ChiefPlanningSelectionService>();
 builder.Services.AddScoped<ChiefPassageService>();
 builder.Services.AddScoped<ChiefWebsiteService>();
+builder.Services.AddScoped<ChiefResearchService>();
+builder.Services.AddScoped<ChiefWatchService>();
 builder.Services.AddScoped<ChiefConversationWebsiteService>();
 builder.Services.AddScoped<ChiefGoogleService>();
 builder.Services.AddHttpClient("chief-google")

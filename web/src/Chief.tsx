@@ -20,6 +20,8 @@ import { ChiefGoogleDrive } from './ChiefGoogleDrive'
 import { ChiefGoogleContext } from './ChiefGoogleContext'
 import { ChiefProjectPassages } from './ChiefProjectPassages'
 import { ChiefProjectWebsites } from './ChiefProjectWebsites'
+import { ChiefWebsiteWatches } from './ChiefWebsiteWatches'
+import { ChiefResearch } from './ChiefResearch'
 import { ChiefDelegation } from './ChiefDelegation'
 
 const newKey = () => crypto.randomUUID()
@@ -1034,7 +1036,22 @@ export function ChiefPage({
             )}
           </div>
           <div className="chief-stage-panel" hidden={activeStage !== 'review'}>
-            {draft && (
+            {created && (
+              <Notice tone="success">
+                <strong>
+                  {created.length} project{created.length === 1 ? '' : 's'} created.
+                </strong>
+                <p>
+                  Onboarding is complete. First assignments use the ownership you chose. Unassigned
+                  work needs an owner before it can start. Open Today to see what needs your
+                  attention.
+                </p>
+                <button type="button" className="button primary" onClick={onProjectsCreated}>
+                  Open Today
+                </button>
+              </Notice>
+            )}
+            {draft && !created && (
               <form
                 className="section-block stack chief-proposal"
                 onSubmit={(event) => void saveCorrection(event)}
@@ -1047,6 +1064,10 @@ export function ChiefPage({
                   This is a proposal. No project or assignment starts until you choose workspaces
                   and confirm below.
                 </Notice>
+                <p className="subtle">
+                  Review each project summary. Open a project to adjust its details, then save any
+                  changes before choosing where it belongs.
+                </p>
                 {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) && (
                   <Notice>
                     This proposal used {manifestPassageIds.length} selected private passage
@@ -1070,240 +1091,326 @@ export function ChiefPage({
                 {draft.candidates.map((candidate, index) => (
                   <fieldset className="chief-candidate" key={candidate.id}>
                     <legend>Proposed project {index + 1}</legend>
-                    <Field label={`Project ${index + 1} title`}>
-                      {(id) => (
-                        <input
-                          id={id}
-                          value={candidate.title}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { title: event.target.value })
-                          }
-                          required
-                          maxLength={200}
-                        />
-                      )}
-                    </Field>
-                    <Field label={`Project ${index + 1} goal`}>
-                      {(id) => (
-                        <textarea
-                          id={id}
-                          rows={2}
-                          value={candidate.goal}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { goal: event.target.value })
-                          }
-                          required
-                          maxLength={1000}
-                        />
-                      )}
-                    </Field>
-                    <Field label={`Project ${index + 1} outcome`}>
-                      {(id) => (
-                        <textarea
-                          id={id}
-                          rows={2}
-                          value={candidate.outcome}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { outcome: event.target.value })
-                          }
-                          required
-                          maxLength={1000}
-                        />
-                      )}
-                    </Field>
-                    <Field
-                      label={`Project ${index + 1} first-day plan`}
-                      hint="Only this project's plan will be visible to its workspace and project members."
+                    <div className="chief-candidate-summary">
+                      <h3>{candidate.title || `Untitled project ${index + 1}`}</h3>
+                      <p>{candidate.goal || 'Add a project goal before saving.'}</p>
+                      <dl>
+                        <div>
+                          <dt>Outcome</dt>
+                          <dd>{candidate.outcome || 'Not set'}</dd>
+                        </div>
+                        <div>
+                          <dt>First day</dt>
+                          <dd>{candidate.firstDayPlan || 'Not set'}</dd>
+                        </div>
+                        <div>
+                          <dt>First action</dt>
+                          <dd>{candidate.firstAssignment || 'Not set'}</dd>
+                        </div>
+                        <div>
+                          <dt>Owner</dt>
+                          <dd>
+                            {candidate.firstActionOwner === 'unassigned'
+                              ? 'Unassigned — assign before starting work'
+                              : 'You (founder)'}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Time limit</dt>
+                          <dd>{candidate.timeLimitMinutes} minutes</dd>
+                        </div>
+                        <div>
+                          <dt>Due date</dt>
+                          <dd>
+                            {candidate.dueAtUtc
+                              ? `${new Date(candidate.dueAtUtc).toLocaleString()} · ${candidate.dueBasis === 'founderConfirmed' ? 'Confirmed by you' : 'Chief suggestion, not yet confirmed'}`
+                              : 'Not set'}
+                          </dd>
+                        </div>
+                        {candidate.priorityReason && (
+                          <div>
+                            <dt>Priority</dt>
+                            <dd>{candidate.priorityReason}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Decision</dt>
+                          <dd>
+                            {candidate.decision
+                              ? `${candidate.decision.question || 'Question not set'} · Options: ${candidate.decision.options.map((option) => option.label || 'Unlabelled').join(' / ')}`
+                              : 'None proposed'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                    <details
+                      className="chief-candidate-editor"
+                      onInvalidCapture={(event) => {
+                        event.currentTarget.open = true
+                      }}
                     >
-                      {(id) => (
-                        <textarea
-                          id={id}
-                          rows={3}
-                          value={candidate.firstDayPlan}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { firstDayPlan: event.target.value })
-                          }
-                          required
-                          maxLength={3000}
-                        />
-                      )}
-                    </Field>
-                    <Field
-                      label={`Project ${index + 1} due date`}
-                      hint="A Chief suggestion is not a confirmed deadline. Editing the date confirms it as your choice."
-                    >
-                      {(id) => (
-                        <input
-                          id={id}
-                          type="datetime-local"
-                          value={localDateTime(candidate.dueAtUtc)}
-                          onChange={(event) =>
-                            candidateChange(
-                              candidate.id,
-                              event.target.value
-                                ? {
-                                    dueAtUtc: new Date(event.target.value).toISOString(),
-                                    dueBasis: 'founderConfirmed',
-                                  }
-                                : { dueAtUtc: null, dueBasis: 'unset' },
-                            )
-                          }
-                        />
-                      )}
-                    </Field>
-                    <p className="field-hint">
-                      Due date basis:{' '}
-                      {candidate.dueBasis === 'suggested'
-                        ? 'Chief suggestion, not yet confirmed'
-                        : candidate.dueBasis === 'founderConfirmed'
-                          ? 'Confirmed by you'
-                          : 'No due date set'}
-                    </p>
-                    {candidate.dueBasis === 'suggested' && candidate.dueAtUtc && (
-                      <button
-                        type="button"
-                        className="button secondary"
-                        onClick={() =>
-                          candidateChange(candidate.id, { dueBasis: 'founderConfirmed' })
-                        }
-                      >
-                        Confirm project {index + 1} suggested due date
-                      </button>
-                    )}
-                    {candidate.dueAtUtc && (
-                      <button
-                        type="button"
-                        className="button secondary"
-                        onClick={() =>
-                          candidateChange(candidate.id, { dueAtUtc: null, dueBasis: 'unset' })
-                        }
-                      >
-                        Clear project {index + 1} due date
-                      </button>
-                    )}
-                    <Field label={`Project ${index + 1} priority reason`}>
-                      {(id) => (
-                        <textarea
-                          id={id}
-                          rows={2}
-                          value={candidate.priorityReason ?? ''}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { priorityReason: event.target.value })
-                          }
-                          maxLength={300}
-                          placeholder="Why this work deserves attention now"
-                        />
-                      )}
-                    </Field>
-                    <Field label={`Project ${index + 1} first human assignment`}>
-                      {(id) => (
-                        <input
-                          id={id}
-                          value={candidate.firstAssignment}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { firstAssignment: event.target.value })
-                          }
-                          required
-                          maxLength={200}
-                        />
-                      )}
-                    </Field>
-                    <Field
-                      label={`Project ${index + 1} first-action owner`}
-                      hint="Unassigned work cannot be started until an owner is set."
-                    >
-                      {(id) => (
-                        <select
-                          id={id}
-                          value={candidate.firstActionOwner ?? 'founder'}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, { firstActionOwner: event.target.value })
-                          }
-                        >
-                          <option value="founder">Me</option>
-                          <option value="unassigned">Unassigned</option>
-                        </select>
-                      )}
-                    </Field>
-                    <Field label={`Project ${index + 1} assignment result`}>
-                      {(id) => (
-                        <input
-                          id={id}
-                          value={candidate.firstAssignmentOutcome}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, {
-                              firstAssignmentOutcome: event.target.value,
-                            })
-                          }
-                          required
-                          maxLength={1000}
-                        />
-                      )}
-                    </Field>
-                    <Field label={`Project ${index + 1} time limit in minutes`}>
-                      {(id) => (
-                        <input
-                          id={id}
-                          type="number"
-                          min="5"
-                          max="480"
-                          value={candidate.timeLimitMinutes}
-                          onChange={(event) =>
-                            candidateChange(candidate.id, {
-                              timeLimitMinutes: Number(event.target.value),
-                            })
-                          }
-                          required
-                        />
-                      )}
-                    </Field>
-                    {candidate.decision ? (
-                      <div className="stack">
-                        <Field label={`Project ${index + 1} decision question`}>
+                      <summary>Edit project {index + 1} details</summary>
+                      <div className="stack chief-candidate-fields">
+                        <Field label={`Project ${index + 1} title`}>
                           {(id) => (
                             <input
                               id={id}
-                              value={candidate.decision?.question ?? ''}
+                              value={candidate.title}
                               onChange={(event) =>
-                                candidateChange(candidate.id, {
-                                  decision: {
-                                    ...candidate.decision!,
-                                    question: event.target.value,
-                                  },
-                                })
+                                candidateChange(candidate.id, { title: event.target.value })
                               }
                               required
-                              maxLength={300}
+                              maxLength={200}
                             />
                           )}
                         </Field>
-                        {candidate.decision.options.map((option, optionIndex) => (
-                          <div className="actions" key={option.id}>
-                            <Field
-                              label={`Project ${index + 1} decision option ${optionIndex + 1}`}
+                        <Field label={`Project ${index + 1} goal`}>
+                          {(id) => (
+                            <textarea
+                              id={id}
+                              rows={2}
+                              value={candidate.goal}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, { goal: event.target.value })
+                              }
+                              required
+                              maxLength={1000}
+                            />
+                          )}
+                        </Field>
+                        <Field label={`Project ${index + 1} outcome`}>
+                          {(id) => (
+                            <textarea
+                              id={id}
+                              rows={2}
+                              value={candidate.outcome}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, { outcome: event.target.value })
+                              }
+                              required
+                              maxLength={1000}
+                            />
+                          )}
+                        </Field>
+                        <Field
+                          label={`Project ${index + 1} first-day plan`}
+                          hint="Only this project's plan will be visible to its workspace and project members."
+                        >
+                          {(id) => (
+                            <textarea
+                              id={id}
+                              rows={3}
+                              value={candidate.firstDayPlan}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, { firstDayPlan: event.target.value })
+                              }
+                              required
+                              maxLength={3000}
+                            />
+                          )}
+                        </Field>
+                        <Field
+                          label={`Project ${index + 1} due date`}
+                          hint="A Chief suggestion is not a confirmed deadline. Editing the date confirms it as your choice."
+                        >
+                          {(id) => (
+                            <input
+                              id={id}
+                              type="datetime-local"
+                              value={localDateTime(candidate.dueAtUtc)}
+                              onChange={(event) =>
+                                candidateChange(
+                                  candidate.id,
+                                  event.target.value
+                                    ? {
+                                        dueAtUtc: new Date(event.target.value).toISOString(),
+                                        dueBasis: 'founderConfirmed',
+                                      }
+                                    : { dueAtUtc: null, dueBasis: 'unset' },
+                                )
+                              }
+                            />
+                          )}
+                        </Field>
+                        <p className="field-hint">
+                          Due date basis:{' '}
+                          {candidate.dueBasis === 'suggested'
+                            ? 'Chief suggestion, not yet confirmed'
+                            : candidate.dueBasis === 'founderConfirmed'
+                              ? 'Confirmed by you'
+                              : 'No due date set'}
+                        </p>
+                        {candidate.dueBasis === 'suggested' && candidate.dueAtUtc && (
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() =>
+                              candidateChange(candidate.id, { dueBasis: 'founderConfirmed' })
+                            }
+                          >
+                            Confirm project {index + 1} suggested due date
+                          </button>
+                        )}
+                        {candidate.dueAtUtc && (
+                          <button
+                            type="button"
+                            className="button secondary"
+                            onClick={() =>
+                              candidateChange(candidate.id, { dueAtUtc: null, dueBasis: 'unset' })
+                            }
+                          >
+                            Clear project {index + 1} due date
+                          </button>
+                        )}
+                        <Field label={`Project ${index + 1} priority reason`}>
+                          {(id) => (
+                            <textarea
+                              id={id}
+                              rows={2}
+                              value={candidate.priorityReason ?? ''}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  priorityReason: event.target.value,
+                                })
+                              }
+                              maxLength={300}
+                              placeholder="Why this work deserves attention now"
+                            />
+                          )}
+                        </Field>
+                        <Field label={`Project ${index + 1} first human assignment`}>
+                          {(id) => (
+                            <input
+                              id={id}
+                              value={candidate.firstAssignment}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  firstAssignment: event.target.value,
+                                })
+                              }
+                              required
+                              maxLength={200}
+                            />
+                          )}
+                        </Field>
+                        <Field
+                          label={`Project ${index + 1} first-action owner`}
+                          hint="Unassigned work cannot be started until an owner is set."
+                        >
+                          {(id) => (
+                            <select
+                              id={id}
+                              value={candidate.firstActionOwner ?? 'founder'}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  firstActionOwner: event.target.value,
+                                })
+                              }
                             >
+                              <option value="founder">Me</option>
+                              <option value="unassigned">Unassigned</option>
+                            </select>
+                          )}
+                        </Field>
+                        <Field label={`Project ${index + 1} assignment result`}>
+                          {(id) => (
+                            <input
+                              id={id}
+                              value={candidate.firstAssignmentOutcome}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  firstAssignmentOutcome: event.target.value,
+                                })
+                              }
+                              required
+                              maxLength={1000}
+                            />
+                          )}
+                        </Field>
+                        <Field label={`Project ${index + 1} time limit in minutes`}>
+                          {(id) => (
+                            <input
+                              id={id}
+                              type="number"
+                              min="5"
+                              max="480"
+                              value={candidate.timeLimitMinutes}
+                              onChange={(event) =>
+                                candidateChange(candidate.id, {
+                                  timeLimitMinutes: Number(event.target.value),
+                                })
+                              }
+                              required
+                            />
+                          )}
+                        </Field>
+                        {candidate.decision ? (
+                          <div className="stack">
+                            <Field label={`Project ${index + 1} decision question`}>
                               {(id) => (
                                 <input
                                   id={id}
-                                  value={option.label}
+                                  value={candidate.decision?.question ?? ''}
                                   onChange={(event) =>
                                     candidateChange(candidate.id, {
                                       decision: {
                                         ...candidate.decision!,
-                                        options: candidate.decision!.options.map((item) =>
-                                          item.id === option.id
-                                            ? { ...item, label: event.target.value }
-                                            : item,
-                                        ),
+                                        question: event.target.value,
                                       },
                                     })
                                   }
                                   required
-                                  maxLength={120}
+                                  maxLength={300}
                                 />
                               )}
                             </Field>
-                            {(candidate.decision?.options.length ?? 0) > 2 && (
+                            {candidate.decision.options.map((option, optionIndex) => (
+                              <div className="actions" key={option.id}>
+                                <Field
+                                  label={`Project ${index + 1} decision option ${optionIndex + 1}`}
+                                >
+                                  {(id) => (
+                                    <input
+                                      id={id}
+                                      value={option.label}
+                                      onChange={(event) =>
+                                        candidateChange(candidate.id, {
+                                          decision: {
+                                            ...candidate.decision!,
+                                            options: candidate.decision!.options.map((item) =>
+                                              item.id === option.id
+                                                ? { ...item, label: event.target.value }
+                                                : item,
+                                            ),
+                                          },
+                                        })
+                                      }
+                                      required
+                                      maxLength={120}
+                                    />
+                                  )}
+                                </Field>
+                                {(candidate.decision?.options.length ?? 0) > 2 && (
+                                  <button
+                                    type="button"
+                                    className="button secondary"
+                                    onClick={() =>
+                                      candidateChange(candidate.id, {
+                                        decision: {
+                                          ...candidate.decision!,
+                                          options: candidate.decision!.options.filter(
+                                            (item) => item.id !== option.id,
+                                          ),
+                                        },
+                                      })
+                                    }
+                                  >
+                                    Remove option {optionIndex + 1}
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                            {candidate.decision.options.length < 4 && (
                               <button
                                 type="button"
                                 className="button secondary"
@@ -1311,85 +1418,70 @@ export function ChiefPage({
                                   candidateChange(candidate.id, {
                                     decision: {
                                       ...candidate.decision!,
-                                      options: candidate.decision!.options.filter(
-                                        (item) => item.id !== option.id,
-                                      ),
+                                      options: [
+                                        ...candidate.decision!.options,
+                                        newDecisionOption(),
+                                      ],
                                     },
                                   })
                                 }
                               >
-                                Remove option {optionIndex + 1}
+                                Add project {index + 1} decision option
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="button secondary"
+                              onClick={() => candidateChange(candidate.id, { decision: null })}
+                            >
+                              Remove project {index + 1} decision
+                            </button>
                           </div>
-                        ))}
-                        {candidate.decision.options.length < 4 && (
+                        ) : (
                           <button
                             type="button"
                             className="button secondary"
                             onClick={() =>
                               candidateChange(candidate.id, {
                                 decision: {
-                                  ...candidate.decision!,
-                                  options: [...candidate.decision!.options, newDecisionOption()],
-                                },
+                                  question: '',
+                                  options: [newDecisionOption(), newDecisionOption()],
+                                } satisfies ChiefDecisionSuggestionDto,
                               })
                             }
                           >
-                            Add project {index + 1} decision option
+                            Add project {index + 1} decision
                           </button>
                         )}
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={() => candidateChange(candidate.id, { decision: null })}
-                        >
-                          Remove project {index + 1} decision
-                        </button>
+                        <details>
+                          <summary>What the plan used</summary>
+                          <ul>
+                            {candidate.context.map((item, contextIndex) => (
+                              <li key={`${candidate.id}-${contextIndex}`}>
+                                <strong>
+                                  {item.provenance === 'selectedSource'
+                                    ? planningPassages.status === 'ready' &&
+                                      planningPassages.data.some(
+                                        (passage) =>
+                                          passage.id === item.planningPassageId &&
+                                          passage.sourceOrigin === 'website',
+                                      )
+                                      ? 'Selected website excerpt · external claims need review'
+                                      : 'Selected private passage'
+                                    : item.provenance}
+                                </strong>{' '}
+                                · {item.text}{' '}
+                                {item.userTurnNumber && (
+                                  <small>(your turn {item.userTurnNumber})</small>
+                                )}
+                                {item.planningPassageId && (
+                                  <small>(passage {item.planningPassageId})</small>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
                       </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button secondary"
-                        onClick={() =>
-                          candidateChange(candidate.id, {
-                            decision: {
-                              question: '',
-                              options: [newDecisionOption(), newDecisionOption()],
-                            } satisfies ChiefDecisionSuggestionDto,
-                          })
-                        }
-                      >
-                        Add project {index + 1} decision
-                      </button>
-                    )}
-                    <details>
-                      <summary>What the plan used</summary>
-                      <ul>
-                        {candidate.context.map((item, contextIndex) => (
-                          <li key={`${candidate.id}-${contextIndex}`}>
-                            <strong>
-                              {item.provenance === 'selectedSource'
-                                ? planningPassages.status === 'ready' &&
-                                  planningPassages.data.some(
-                                    (passage) =>
-                                      passage.id === item.planningPassageId &&
-                                      passage.sourceOrigin === 'website',
-                                  )
-                                  ? 'Selected website excerpt · external claims need review'
-                                  : 'Selected private passage'
-                                : item.provenance}
-                            </strong>{' '}
-                            · {item.text}{' '}
-                            {item.userTurnNumber && (
-                              <small>(your turn {item.userTurnNumber})</small>
-                            )}
-                            {item.planningPassageId && (
-                              <small>(passage {item.planningPassageId})</small>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
                     </details>
                   </fieldset>
                 ))}
@@ -1407,6 +1499,10 @@ export function ChiefPage({
             {draft && conversation.proposal && conversation.status === 'proposed' && (
               <section className="section-block stack">
                 <h2>Choose where each project belongs</h2>
+                <p className="subtle">
+                  Final step: choose each destination, review any selected private context, and
+                  create the projects when you are ready.
+                </p>
                 {workspaces.length === 0 && (
                   <Empty title="Create a workspace to start projects">
                     Your conversation is saved. Create an organization and workspace, then return
@@ -1564,20 +1660,6 @@ export function ChiefPage({
                 )}
               </section>
             )}
-            {created && (
-              <Notice tone="success">
-                <strong>
-                  {created.length} project{created.length === 1 ? '' : 's'} created.
-                </strong>
-                <p>
-                  First assignments use the ownership you chose. Unassigned work needs an owner
-                  before it can start. Starting an agent run is a later capability.
-                </p>
-                <button type="button" className="button primary" onClick={onProjectsCreated}>
-                  Open Today
-                </button>
-              </Notice>
-            )}
           </div>
         </div>
       )}
@@ -1691,6 +1773,8 @@ function ProjectCard({
       <p className="subtle">Workspace · {workspaceName}</p>
       <ChiefProjectPassages workspaceId={project.workspaceId} projectId={project.id} />
       <ChiefProjectWebsites workspaceId={project.workspaceId} projectId={project.id} />
+      <ChiefWebsiteWatches project={project} />
+      <ChiefResearch project={project} />
       {project.decision && (
         <DecisionAction decision={project.decision} project={project} onUpdated={onUpdated} />
       )}

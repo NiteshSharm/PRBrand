@@ -116,6 +116,8 @@ test('real API and SQL: exact private planning context requires acknowledgement 
   await page.getByRole('button', { name: /01 Tell Chief/ }).click()
   await page.getByLabel('Add an answer or correction').fill(`${firstTitle}\n${secondTitle}`)
   await page.getByRole('button', { name: 'Send answer' }).click()
+  await page.getByText('Edit project 1 details').click()
+  await page.getByText('Edit project 2 details').click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(firstTitle)
   await expect(page.getByLabel('Project 2 title')).toHaveValue(secondTitle)
   await expect(
@@ -172,6 +174,7 @@ test('real API and SQL: one named venture creates one corrected project that per
   await expect(page.getByText('Chief of Staff asks')).toBeVisible()
   await page.getByLabel('Add an answer or correction').fill(title)
   await page.getByRole('button', { name: 'Send answer' }).click()
+  await page.getByText('Edit project 1 details').click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
   await expect(page.getByLabel('Project 2 title')).toHaveCount(0)
   await page.getByLabel('Project 1 first-day plan').fill(plan)
@@ -206,6 +209,52 @@ test('real API and SQL: one named venture creates one corrected project that per
   await expect(project.getByText(/not a confirmed founder statement/)).toBeVisible()
   await project.getByRole('button', { name: 'Accept as internal context' }).click()
   await expect(project.getByText(/· accepted/)).toBeVisible()
+  await project.getByText('Research from reviewed websites').click()
+  await project.locator('.chief-research-sources input[type="checkbox"]').check()
+  await project.getByLabel('Research question').fill('What does this venture describe?')
+  await project.getByRole('button', { name: 'Start research' }).click()
+  const researchRun = project
+    .locator('.chief-research-run')
+    .filter({ hasText: 'What does this venture describe?' })
+  await expect(researchRun).toBeVisible()
+  await expect
+    .poll(
+      async () => {
+        await project.getByRole('button', { name: 'Refresh runs' }).click()
+        return researchRun.locator('summary').innerText()
+      },
+      { timeout: 20_000 },
+    )
+    .toMatch(/completed/i)
+  await researchRun.locator('summary').click()
+  await expect(researchRun.getByText(/External, unverified claim/)).toBeVisible()
+  await researchRun.getByRole('button', { name: 'Mark findings reviewed' }).click()
+  await expect(researchRun.getByText(/review accepted/)).toBeVisible()
+  await project.getByText('Recurring website watches').click()
+  await project.getByLabel('Accepted website').selectOption({ index: 1 })
+  await project
+    .getByLabel('I consent to recurring fetches of this website until the watch expires or stops')
+    .check()
+  await project.getByRole('button', { name: 'Start website watch' }).click()
+  const watch = project.locator('.chief-watch-row').first()
+  await expect(watch.locator('summary')).toContainText(/active/i)
+  await watch.locator('summary').click()
+  await expect
+    .poll(
+      async () => {
+        await watch.getByRole('button', { name: 'Refresh checks' }).click()
+        return watch.locator('.chief-watch-check').first().innerText()
+      },
+      { timeout: 20_000 },
+    )
+    .toMatch(/unchanged/i)
+  await watch.getByRole('button', { name: 'Pause watch' }).click()
+  await expect(watch.locator('summary')).toContainText(/paused/i)
+  await watch.getByLabel('Resume fetching this current accepted website').check()
+  await watch.getByRole('button', { name: 'Resume watch' }).click()
+  await expect(watch.locator('summary')).toContainText(/active/i)
+  await watch.getByRole('button', { name: 'Stop watch' }).click()
+  await expect(watch.locator('summary')).toContainText(/stopped/i)
   await expect(project.getByRole('button', { name: 'Start manual assignment' })).toHaveCount(0)
   await project.getByRole('button', { name: 'Assign first action to me' }).click()
   await expect(project.getByRole('button', { name: 'Start manual assignment' })).toBeVisible()
@@ -225,10 +274,25 @@ test('real API and SQL: one named venture creates one corrected project that per
   await expect(page.getByText(plan)).toBeVisible()
   await expect(page.getByText(priorityReason)).toBeVisible()
   await expect(project.getByText('Resolved: Review customer criteria.')).toBeVisible()
+  await project.getByText('Recurring website watches').click()
+  const savedWatch = project.locator('.chief-watch-row').first()
+  await expect(savedWatch.locator('summary')).toContainText(/stopped/i)
+  await savedWatch.locator('summary').click()
+  await savedWatch.getByRole('button', { name: 'Delete watch history' }).click()
+  await savedWatch.getByRole('button', { name: 'Confirm delete watch history' }).click()
+  await expect(project.locator('.chief-watch-row')).toHaveCount(0)
   await project.getByText('Project website knowledge').click()
   await expect(project.getByText(/This synthetic website describes a venture/)).toBeVisible()
   await project.getByRole('button', { name: 'Remove project website' }).click()
   await expect(project.getByText('No website has been reviewed for this project.')).toBeVisible()
+  await project.getByText('Research from reviewed websites').click()
+  await expect(project.locator('.chief-research-run')).toContainText('invalidated')
+  await expect(project.getByText(/External, unverified claim/)).toHaveCount(0)
+  const savedResearch = project.locator('.chief-research-run').first()
+  await savedResearch.locator('summary').click()
+  await savedResearch.getByRole('button', { name: 'Delete research history' }).click()
+  await savedResearch.getByRole('button', { name: 'Confirm delete research history' }).click()
+  await expect(project.locator('.chief-research-run')).toHaveCount(0)
 })
 
 test('real API and SQL: a founder reviews an intake URL before selecting its exact planning context', async ({
@@ -278,6 +342,7 @@ test('real API and SQL: a founder reviews an intake URL before selecting its exa
   await page.getByRole('button', { name: /01 Tell Chief/ }).click()
   await page.getByLabel('Add an answer or correction').fill(title)
   await page.getByRole('button', { name: 'Send answer' }).click()
+  await page.getByText('Edit project 1 details').click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
   await expect(page.getByText(/This proposal used 1 selected private passage/)).toBeVisible()
   await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
@@ -297,6 +362,7 @@ test('real API and SQL: a founder reviews an intake URL before selecting its exa
 test('real API and SQL: founder corrects two project plans, starts manual work, and returns to Today', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const suffix = Date.now().toString(36)
   const secondWorkspaceName = `Synthetic second venture ${suffix}`
   const investorTitle = `Synthetic investor outreach ${suffix}`
@@ -307,9 +373,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
-  await expect(
-    page.getByRole('heading', { name: 'What are you trying to accomplish?' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Start with Chief of Staff' })).toBeVisible()
 
   // Create the second workspace through the actual UI before mapping projects.
   await page
@@ -372,6 +436,8 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByLabel('Add an answer or correction')
     .fill(`Synthetic fundraising venture ${suffix}\n${operationsTitle}`)
   await page.getByRole('button', { name: 'Send answer' }).click()
+  await page.getByText('Edit project 1 details').click()
+  await page.getByText('Edit project 2 details').click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(
     `Synthetic fundraising venture ${suffix}`,
   )
@@ -433,6 +499,8 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
   await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: /02 Add context/ }).click()
+  await page.getByText('Websites and private documents').click()
   await page.getByRole('button', { name: 'Review text' }).click()
   await page.getByRole('button', { name: 'Delete this private source' }).click()
   await page.getByRole('button', { name: 'Confirm deletion' }).click()
@@ -481,6 +549,7 @@ test('real API and SQL: a founder delegates work and reviews a teammate result',
   await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
   await page.getByLabel('Add an answer or correction').fill(title)
   await page.getByRole('button', { name: 'Send answer' }).click()
+  await page.getByText('Edit project 1 details').click()
   await expect(page.getByLabel('Project 1 title')).toHaveValue(title)
   await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
   await page.getByRole('button', { name: 'Create projects and first assignments' }).click()

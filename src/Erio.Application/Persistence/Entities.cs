@@ -216,6 +216,7 @@ public sealed class AuditEvent
     public Guid WorkspaceId { get; set; }
     public Guid? ExecutiveId { get; set; }
     public Guid ActorId { get; set; }
+    public Guid? SubjectAccountId { get; set; }
     public string Action { get; set; } = "";
     public string ResourceType { get; set; } = "";
     public Guid ResourceId { get; set; }

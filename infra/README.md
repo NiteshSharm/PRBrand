@@ -232,15 +232,17 @@ API/Worker inference roles present on Foundry and Speech. The Key Vault remains
 private with `bypass: None`; the Data Protection key was deferred after an ARM
 `ForbiddenByConnection` failure. The Foundry deployment `gpt-6.1-sol`
 version `2026-09-29` was read back as succeeded. A later dev API revision and
-migration job were observed, but `/api/session` failed in that run. Current dev
-runtime health is unverified; prod has not been deployed.
+migration job were observed, but `/api/session` failed in that run. Subsequent
+founder screenshots show the signed-in Chief UI and API error responses; they
+do not establish the deployed commit, complete onboarding, Worker execution or
+live provider success. Prod has not been deployed.
 
 ## Current dev handoff
 
-The dev curated-host parameter now includes `www.haritikagroup.com` for
-reviewable webpage ingestion through Intelligence. It is configuration in this
-repository, not proof of a successful worker fetch. No new GitHub environment
-variable is needed for the profile dictation or interview provider correction.
+The dev curated-host parameter lists `www.haritikagroup.com` and
+`tejomay.haritikagroup.com` as exact approved hosts for reviewable webpage
+ingestion. It is configuration in this repository, not proof of a successful
+hosted fetch. No new GitHub environment variable is needed for this change.
 
 1. The existing `branding-speech` resource now has the custom domain
    `branding-speech.cognitiveservices.azure.com`. Keep that endpoint in dev
@@ -265,10 +267,13 @@ variable is needed for the profile dictation or interview provider correction.
    `id-aibrand-swc-api-dev`, `id-aibrand-swc-worker-dev` and
    `id-aibrand-swc-migration-dev` in `sqldb-aibrand-swc-dev`. Grant API and
    Worker `db_datareader`/`db_datawriter`, and migrator `db_owner`.
-5. Build and push API/Worker images to `craibrandswclfligcdev.azurecr.io`.
-   Supply immutable `@sha256:` references in the dev parameter file. Once
-   items 1–4 are complete, run the runtime stage, start the migration Job,
-   and perform synthetic OIDC, Speech, Foundry and application smoke checks.
+5. After reviewing the Key Vault drift noted below, run the manually dispatched
+   `Deploy dev` workflow on the trusted default branch. It builds API and Worker
+   images in `craibrandswclfligcdev.azurecr.io`, deploys immutable `@sha256:`
+   references, runs the migration Job and probes SQL readiness, `/api/session`
+   and the web root. Then separately verify signed-in Chief onboarding, Worker
+   execution and synthetic Speech/Foundry behavior; the workflow probes alone
+   do not establish those outcomes.
 
 No secret values should be placed in the repository or chat.
 

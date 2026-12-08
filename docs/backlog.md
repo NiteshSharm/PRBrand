@@ -176,11 +176,48 @@
   parallel rerun timed out creating a LocalDB test database and starting two
   Vitest workers; stopping that overloaded run and retrying the suites alone
   produced the clean results above. The browser test is local and synthetic.
-- Next M2 work: bounded sourced research run with visible partial/failure
-  state; opt-in recurring watch;
-  replanning and commitment preservation. Then validate the three reusable
-  M3 scenarios, project Communications in M4, and M5 release checks. No remote
-  deployment or live provider action has run for this pivot.
+- Added a bounded, project-scoped scan of one to three previously accepted
+  website summaries. It has a SQL run ledger, Worker progress, exact source
+  versions and citations, unknown/partial/failure states, internal review,
+  retry limits, idempotency, and source-removal redaction. One active run per
+  project and 20 new requests per project/hour bound the queue. Direct SQL API
+  tests cover stale and forged project access, inactive membership, duplicate
+  work, saturation, and revocation during a run. This is a cited summary scan,
+  not fresh web research, synthesis, investor discovery, or planner context.
+- Shortened Chief first use to three visible stages. The proposal shows a
+  compact summary of each project's outcome, owner, due basis, limit, priority,
+  and decision; details expand for correction. Completion has an explicit next
+  action. Research keeps its open result visible after review refresh.
+- Verification for this increment: full solution build 0 warnings, real-SQL
+  API 177/177, provider 60/60, OpenAPI comparison, frontend format/type/API
+  generation, 112/112 frontend tests, and production web build passed. The
+  full Chromium run passed 14/15; the remaining test had stale navigation
+  assertions after staging the onboarding, and its targeted rerun passed 1/1.
+  After the research run limit change, focused direct SQL API passed 1/1; after
+  the research panel refresh fix, focused frontend passed 12/12 and the web
+  build passed. All checks used local synthetic data. The local API and Worker
+  were stopped after browser testing; ports 5173/5180 have no listener.
+- D032 website watches and D033 explicit history deletion now have focused local
+  coverage. Research/watch SQL API tests passed 6/6, research/watch frontend
+  tests passed 15/15, EF reported no pending model changes, and `git diff
+  --check` passed. The research race test pauses after candidate selection,
+  deletes before workspace-gate entry, then verifies the worker leaves no run
+  or source rows. Watch tests cover deletion during a late fetch and retained
+  reviewed history after stop. These checks are local and synthetic; no full
+  browser journey or hosted migration was run for this increment.
+- Architect re-reviewed the final locking and migration contract and found no
+  code blocker, while requesting the legacy-key policy be documented.
+  Security review found and prompted a fix for cross-workspace replay of a
+  legacy tombstone with unknown owner. Such tombstones now block a matching key
+  globally within their resource type; this fail-closed choice may deny another
+  account reusing that exact key. Security re-review found no remaining
+  confirmed finding in the bounded D033 scope. Product Owner accepted the D033
+  API criteria against the supplied test evidence, without assessing UI.
+- M2 remains open: more useful sourced research, prominent Today progress, and
+  replanning are still required. Validate M3's three reusable scenarios, deliver
+  project Communications in M4, and complete M5 release checks. Environment
+  backup retention and hosted behavior remain unverified. No remote deployment
+  or live provider action has run for this pivot.
 
 
 ## Founder AI Team pivot — Milestone 0 complete locally, 2026-12-05

@@ -108,6 +108,30 @@ This launcher is a synthetic-development opt-in, not OIDC onboarding or producti
 authentication. It rejects hosted markers and a non-Development shell context.
 The backend independently enforces its stronger hosted-marker and loopback gates.
 
+For local research or website-watch processing, run the Worker in a separate
+PowerShell session with the same deterministic source mode as the API:
+
+```powershell
+$env:DOTNET_ENVIRONMENT = 'Development'
+$env:Intelligence__SourceMode = 'deterministic'
+$env:ConnectionStrings__Editorial = 'Server=(localdb)\ERIOS-Development;Database=Erio_Development;Integrated Security=true;Encrypt=true;TrustServerCertificate=true'
+dotnet run --project src/Erio.Worker/Erio.Worker.csproj
+```
+
+Stop that Worker with Ctrl+C after local checks. The dev Container Apps runtime
+sets its own curated HTTP source mode and host list in Bicep; these deterministic
+settings are only for synthetic local work.
+
+A project manager can stop a website watch to end future checks, then use
+**Delete history** in the watch panel to remove its SQL check rows and watch
+record. **Delete history** is also available on a research run and removes its
+findings and run record. Both actions require the current version and current
+project manage access; a late Worker result must not restore deleted rows. The
+content-free audit event remains. These actions do not delete the accepted
+project website itself, other research runs, or SQL backups. Verify deletion
+with the direct API tests and a local browser journey before relying on it in
+hosted dev.
+
 ## Verify and synchronize contracts
 
 With the backend fixture implementing the agreed `ERIO_TEST_SQL_CONNECTION`

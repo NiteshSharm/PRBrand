@@ -811,6 +811,42 @@ summary {
   font-weight: 700;
   padding: 0 8px;
 }
+.chief-candidate-summary h3 {
+  margin: 0 0 8px;
+}
+.chief-candidate-summary p {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.chief-candidate-summary dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.chief-candidate-summary dl > div {
+  display: grid;
+  grid-template-columns: minmax(85px, 110px) 1fr;
+  gap: 10px;
+}
+.chief-candidate-summary dt {
+  font-weight: 700;
+}
+.chief-candidate-summary dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.chief-candidate-editor {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.chief-candidate-editor > summary {
+  color: var(--green);
+  font-weight: 700;
+  cursor: pointer;
+}
+.chief-candidate-fields {
+  padding-top: 16px;
+}
 .chief-candidate details li {
   padding: 5px 0;
   overflow-wrap: anywhere;

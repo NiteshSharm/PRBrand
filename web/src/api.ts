@@ -92,6 +92,17 @@ export type ChiefProjectSourcePassageDto = Schema<'ChiefProjectSourcePassageDto'
 export type ChiefProjectWebsiteDto = Schema<'ChiefProjectWebsiteDto'>
 export type ChiefProjectWebsiteRequest = Schema<'ChiefProjectWebsiteRequest'>
 export type ChiefProjectWebsiteReviewRequest = Schema<'ChiefProjectWebsiteReviewRequest'>
+export type ChiefResearchRunDto = Schema<'ChiefResearchRunDto'>
+export type ChiefResearchFindingDto = Schema<'ChiefResearchFindingDto'>
+export type ChiefResearchRunRequest = Schema<'ChiefResearchRunRequest'>
+export type ChiefResearchReviewRequest = Schema<'ChiefResearchReviewRequest'>
+export type ChiefResearchRetryRequest = Schema<'ChiefResearchRetryRequest'>
+export type ChiefWebsiteWatchCreateRequest = Schema<'ChiefWebsiteWatchCreateRequest'>
+export type ChiefWebsiteWatchVersionRequest = Schema<'ChiefWebsiteWatchVersionRequest'>
+export type ChiefWebsiteWatchResumeRequest = Schema<'ChiefWebsiteWatchResumeRequest'>
+export type ChiefWebsiteWatchCheckReviewRequest = Schema<'ChiefWebsiteWatchCheckReviewRequest'>
+export type ChiefWebsiteWatchDto = Schema<'ChiefWebsiteWatchDto'>
+export type ChiefWebsiteWatchCheckDto = Schema<'ChiefWebsiteWatchCheckDto'>
 export type ChiefConversationWebsiteDto = Schema<'ChiefConversationWebsiteDto'>
 export type ChiefConversationWebsiteRequest = Schema<'ChiefConversationWebsiteRequest'>
 export type ChiefConversationWebsiteReviewRequest = Schema<'ChiefConversationWebsiteReviewRequest'>
@@ -556,6 +567,157 @@ export class EditorialApi {
     return this.request<ChiefProjectWebsiteDto[]>(
       `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/websites`,
       { signal },
+    )
+  }
+  chiefResearchRuns(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefResearchRunDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs`,
+      { signal },
+    )
+  }
+  chiefResearchRun(workspaceId: string, projectId: string, runId: string, signal?: AbortSignal) {
+    return this.request<ChiefResearchRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}`,
+      { signal },
+    )
+  }
+  deleteChiefResearchRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    expectedVersion: number,
+  ) {
+    return this.request<void>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}?expectedVersion=${encodeURIComponent(expectedVersion)}`,
+      { method: 'DELETE' },
+      true,
+    )
+  }
+  startChiefResearchRun(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefResearchRunRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefResearchRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  reviewChiefResearchRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefResearchReviewRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefResearchRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}/review`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  retryChiefResearchRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefResearchRetryRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefResearchRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}/retry`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  chiefWebsiteWatches(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefWebsiteWatchDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches`,
+      { signal },
+    )
+  }
+  chiefWebsiteWatch(workspaceId: string, projectId: string, watchId: string, signal?: AbortSignal) {
+    return this.request<ChiefWebsiteWatchDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}`,
+      { signal },
+    )
+  }
+  deleteChiefWebsiteWatch(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    expectedVersion: number,
+  ) {
+    return this.request<void>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}?expectedVersion=${encodeURIComponent(expectedVersion)}`,
+      { method: 'DELETE' },
+      true,
+    )
+  }
+  createChiefWebsiteWatch(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefWebsiteWatchCreateRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefWebsiteWatchDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  pauseChiefWebsiteWatch(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    body: ChiefWebsiteWatchVersionRequest,
+  ) {
+    return this.request<ChiefWebsiteWatchDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}/pause`,
+      { method: 'POST', body },
+    )
+  }
+  resumeChiefWebsiteWatch(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    body: ChiefWebsiteWatchResumeRequest,
+  ) {
+    return this.request<ChiefWebsiteWatchDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}/resume`,
+      { method: 'POST', body },
+    )
+  }
+  stopChiefWebsiteWatch(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    body: ChiefWebsiteWatchVersionRequest,
+  ) {
+    return this.request<ChiefWebsiteWatchDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}/stop`,
+      { method: 'POST', body },
+    )
+  }
+  chiefWebsiteWatchChecks(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    signal?: AbortSignal,
+  ) {
+    return this.request<ChiefWebsiteWatchCheckDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}/checks`,
+      { signal },
+    )
+  }
+  reviewChiefWebsiteWatchCheck(
+    workspaceId: string,
+    projectId: string,
+    watchId: string,
+    checkId: string,
+    body: ChiefWebsiteWatchCheckReviewRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefWebsiteWatchCheckDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/website-watches/${encodeURIComponent(watchId)}/checks/${encodeURIComponent(checkId)}/review`,
+      { method: 'POST', body, idempotencyKey },
     )
   }
   fetchChiefProjectWebsite(
