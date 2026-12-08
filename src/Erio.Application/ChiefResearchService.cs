@@ -140,18 +140,26 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
             Audit(actor.AccountId, run, "chief.research.deleted", actor.CorrelationId);
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = workspaceId, ActorId = actor.AccountId,
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
                 SubjectAccountId = run.RequestedByAccountId,
-                Action = "chief.research.deletedKey", ResourceType = "chiefResearchRunKey",
-                ResourceId = run.IdempotencyKey, At = clock.GetUtcNow(),
+                Action = "chief.research.deletedKey",
+                ResourceType = "chiefResearchRunKey",
+                ResourceId = run.IdempotencyKey,
+                At = clock.GetUtcNow(),
                 CorrelationId = actor.CorrelationId
             });
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = workspaceId, ActorId = actor.AccountId,
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
                 Action = "chief.research.requestedDeleted",
-                ResourceType = "chiefResearchProjectUsage", ResourceId = projectId,
-                At = run.RequestedAt, CorrelationId = actor.CorrelationId
+                ResourceType = "chiefResearchProjectUsage",
+                ResourceId = projectId,
+                At = run.RequestedAt,
+                CorrelationId = actor.CorrelationId
             });
             return true;
         }, ct);

@@ -199,8 +199,9 @@
   were stopped after browser testing; ports 5173/5180 have no listener.
 - D032 website watches and D033 explicit history deletion now have focused local
   coverage. Research/watch SQL API tests passed 6/6, research/watch frontend
-  tests passed 15/15, EF reported no pending model changes, and `git diff
-  --check` passed. The research race test pauses after candidate selection,
+  tests passed 15/15, EF reported no pending model changes, the full backend
+  solution format check passed, and `git diff --check` passed. The research race
+  test pauses after candidate selection,
   deletes before workspace-gate entry, then verifies the worker leaves no run
   or source rows. Watch tests cover deletion during a late fetch and retained
   reviewed history after stop. These checks are local and synthetic; no full

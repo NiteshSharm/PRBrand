@@ -51,21 +51,33 @@ public sealed class ChiefResearchTests
         {
             db.ChiefProjectGrants.Add(new()
             {
-                WorkspaceId = project.WorkspaceId, ProjectId = project.Id,
-                AccountId = DemoIds.Editor, CanRead = true, CanManage = false, Version = 1
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = project.Id,
+                AccountId = DemoIds.Editor,
+                CanRead = true,
+                CanManage = false,
+                Version = 1
             });
             var otherProjectId = Guid.NewGuid();
             db.ChiefProjects.Add(new()
             {
-                Id = otherProjectId, WorkspaceId = project.WorkspaceId,
-                SourceConversationId = started.Id, CreatedByAccountId = DemoIds.Admin,
-                Title = "Other synthetic project", Outcome = "Different project",
-                CreatedAt = fixture.Clock.GetUtcNow(), Version = 1
+                Id = otherProjectId,
+                WorkspaceId = project.WorkspaceId,
+                SourceConversationId = started.Id,
+                CreatedByAccountId = DemoIds.Admin,
+                Title = "Other synthetic project",
+                Outcome = "Different project",
+                CreatedAt = fixture.Clock.GetUtcNow(),
+                Version = 1
             });
             db.ChiefProjectGrants.Add(new()
             {
-                WorkspaceId = project.WorkspaceId, ProjectId = otherProjectId,
-                AccountId = DemoIds.Admin, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = otherProjectId,
+                AccountId = DemoIds.Admin,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             await db.SaveChangesAsync();
             await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Delete,
@@ -113,35 +125,53 @@ public sealed class ChiefResearchTests
             var otherProjectId = Guid.NewGuid();
             db.Memberships.Add(new Membership
             {
-                WorkspaceId = DemoIds.OtherWorkspace, AccountId = DemoIds.Admin, Admin = true
+                WorkspaceId = DemoIds.OtherWorkspace,
+                AccountId = DemoIds.Admin,
+                Admin = true
             });
             db.ChiefProjects.Add(new ChiefProject
             {
-                Id = otherProjectId, WorkspaceId = DemoIds.OtherWorkspace,
-                SourceConversationId = started.Id, CreatedByAccountId = DemoIds.Admin,
-                Title = "Other synthetic project", Outcome = "A separate workspace goal",
+                Id = otherProjectId,
+                WorkspaceId = DemoIds.OtherWorkspace,
+                SourceConversationId = started.Id,
+                CreatedByAccountId = DemoIds.Admin,
+                Title = "Other synthetic project",
+                Outcome = "A separate workspace goal",
                 CreatedAt = fixture.Clock.GetUtcNow()
             });
             db.ChiefProjectGrants.Add(new ChiefProjectGrant
             {
-                WorkspaceId = DemoIds.OtherWorkspace, ProjectId = otherProjectId,
-                AccountId = DemoIds.Admin, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = DemoIds.OtherWorkspace,
+                ProjectId = otherProjectId,
+                AccountId = DemoIds.Admin,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             db.Memberships.Add(new Membership
             {
-                WorkspaceId = DemoIds.OtherWorkspace, AccountId = DemoIds.Editor
+                WorkspaceId = DemoIds.OtherWorkspace,
+                AccountId = DemoIds.Editor
             });
             db.ChiefProjectGrants.Add(new ChiefProjectGrant
             {
-                WorkspaceId = DemoIds.OtherWorkspace, ProjectId = otherProjectId,
-                AccountId = DemoIds.Editor, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = DemoIds.OtherWorkspace,
+                ProjectId = otherProjectId,
+                AccountId = DemoIds.Editor,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             var legacyKey = Guid.NewGuid();
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = project.WorkspaceId, ActorId = DemoIds.Editor,
-                Action = "chief.research.deletedKey", ResourceType = "chiefResearchRunKey",
-                ResourceId = legacyKey, At = fixture.Clock.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = project.WorkspaceId,
+                ActorId = DemoIds.Editor,
+                Action = "chief.research.deletedKey",
+                ResourceType = "chiefResearchRunKey",
+                ResourceId = legacyKey,
+                At = fixture.Clock.GetUtcNow()
             });
             await db.SaveChangesAsync();
             var otherPath = $"/api/workspaces/{DemoIds.OtherWorkspace}/projects/{otherProjectId}/research-runs";
@@ -214,10 +244,14 @@ public sealed class ChiefResearchTests
             for (var index = 0; index < 19; index++)
                 db.ChiefResearchRuns.Add(new()
                 {
-                    Id = Guid.NewGuid(), WorkspaceId = project.WorkspaceId,
-                    ProjectId = project.Id, RequestedByAccountId = DemoIds.Admin,
-                    IdempotencyKey = Guid.NewGuid(), RequestHash = "synthetic",
-                    Question = "Synthetic completed research request", TimeLimitMinutes = 10,
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = project.WorkspaceId,
+                    ProjectId = project.Id,
+                    RequestedByAccountId = DemoIds.Admin,
+                    IdempotencyKey = Guid.NewGuid(),
+                    RequestHash = "synthetic",
+                    Question = "Synthetic completed research request",
+                    TimeLimitMinutes = 10,
                     RequestedAt = fixture.Clock.GetUtcNow(),
                     DeadlineAt = fixture.Clock.GetUtcNow().AddMinutes(10),
                     Status = "completed"

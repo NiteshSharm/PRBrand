@@ -37,21 +37,33 @@ public sealed class ChiefWatchTests
         {
             db.ChiefProjectGrants.Add(new()
             {
-                WorkspaceId = project.WorkspaceId, ProjectId = project.Id,
-                AccountId = DemoIds.Editor, CanRead = true, CanManage = false, Version = 1
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = project.Id,
+                AccountId = DemoIds.Editor,
+                CanRead = true,
+                CanManage = false,
+                Version = 1
             });
             var otherId = Guid.NewGuid();
             db.ChiefProjects.Add(new()
             {
-                Id = otherId, WorkspaceId = project.WorkspaceId,
+                Id = otherId,
+                WorkspaceId = project.WorkspaceId,
                 SourceConversationId = project.SourceConversationId,
-                CreatedByAccountId = DemoIds.Admin, Title = "Other project", Outcome = "Other goal",
-                Version = 1, CreatedAt = fixture.Clock.GetUtcNow()
+                CreatedByAccountId = DemoIds.Admin,
+                Title = "Other project",
+                Outcome = "Other goal",
+                Version = 1,
+                CreatedAt = fixture.Clock.GetUtcNow()
             });
             db.ChiefProjectGrants.Add(new()
             {
-                WorkspaceId = project.WorkspaceId, ProjectId = otherId,
-                AccountId = DemoIds.Admin, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = otherId,
+                AccountId = DemoIds.Admin,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             await db.SaveChangesAsync();
             await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Delete,
@@ -97,36 +109,53 @@ public sealed class ChiefWatchTests
             var otherProjectId = Guid.NewGuid();
             db.Memberships.Add(new Membership
             {
-                WorkspaceId = DemoIds.OtherWorkspace, AccountId = DemoIds.Admin, Admin = true
+                WorkspaceId = DemoIds.OtherWorkspace,
+                AccountId = DemoIds.Admin,
+                Admin = true
             });
             db.ChiefProjects.Add(new ChiefProject
             {
-                Id = otherProjectId, WorkspaceId = DemoIds.OtherWorkspace,
+                Id = otherProjectId,
+                WorkspaceId = DemoIds.OtherWorkspace,
                 SourceConversationId = projectRow.SourceConversationId,
                 CreatedByAccountId = DemoIds.Admin,
-                Title = "Other synthetic project", Outcome = "A separate workspace goal",
+                Title = "Other synthetic project",
+                Outcome = "A separate workspace goal",
                 CreatedAt = fixture.Clock.GetUtcNow()
             });
             db.ChiefProjectGrants.Add(new ChiefProjectGrant
             {
-                WorkspaceId = DemoIds.OtherWorkspace, ProjectId = otherProjectId,
-                AccountId = DemoIds.Admin, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = DemoIds.OtherWorkspace,
+                ProjectId = otherProjectId,
+                AccountId = DemoIds.Admin,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             db.Memberships.Add(new Membership
             {
-                WorkspaceId = DemoIds.OtherWorkspace, AccountId = DemoIds.Editor
+                WorkspaceId = DemoIds.OtherWorkspace,
+                AccountId = DemoIds.Editor
             });
             db.ChiefProjectGrants.Add(new ChiefProjectGrant
             {
-                WorkspaceId = DemoIds.OtherWorkspace, ProjectId = otherProjectId,
-                AccountId = DemoIds.Editor, CanRead = true, CanManage = true, Version = 1
+                WorkspaceId = DemoIds.OtherWorkspace,
+                ProjectId = otherProjectId,
+                AccountId = DemoIds.Editor,
+                CanRead = true,
+                CanManage = true,
+                Version = 1
             });
             var legacyKey = Guid.NewGuid();
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = project.WorkspaceId, ActorId = DemoIds.Editor,
-                Action = "chief.watch.deletedKey", ResourceType = "chiefWebsiteWatchKey",
-                ResourceId = legacyKey, At = fixture.Clock.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = project.WorkspaceId,
+                ActorId = DemoIds.Editor,
+                Action = "chief.watch.deletedKey",
+                ResourceType = "chiefWebsiteWatchKey",
+                ResourceId = legacyKey,
+                At = fixture.Clock.GetUtcNow()
             });
             await db.SaveChangesAsync();
             var otherPath = $"/api/workspaces/{DemoIds.OtherWorkspace}/projects/{otherProjectId}/website-watches";
@@ -196,12 +225,18 @@ public sealed class ChiefWatchTests
         for (var index = 0; index < 18; index++)
             finalDb.ChiefWebsiteWatches.Add(new()
             {
-                Id = Guid.NewGuid(), WorkspaceId = project.WorkspaceId,
-                ProjectId = project.Id, WebsiteId = website.Id,
-                WebsiteVersion = website.Version, CreatedByAccountId = DemoIds.Admin,
-                IdempotencyKey = Guid.NewGuid(), RequestHash = "synthetic",
-                FrequencyMinutes = 60, ExpiresAt = fixture.Clock.GetUtcNow().AddDays(2),
-                Status = "stopped", CreatedAt = fixture.Clock.GetUtcNow()
+                Id = Guid.NewGuid(),
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = project.Id,
+                WebsiteId = website.Id,
+                WebsiteVersion = website.Version,
+                CreatedByAccountId = DemoIds.Admin,
+                IdempotencyKey = Guid.NewGuid(),
+                RequestHash = "synthetic",
+                FrequencyMinutes = 60,
+                ExpiresAt = fixture.Clock.GetUtcNow().AddDays(2),
+                Status = "stopped",
+                CreatedAt = fixture.Clock.GetUtcNow()
             });
         await finalDb.SaveChangesAsync();
         await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,

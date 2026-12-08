@@ -132,17 +132,25 @@ public sealed class ChiefWatchService(EditorialDbContext db, WorkspaceGate gate,
             Audit(actor.AccountId, watch, "chief.watch.deleted", actor.CorrelationId);
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = workspaceId, ActorId = actor.AccountId,
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
                 SubjectAccountId = watch.CreatedByAccountId,
-                Action = "chief.watch.deletedKey", ResourceType = "chiefWebsiteWatchKey",
-                ResourceId = watch.IdempotencyKey, At = clock.GetUtcNow(),
+                Action = "chief.watch.deletedKey",
+                ResourceType = "chiefWebsiteWatchKey",
+                ResourceId = watch.IdempotencyKey,
+                At = clock.GetUtcNow(),
                 CorrelationId = actor.CorrelationId
             });
             db.AuditEvents.Add(new AuditEvent
             {
-                Id = Guid.NewGuid(), WorkspaceId = workspaceId, ActorId = actor.AccountId,
-                Action = "chief.watch.createdDeleted", ResourceType = "chiefWatchProjectUsage",
-                ResourceId = projectId, At = watch.CreatedAt,
+                Id = Guid.NewGuid(),
+                WorkspaceId = workspaceId,
+                ActorId = actor.AccountId,
+                Action = "chief.watch.createdDeleted",
+                ResourceType = "chiefWatchProjectUsage",
+                ResourceId = projectId,
+                At = watch.CreatedAt,
                 CorrelationId = actor.CorrelationId
             });
             return true;

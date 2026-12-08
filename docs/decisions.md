@@ -743,8 +743,8 @@ after candidate selection and released only after deletion, cross-workspace
 create/delete contention, legacy tombstones, repeat deletion, and child-content
 removal. Watch coverage includes deletion during a late fetch and retention of
 reviewed history after stop. Focused frontend tests passed 15/15, EF reported no
-pending model changes, and `git diff --check` passed. These checks do not verify
-hosted migrations, backup erasure, or the environment retention matrix. A
-repeated delete returns not found. Stop remains separate: it ends future
-fetching but leaves reviewed history available until deletion. This API does not
-alter database backups.
+pending model changes, the full backend solution format check passed, and
+`git diff --check` passed. These checks do not verify hosted migrations, backup
+erasure, or the environment retention matrix. A repeated delete returns not
+found. Stop remains separate: it ends future fetching but leaves reviewed
+history available until deletion. This API does not alter database backups.
