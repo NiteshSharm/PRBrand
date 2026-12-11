@@ -85,6 +85,18 @@ test('real API and SQL: exact private planning context requires acknowledgement 
   await expect(page.getByText('Chief of Staff asks')).toBeVisible()
   const conversationId = await page.getByLabel('Resume a conversation').inputValue()
   await page.getByRole('button', { name: /02 Add context/ }).click()
+  await expect(
+    page.getByText(
+      'Chief needs your answer before proposing a plan. You can skip all optional context.',
+    ),
+  ).toBeVisible()
+  await page.getByRole('button', { name: /03 Review & start/ }).click()
+  await expect(
+    page.getByText('Chief needs one more answer before you can review and start a plan.'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Answer Chief’s question' }).click()
+  await expect(page.getByLabel('Add an answer or correction')).toBeVisible()
+  await page.getByRole('button', { name: /02 Add context/ }).click()
   await page.getByText('Websites and private documents').click()
   await page.getByLabel('Choose a private reference document').setInputFiles({
     name: `synthetic-private-${suffix}.txt`,

@@ -110,6 +110,46 @@ function project(id: string, workspaceId: string, title: string) {
 }
 
 describe('founder first-day journey', () => {
+  it('explains why review is not ready and returns to the Chief question without requiring context', async () => {
+    const user = userEvent.setup({ delay: null })
+    const current = {
+      ...conversation('question'),
+      question: 'What funding amount are you seeking?',
+    }
+    mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === '/api/chief/google/connection')
+        return json({ connected: false, grantedScopes: [], connectedAt: null })
+      if (request.url === '/api/chief/conversations' && request.method === 'GET')
+        return json([current])
+      if (request.url === `/api/chief/conversations/${conversationId}`) return json(current)
+      if (
+        request.method === 'GET' &&
+        (request.url.endsWith('/planning-passages') ||
+          request.url.endsWith('/availability-selections'))
+      )
+        return json([])
+      return unexpected(request)
+    })
+    render(<App />)
+    await user.selectOptions(await screen.findByLabelText('Resume a conversation'), conversationId)
+    await user.click(screen.getByRole('button', { name: /02 Add context/ }))
+    expect(
+      screen.getByText(
+        'Chief needs your answer before proposing a plan. You can skip all optional context.',
+      ),
+    ).toBeVisible()
+    const review = screen.getByRole('button', { name: /03 Review & start/ })
+    expect(review).toBeEnabled()
+    await user.click(review)
+    const reviewStatus = screen
+      .getByRole('heading', { name: 'Answer Chief first' })
+      .closest('section')
+    expect(within(reviewStatus!).getByText('What funding amount are you seeking?')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Answer Chief’s question' }))
+    expect(screen.getByLabelText('Add an answer or correction')).toBeVisible()
+  })
+
   it('keeps Today compact and labels recorded human work without claiming agent progress', async () => {
     const user = userEvent.setup({ delay: null })
     const onOpenProject = vi.fn()

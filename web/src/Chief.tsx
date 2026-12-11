@@ -607,6 +607,22 @@ export function ChiefPage({
     conversation?.status === 'planning' &&
     Date.now() - Date.parse(conversation.updatedAt) >= 2 * 60 * 1000,
   )
+  const planReady = Boolean(draft && conversation?.status === 'proposed')
+  const planStepStatus = created
+    ? 'Projects created'
+    : planReady
+      ? 'Plan ready'
+      : conversation?.status === 'question'
+        ? 'Answer Chief first'
+        : conversation?.status === 'planning'
+          ? 'Chief is preparing the plan'
+          : conversation?.status === 'consentRequired'
+            ? 'Planning consent needed'
+            : conversation?.status === 'plannerFailed'
+              ? 'Planning needs a retry'
+              : conversation?.status === 'committed'
+                ? 'Projects already created'
+                : 'Plan not ready yet'
   useEffect(() => {
     if (conversation) stageNavRef.current?.scrollIntoView?.({ block: 'start' })
   }, [activeStage, conversation?.id])
@@ -751,18 +767,11 @@ export function ChiefPage({
               type="button"
               className={activeStage === 'review' ? 'active' : ''}
               aria-current={activeStage === 'review' ? 'step' : undefined}
-              disabled={!draft || (conversation.status !== 'proposed' && !created)}
               onClick={() => setActiveStage('review')}
             >
               <span>03</span>
               <strong>Review &amp; start</strong>
-              <small>
-                {created
-                  ? 'Projects created'
-                  : draft && conversation.status === 'proposed'
-                    ? 'Plan ready'
-                    : 'After Chief proposes a plan'}
-              </small>
+              <small>{planStepStatus}</small>
             </button>
           </nav>
           <p className="chief-stage-caption" aria-live="polite">
@@ -817,8 +826,37 @@ export function ChiefPage({
               <p>
                 Websites, private files, short availability windows, and connected accounts are
                 optional. Review and select only the exact information Chief should use. You can
-                finish without these.
+                skip these; Chief may still need an answer before the plan is ready.
               </p>
+            </div>
+            <div className="chief-stage-next" role="status">
+              <strong>{planStepStatus}</strong>
+              <p>
+                {conversation.status === 'question'
+                  ? 'Chief needs your answer before proposing a plan. You can skip all optional context.'
+                  : planReady
+                    ? 'Your plan is ready to review. You can skip all optional context.'
+                    : conversation.status === 'committed'
+                      ? 'This conversation has already created its projects.'
+                      : 'Chief has not produced a plan yet. Optional context does not block the next step.'}
+              </p>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() =>
+                  conversation.status === 'committed'
+                    ? onProjectsCreated()
+                    : setActiveStage(planReady ? 'review' : 'conversation')
+                }
+              >
+                {conversation.status === 'committed'
+                  ? 'Open Today'
+                  : planReady
+                    ? 'Review proposed plan'
+                    : conversation.status === 'question'
+                      ? 'Answer Chief’s question'
+                      : 'Continue with Chief'}
+              </button>
             </div>
             <details className="chief-context-group">
               <summary>Websites and private documents</summary>
@@ -1039,6 +1077,36 @@ export function ChiefPage({
             )}
           </div>
           <div className="chief-stage-panel" hidden={activeStage !== 'review'}>
+            {!planReady && !created && (
+              <section className="section-block stack chief-stage-next">
+                <h2>{planStepStatus}</h2>
+                <p>
+                  {conversation.status === 'question'
+                    ? 'Chief needs one more answer before you can review and start a plan.'
+                    : conversation.status === 'committed'
+                      ? 'This conversation has already created its projects.'
+                      : 'A plan must be prepared before you can review and start it.'}
+                </p>
+                {conversation.status === 'question' && conversation.question && (
+                  <p className="chief-next-question">{conversation.question}</p>
+                )}
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() =>
+                    conversation.status === 'committed'
+                      ? onProjectsCreated()
+                      : setActiveStage('conversation')
+                  }
+                >
+                  {conversation.status === 'committed'
+                    ? 'Open Today'
+                    : conversation.status === 'question'
+                      ? 'Answer Chief’s question'
+                      : 'Continue with Chief'}
+                </button>
+              </section>
+            )}
             {created && (
               <Notice tone="success">
                 <strong>
@@ -1054,7 +1122,7 @@ export function ChiefPage({
                 </button>
               </Notice>
             )}
-            {draft && !created && (
+            {draft && conversation.status === 'proposed' && !created && (
               <form
                 className="section-block stack chief-proposal"
                 onSubmit={(event) => void saveCorrection(event)}
@@ -1490,9 +1558,7 @@ export function ChiefPage({
                 ))}
                 <button
                   className="button secondary"
-                  disabled={
-                    !proposalDirty || correctionTask.busy || conversation.status === 'committed'
-                  }
+                  disabled={!proposalDirty || correctionTask.busy}
                 >
                   Save corrected plan
                 </button>

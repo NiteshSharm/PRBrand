@@ -735,6 +735,22 @@ summary {
 .chief-stage-actions {
   margin: 18px 0 24px;
 }
+.chief-stage-next {
+  border: 1px solid #b9cec0;
+  border-radius: 6px;
+  background: #eaf1e9;
+  padding: 16px;
+  margin: 12px 0 20px;
+}
+.chief-stage-next p {
+  margin: 6px 0 12px;
+}
+.chief-stage-next .button {
+  width: auto;
+}
+.chief-next-question {
+  font-weight: 600;
+}
 .chief-context-group {
   border: 1px solid var(--line);
   border-radius: 6px;
