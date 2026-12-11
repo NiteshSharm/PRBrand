@@ -9,6 +9,7 @@
     <PackageReference Include="PdfPig" Version="0.1.16" />
     <ProjectReference Include="..\Erio.Contracts\Erio.Contracts.csproj" />
     <ProjectReference Include="..\Erio.Ports\Erio.Ports.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />

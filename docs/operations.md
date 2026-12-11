@@ -67,6 +67,12 @@ comparison, generated frontend types, frontend format/types/tests/build.
 The script fails on zero, skipped, or inconclusive test runs. Infra validation
 compiles Bicep; it does not deploy.
 
+Keep NuGet vulnerability auditing enabled. The Application project explicitly
+references Microsoft.Bcl.Cryptography 10.0.16 to override the vulnerable
+IdentityModel transitive dependency in API and Worker dependency graphs
+([GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)).
+An SDK patch update alone does not update this standalone package.
+
 With the API, Vite, and Worker running against synthetic LocalDB, run:
 
 ~~~powershell
