@@ -8,10 +8,10 @@ and the existing Communications capability. Production UI calls same-origin
 
 From the repository root, start the API and Vite together:
 
-~~~powershell
+```powershell
 npm.cmd --prefix web ci --no-audit --no-fund
 .\scripts\start-local.ps1 -Migrate -Seed
-~~~
+```
 
 Open http://127.0.0.1:5173. Vite proxies /api to the local API at
 127.0.0.1:5180. Use the same host throughout a cookie session. The demo
@@ -37,21 +37,21 @@ reviewable artifact. Voice transcription is not a real-time call. See the
 The backend exports contracts/openapi.json. The generated frontend schema is
 src/generated/api-types.ts; src/api.ts consumes it. After an API change:
 
-~~~powershell
+```powershell
 npm.cmd --prefix web run api:generate
 npm.cmd --prefix web run api:check
 npm.cmd --prefix web run typecheck
 npm.cmd --prefix web run format:check
 npm.cmd --prefix web test
 npm.cmd --prefix web run build
-~~~
+```
 
 For browser verification, run the real local API, Vite, and deterministic
 Worker, then run:
 
-~~~powershell
+```powershell
 npm.cmd --prefix web run test:e2e -- --project=chromium
-~~~
+```
 
 Playwright uses the local SQL-backed API, not route mocks. Unit tests use
 fixtures. Neither proves live Speech, Foundry, Google, or hosted deployment.
