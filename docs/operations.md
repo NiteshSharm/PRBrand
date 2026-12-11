@@ -117,8 +117,11 @@ in the current deployment scope.
 - A `503 chiefPlannerFailed` means the conversation was saved but planning
   failed; it does not by itself mean the provider is unconfigured. Correlate
   the response trace ID with the API's `Chief planning failed` warning.
-  The warning records only the failure code and type, not conversation text
-  or provider response bodies. Check configuration for `chiefNotConfigured`,
+  The warning records the failure code, type, and a fixed validation category,
+  not conversation text or provider response bodies. A `validationFailed`
+  category points to the exact rejected field or rule; `contextProvenance`
+  means the model did not provide an eligible founder excerpt or selected
+  source reference. Check configuration for `chiefNotConfigured`,
   identity access for `chiefFoundryAuthenticationFailed` or HTTP 401/403,
   capacity for HTTP 429, and output validation for `chiefInvalidOutput` or
   `chiefIncomplete`. Retry the saved conversation after resolving the cause;

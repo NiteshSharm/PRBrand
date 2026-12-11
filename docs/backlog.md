@@ -45,10 +45,13 @@ status, unresolved requirements, and the next checks.
 
 ## Current acceptance gaps
 
-- Hosted Chief planning has a reported `chiefPlannerFailed` response. The
-  underlying provider or output-validation cause still needs correlated API
-  logs; local failure/retry tests and faster planner instructions do not
-  establish hosted recovery or live-model question quality.
+- Hosted Chief planning rejected a model proposal with `validationFailed`;
+  the exact rejected field was not logged in that revision. A synthetic call
+  reproduced unsupported context provenance, a plausible cause. The schema
+  and prompt now require exact, valid provenance, and synthetic live-model
+  probes returned it. Hosted retry after this change is unverified. The
+  content-free API warning now records a safe validation category for any
+  further rejection.
 - Project Researcher runs now produce a cited artifact or an honest partial or
   failed result from selected accepted summaries. Local deterministic behavior
   is synthetic; live Foundry and hosted behavior remain unverified. The

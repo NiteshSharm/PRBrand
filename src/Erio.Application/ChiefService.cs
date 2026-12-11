@@ -267,8 +267,9 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 EditorialException validation => validation.Code,
                 _ => throw new InvalidOperationException()
             };
-            logger.LogWarning("Chief planning failed: {FailureCode}; failure type {FailureType}; correlation {CorrelationId}",
-                failureCode, ex.GetType().Name, Activity.Current?.Id);
+            var validationDetail = ex is EditorialException invalid ? SafePlannerValidationDetail(invalid) : "none";
+            logger.LogWarning("Chief planning failed: {FailureCode}; failure type {FailureType}; validation detail {ValidationDetail}; correlation {CorrelationId}",
+                failureCode, ex.GetType().Name, validationDetail, Activity.Current?.Id);
             failure = new EditorialException(503, "chiefPlannerFailed", "Planning failed. Your words are saved; retry planning.");
         }
         await using var finish = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
@@ -1158,6 +1159,29 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             ValidateProposal(proposal, turns, passages, allowConfirmedDue: false);
         }
         else Validation.Text(result.Question, "question", 1000);
+    }
+
+    private static string SafePlannerValidationDetail(EditorialException error)
+    {
+        // Only fixed validator labels reach telemetry. Never log a model value,
+        // source passage, or conversation text when a provider plan is rejected.
+        foreach (var field in new[] { "planner", "promptVersion", "question", "firstDayPlan",
+            "title", "goal", "outcome", "workspaceSuggestion", "firstAssignment",
+            "firstAssignmentOutcome", "priorityReason", "decision question",
+            "decision option label", "context" })
+            if (error.Message.StartsWith(field + " must be valid text,", StringComparison.Ordinal))
+                return "text:" + field;
+        return error.Message switch
+        {
+            "Proposal needs one to three unique candidates." => "candidateShape",
+            "Due date and basis must be consistent; only a user correction can confirm a due date." => "dueDateBasis",
+            "First action owner must be founder or unassigned." => "firstActionOwner",
+            "Decision needs two to four unique options." => "decisionOptions",
+            "Use a stable decision option ID of at most 40 ASCII characters." => "decisionOptionId",
+            "Use a bounded first assignment and at most ten context items." => "assignmentBounds",
+            "Context provenance must refer to a user turn or be inferred/unknown." => "contextProvenance",
+            _ => "other"
+        };
     }
 
     private static void ValidateProposal(ChiefProposalDto proposal, ChiefPlannerTurn[] turns,

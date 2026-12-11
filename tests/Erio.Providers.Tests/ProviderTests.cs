@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Azure.Core;
 using Erio.Contracts;
+using Erio.Ports;
 using Erio.Providers;
 using Xunit;
 
@@ -18,6 +19,34 @@ public sealed class ProviderTests
             new(Excerpt, "excerpt", 1, "I learned to start with a small experiment.", "Synthetic executive", null, DateTimeOffset.UtcNow),
             new(Signal, "signal", 1, "A synthetic study describes operational experiments.", "Synthetic report", "https://example.com/report", DateTimeOffset.UtcNow)
         ]);
+
+    [Fact]
+    public async Task Chief_schema_limits_provenance_to_values_the_server_can_validate()
+    {
+        var handler = new StubHandler(async (request, token) =>
+        {
+            using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
+            var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema")
+                .GetProperty("schema");
+            var provenance = schema.GetProperty("properties").GetProperty("candidates")
+                .GetProperty("items").GetProperty("properties").GetProperty("context")
+                .GetProperty("items").GetProperty("properties").GetProperty("provenance")
+                .GetProperty("enum").EnumerateArray().Select(x => x.GetString()).ToArray();
+            Assert.Equal(new[] { "confirmed", "inferred", "unknown", "selectedSource" }, provenance);
+            Assert.Contains("verbatim contiguous excerpt",
+                body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
+            return JsonResponse("""
+                {"choices":[{"finish_reason":"stop","message":{"content":"{\"question\":\"What outcome should Chief help you achieve first?\",\"firstDayPlan\":\"\",\"candidates\":[]}"}}]}
+                """);
+        });
+        using var http = new HttpClient(handler);
+        var planner = new AzureChiefPlanner(new Uri("https://foundry-fixture.openai.azure.com/"),
+            "gpt-6.1-sol", new FakeCredential(), http);
+        var result = await planner.PlanAsync(new ChiefPlannerInput([new(1, "A synthetic unclear goal")]), default);
+        Assert.Equal("chief-foundry-v3", result.PromptVersion);
+        Assert.NotNull(result.Question);
+        Assert.Null(result.Proposal);
+    }
 
     [Fact]
     public void Structured_output_rejects_invented_citations_and_unknown_fields()
