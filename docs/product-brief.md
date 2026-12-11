@@ -63,11 +63,17 @@ clear labels; color or animation alone never communicates status.
    small set of bounded specialist tasks. Show dependencies and which tasks can
    run together. Store exact scope, permission, source versions, progress,
    outputs, and errors. Allow safe pause, cancel, and retry.
-3. **AI Researcher.** Execute a real project-scoped research assignment against
-   explicitly approved sources, returning a cited answer, gaps, and an honest
-   partial or failed result. The existing accepted-summary scan is a foundation,
-   not this feature. Investor discovery requires an authorized discovery source,
-   not a fabricated list from a chat model.
+3. **AI Researcher.** Execute a real project-scoped research assignment using
+   both public search and sources the founder explicitly selects. Show found
+   sources for review before using them as project evidence. Return a cited
+   answer, gaps, and an honest partial or failed result. The existing
+   accepted-summary scan is a foundation, not this feature. Investor discovery
+   requires an authorized discovery source, not a fabricated list from a chat
+   model. The first fundraising result is a short funding landscape brief:
+   evidence-backed routes, possible funders only when their mandate is
+   supported by a reviewed source, exact citations and unknowns, and one next
+   decision. Search results are candidates until the founder reviews the
+   fetched source; outreach never starts from this brief automatically.
 4. **Today redesign.** One compact card per goal or project: outcome, current
    worker, progress, next action, blocker, and last update. Put source controls,
    watch history, assignment forms, and Communications inside project views.
@@ -108,12 +114,13 @@ clear labels; color or animation alone never communicates status.
 ## Current implementation boundary
 
 The repository has Chief voice/text intake, reviewable project proposals, SQL
-projects and grants, human delegation, Today, selected private and website
+projects and grants, human delegation, a compact Today view of decisions and
+human assignments, selected project detail, selected private and website
 context, accepted-summary research scans, opt-in website watches, and the
 existing Communications capability. These are foundations for the core journey.
-Autonomous specialist execution, useful source discovery and analysis, compact
-Today progress, result-driven replanning, project Communications integration,
-and full release verification remain to be delivered.
+Autonomous specialist execution, public source discovery and analysis,
+run-aware Today progress, result-driven replanning, project Communications
+integration, and full release verification remain to be delivered.
 
 ## Non-negotiable boundaries
 

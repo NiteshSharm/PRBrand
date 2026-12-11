@@ -42,6 +42,7 @@ async function signIn(page: Page, persona: string = ids.owner) {
   await page.getByLabel('Local demo persona').selectOption(persona)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
   await expect(page.getByLabel('Active workspace')).toHaveValue(ids.workspace)
+  await page.locator('.sidebar-communications > summary').click()
   await page
     .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Overview/ })

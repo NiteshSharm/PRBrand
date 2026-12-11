@@ -114,6 +114,15 @@ in the current deployment scope.
 
 ## Recovery and deletion
 
+- A `503 chiefPlannerFailed` means the conversation was saved but planning
+  failed; it does not by itself mean the provider is unconfigured. Correlate
+  the response trace ID with the API's `Chief planning failed` warning.
+  The warning records only the failure code and type, not conversation text
+  or provider response bodies. Check configuration for `chiefNotConfigured`,
+  identity access for `chiefFoundryAuthenticationFailed` or HTTP 401/403,
+  capacity for HTTP 429, and output validation for `chiefInvalidOutput` or
+  `chiefIncomplete`. Retry the saved conversation after resolving the cause;
+  do not ask the founder to re-enter private content.
 - SQL is the authoritative ledger. A queue notification can repeat or arrive
   late; compare stored scope, lease token, version, and terminal state before
   doing or committing work. A cancelled or revoked run cannot persist a late

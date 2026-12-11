@@ -616,6 +616,40 @@ summary {
   padding-top: 17px;
   border-top: 1px solid var(--line);
 }
+.sidebar-communications > summary {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding-right: 22px;
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  list-style: none;
+  cursor: pointer;
+}
+.sidebar-communications > summary::-webkit-details-marker {
+  display: none;
+}
+.sidebar-communications > summary::after {
+  content: '⌄';
+  position: absolute;
+  right: 3px;
+  top: 16px;
+  font-size: 16px;
+  line-height: 1;
+}
+.sidebar-communications[open] > summary::after {
+  transform: rotate(180deg);
+}
+.sidebar-communications > summary small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sidebar-communications > ul {
+  padding-top: 8px;
+}
 .chief-layout,
 .chief-layout .stack,
 .chief-project-grid {
@@ -855,6 +889,119 @@ summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   gap: 20px;
+}
+.chief-start {
+  max-width: 760px;
+}
+.chief-start textarea {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.chief-speak-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.chief-speak-button span[aria-hidden] {
+  font-size: 20px;
+  line-height: 1;
+}
+.chief-voice-panel {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-top: 12px;
+  padding: 18px;
+  background: #f7f6f1;
+}
+.chief-today-group > h2 {
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 400;
+  margin: 20px 0 14px;
+}
+.chief-today-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+}
+.chief-today-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.chief-today-card .eyebrow,
+.chief-today-card h3,
+.chief-today-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.chief-today-card h3 {
+  font-family: var(--serif);
+  font-size: 23px;
+  font-weight: 400;
+}
+.chief-today-card .chief-today-outcome {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--muted);
+}
+.chief-today-card .chief-today-status {
+  font-weight: 700;
+  color: var(--green);
+}
+.chief-today-card .button {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.chief-project-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+}
+.chief-project-list button {
+  width: 100%;
+  min-height: 70px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.chief-project-list button:hover,
+.chief-project-list button[aria-current='true'] {
+  border-color: var(--green);
+  background: #edf2e8;
+}
+.chief-project-list small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.chief-project-detail {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  min-width: 0;
+}
+.chief-project-detail .chief-project {
+  margin-top: 16px;
 }
 .chief-project {
   margin: 0;

@@ -140,6 +140,7 @@ describe('private Capture authorization and navigation', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: 'Start private capture →' }))
     await user.selectOptions(await screen.findByLabelText('Saved private interview'), interview.id)
@@ -433,10 +434,7 @@ describe('guided interview with explicit private acceptance', () => {
       request.url.endsWith('/insights') ? json(insight) : undefined,
     )
     await user.click(screen.getByRole('button', { name: 'Write an insight' }))
-    await user.type(
-      screen.getByLabelText('Private insight'),
-      'A private first-person opinion, not an external fact.',
-    )
+    await user.type(screen.getByLabelText('Private insight'), 'My private opinion.')
     await user.type(screen.getByLabelText('Topic'), 'Strategy')
     expect(screen.getByRole('button', { name: 'Save private insight' })).toBeDisabled()
     await user.click(screen.getByLabelText(/I consent to save this reviewed text privately/))

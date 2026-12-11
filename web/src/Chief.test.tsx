@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
+import { ProjectsPage, TodayPage } from './Chief'
 import { anonymousSession, executive, ids, ownerSession, workspace } from './test/fixtures'
 import { json, mockApi, problem, unexpected } from './test/server'
 
@@ -109,6 +110,92 @@ function project(id: string, workspaceId: string, title: string) {
 }
 
 describe('founder first-day journey', () => {
+  it('keeps Today compact and labels recorded human work without claiming agent progress', async () => {
+    const user = userEvent.setup({ delay: null })
+    const onOpenProject = vi.fn()
+    const first = project(firstProjectId, ids.workspace, 'Fundraising')
+    const second = project(secondProjectId, ids.workspace, 'Operations')
+    const working = { ...first, assignments: [{ ...first.assignments[0]!, status: 'inProgress' }] }
+    const ready = {
+      ...second,
+      assignments: [
+        { ...second.assignments[0]!, status: 'completed', result: 'A human reviewed the sites.' },
+      ],
+    }
+    mockApi((request) =>
+      request.url === '/api/today'
+        ? json({ generatedAt: '2026-12-11T12:00:00Z', projects: [working, ready] })
+        : unexpected(request),
+    )
+    render(
+      <TodayPage
+        workspaces={[workspace]}
+        accountId={ids.owner}
+        onStart={vi.fn()}
+        onOpenProject={onOpenProject}
+      />,
+    )
+    const workingGroup = await screen.findByRole('region', { name: 'Working' })
+    const readyGroup = screen.getByRole('region', { name: 'Ready' })
+    expect(workingGroup).toHaveTextContent('Your human assignment is in progress')
+    expect(readyGroup).toHaveTextContent('Human assignment completed')
+    expect(
+      screen.queryByRole('button', { name: 'Complete manual assignment' }),
+    ).not.toBeInTheDocument()
+    await user.click(within(readyGroup).getByRole('button', { name: 'Open project' }))
+    expect(onOpenProject).toHaveBeenCalledWith(ids.workspace, secondProjectId)
+  })
+
+  it('closes selected detail when current project access is removed, including a late detail response', async () => {
+    const user = userEvent.setup({ delay: null })
+    let allowed = true
+    let completeDetail: (response: Response) => void = () => {
+      throw new Error('Detail read did not start')
+    }
+    const pendingDetail = new Promise<Response>((resolve) => {
+      completeDetail = resolve
+    })
+    const onSelectProject = vi.fn()
+    mockApi((request) => {
+      if (request.url === '/api/today')
+        return json({
+          generatedAt: '2026-12-11T12:00:00Z',
+          projects: allowed ? [project(firstProjectId, ids.workspace, 'Private project')] : [],
+        })
+      if (request.url === `/api/workspaces/${ids.workspace}/projects/${firstProjectId}`)
+        return pendingDetail
+      return unexpected(request)
+    })
+    render(
+      <ProjectsPage
+        workspaces={[workspace]}
+        accountId={ids.owner}
+        selectedProject={{ workspaceId: ids.workspace, projectId: firstProjectId }}
+        onSelectProject={onSelectProject}
+      />,
+    )
+    expect(await screen.findByText('Checking current project access…')).toBeVisible()
+    allowed = false
+    await user.click(screen.getByRole('button', { name: 'Refresh projects' }))
+    expect(
+      await screen.findByText(/selected project is no longer in your authorized list/),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('region', { name: 'Selected project detail' }),
+    ).not.toBeInTheDocument()
+    expect(onSelectProject).toHaveBeenCalledWith(null)
+    await act(async () => {
+      completeDetail(
+        json({
+          ...project(firstProjectId, ids.workspace, 'Private project'),
+          outcome: 'Late private detail',
+        }),
+      )
+      await pendingDetail
+    })
+    expect(screen.queryByText('Late private detail')).not.toBeInTheDocument()
+  })
+
   it('shows due rationale, resolves a decision, and requires claiming unassigned work before Start', async () => {
     const user = userEvent.setup({ delay: null })
     const decisionId = '90000000-0000-0000-0000-000000000077'
@@ -131,37 +218,38 @@ describe('founder first-day journey', () => {
     let resolved = false
     let claimFails = true
     const assignmentId = first.assignments[0]!.id
+    const projectPath = `/api/workspaces/${ids.workspace}/projects/${firstProjectId}`
+    const currentProject = () => ({
+      ...first,
+      dueAtUtc: '2026-12-10T12:00:00Z',
+      dueBasis: 'suggested',
+      priorityReason: 'Investor deadline needs review.',
+      decision: resolved
+        ? {
+            ...decision,
+            status: 'resolved',
+            version: 2,
+            resolvedOptionId: 'review',
+            resolvedAt: '2026-12-06T12:00:00Z',
+          }
+        : decision,
+      assignments: [
+        {
+          ...first.assignments[0],
+          ownerAccountId: claimed ? ids.owner : null,
+          version: claimed ? 2 : 1,
+        },
+      ],
+    })
     const requests = mockApi((request) => {
       if (request.url === '/api/session') return json(ownerSession)
       if (request.url === '/api/chief/conversations') return json([])
       if (request.url === '/api/today')
         return json({
           generatedAt: '2026-12-05T12:00:00Z',
-          projects: [
-            {
-              ...first,
-              dueAtUtc: '2026-12-10T12:00:00Z',
-              dueBasis: 'suggested',
-              priorityReason: 'Investor deadline needs review.',
-              decision: resolved
-                ? {
-                    ...decision,
-                    status: 'resolved',
-                    version: 2,
-                    resolvedOptionId: 'review',
-                    resolvedAt: '2026-12-06T12:00:00Z',
-                  }
-                : decision,
-              assignments: [
-                {
-                  ...first.assignments[0],
-                  ownerAccountId: claimed ? ids.owner : null,
-                  version: claimed ? 2 : 1,
-                },
-              ],
-            },
-          ],
+          projects: [currentProject()],
         })
+      if (request.url === projectPath && request.method === 'GET') return json(currentProject())
       if (
         request.url ===
         `/api/workspaces/${ids.workspace}/projects/${firstProjectId}/source-passages`
@@ -199,12 +287,17 @@ describe('founder first-day journey', () => {
     render(<App />)
     await user.click(await screen.findByRole('button', { name: /Today Your priorities/ }))
     const card = await screen.findByRole('article', { name: '' })
-    expect(card).toHaveTextContent('Investor deadline needs review.')
-    expect(card).toHaveTextContent('Chief suggestion, not confirmed')
-    expect(card).toHaveTextContent('Human owner: Unassigned')
+    expect(card).toHaveTextContent('Decision open')
+    expect(card).toHaveTextContent('Which first step should we approve?')
+    expect(card).not.toHaveTextContent('Investor deadline needs review.')
     expect(
       screen.queryByRole('button', { name: 'Start manual assignment' }),
     ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open project' }))
+    const detail = await screen.findByRole('region', { name: 'Selected project detail' })
+    await waitFor(() => expect(detail).toHaveTextContent('Investor deadline needs review.'))
+    expect(detail).toHaveTextContent('Chief suggestion, not confirmed')
+    expect(detail).toHaveTextContent('Human owner: Unassigned')
     await user.click(screen.getByRole('button', { name: 'Assign first action to me' }))
     expect(await screen.findByText('Claim was not confirmed.')).toBeVisible()
     claimFails = false
@@ -248,6 +341,14 @@ describe('founder first-day journey', () => {
     render(<App />)
     expect(await screen.findByText(/Google connection was declined/)).toBeVisible()
     expect(screen.getByLabelText('Resume a conversation')).toHaveValue(conversationId)
+    await userEvent
+      .setup({ delay: null })
+      .click(screen.getByRole('button', { name: /01 Tell Chief/ }))
+    expect(
+      within(screen.getByRole('region', { name: 'Speak your answer' })).getByRole('button', {
+        name: /Speak instead of typing/,
+      }),
+    ).toBeVisible()
     expect(window.location.search).toBe('')
     expect(requests.some((item) => item.url === '/api/chief/google/connections')).toBe(false)
     expect(screen.queryByText(/Google connection completed/)).not.toBeInTheDocument()
@@ -545,6 +646,7 @@ describe('founder first-day journey', () => {
       return unexpected(request)
     })
     render(<App />)
+    expect(await screen.findByRole('button', { name: /Speak instead of typing/ })).toBeVisible()
     await user.click(await screen.findByText('Speak instead of typing'))
     await user.upload(
       screen.getByLabelText('Or choose a recorded audio file'),
@@ -854,6 +956,7 @@ describe('founder first-day journey', () => {
     await user.click(screen.getByRole('button', { name: /Enter local workspace/ }))
     await user.click(screen.getByRole('button', { name: /Today Your priorities/ }))
     expect(await screen.findByRole('heading', { name: 'Fundraising' })).toBeVisible()
+    await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(screen.getByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
   }, 30_000)

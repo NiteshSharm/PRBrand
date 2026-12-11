@@ -16,7 +16,7 @@ internal static class ApiProblems
                 403 => "Permission denied",
                 404 => "Not found",
                 409 => "Conflict",
-                503 => "Not configured",
+                503 => "Service unavailable",
                 _ => "Request failed"
             },
             detail: detail,

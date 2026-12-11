@@ -234,6 +234,11 @@ function WorkspaceShell({
   const [session, setSession] = useState(initialSession)
   const [workspaceId, setWorkspaceId] = useState(session.workspaces[0]?.id ?? '')
   const [page, setPage] = useState<AppPage>('chief')
+  const [communicationsOpen, setCommunicationsOpen] = useState(false)
+  const [selectedProject, setSelectedProject] = useState<{
+    workspaceId: string
+    projectId: string
+  } | null>(null)
   const [authorization, setAuthorization] = useState<Remote<null>>({ status: 'ready', data: null })
   const [revision, setRevision] = useState(0)
   const [refreshMessage, setRefreshMessage] = useState('')
@@ -251,6 +256,7 @@ function WorkspaceShell({
     const sequence = ++refreshSequence.current
     // Hide/unmount private editorial state before the session or capabilities can be stale.
     setAuthorization({ status: 'loading' })
+    setSelectedProject(null)
     setRevision((value) => value + 1)
     setRefreshMessage('')
     try {
@@ -284,8 +290,22 @@ function WorkspaceShell({
     }
   }
   function navigate(next: AppPage) {
+    setSelectedProject(null)
+    setCommunicationsOpen(sections.some((section) => section.id === next))
     setPage(next)
     window.setTimeout(() => mainRef.current?.focus(), 0)
+  }
+  function openProject(workspaceId: string, projectId: string) {
+    setSelectedProject({ workspaceId, projectId })
+    setCommunicationsOpen(false)
+    if (session.workspaces.some((item) => item.id === workspaceId)) setWorkspaceId(workspaceId)
+    setPage('projects')
+    window.setTimeout(() => mainRef.current?.focus(), 0)
+  }
+  function selectProject(selection: { workspaceId: string; projectId: string } | null) {
+    setSelectedProject(selection)
+    if (selection && session.workspaces.some((item) => item.id === selection.workspaceId))
+      setWorkspaceId(selection.workspaceId)
   }
   return (
     <div className="app-shell">
@@ -315,30 +335,39 @@ function WorkspaceShell({
               </li>
             ))}
           </ul>
-          <p className="sidebar-label communications-label">COMMUNICATIONS</p>
-          <ul>
-            {sections.map((section, index) => (
-              <li key={section.id}>
-                <button
-                  type="button"
-                  onClick={() => navigate(section.id)}
-                  disabled={!workspace && section.id !== 'access'}
-                  aria-current={page === section.id ? 'page' : undefined}
-                >
-                  <span className="nav-number" aria-hidden="true">
-                    {String(index + 4).padStart(2, '0')}
-                  </span>
-                  <span>
-                    {section.label}
-                    <small>{section.detail}</small>
-                  </span>
-                  <span className="nav-arrow" aria-hidden="true">
-                    ↗
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <details
+            className="sidebar-communications"
+            open={communicationsOpen}
+            onToggle={(event) => setCommunicationsOpen(event.currentTarget.open)}
+          >
+            <summary className="sidebar-label communications-label">
+              Communications
+              <small>Profile, writing &amp; approval</small>
+            </summary>
+            <ul>
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate(section.id)}
+                    disabled={!workspace && section.id !== 'access'}
+                    aria-current={page === section.id ? 'page' : undefined}
+                  >
+                    <span className="nav-number" aria-hidden="true">
+                      {String(index + 4).padStart(2, '0')}
+                    </span>
+                    <span>
+                      {section.label}
+                      <small>{section.detail}</small>
+                    </span>
+                    <span className="nav-arrow" aria-hidden="true">
+                      ↗
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         </nav>
         <div className="sidebar-bottom">
           <span className="privacy-dot" aria-hidden="true" />
@@ -423,10 +452,16 @@ function WorkspaceShell({
                   workspaces={session.workspaces}
                   accountId={user.id}
                   onStart={() => navigate('chief')}
+                  onOpenProject={openProject}
                 />
               )}
               {page === 'projects' && (
-                <ProjectsPage workspaces={session.workspaces} accountId={user.id} />
+                <ProjectsPage
+                  workspaces={session.workspaces}
+                  accountId={user.id}
+                  selectedProject={selectedProject ?? undefined}
+                  onSelectProject={selectProject}
+                />
               )}
             </main>
           )}

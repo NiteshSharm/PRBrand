@@ -9,7 +9,6 @@ import {
   type ChiefDecisionSuggestionDto,
   type ChiefProposalDto,
   type ChiefProjectDto,
-  type ChiefTodayDto,
   type WorkspaceDto,
 } from './api'
 import { useRemote, useTask, useUnsavedWarning } from './hooks'
@@ -58,73 +57,89 @@ function activeProposal(conversation: ChiefConversationDto) {
 function ChiefVoiceInput({
   conversationId,
   onTranscript,
+  purpose,
 }: {
   conversationId?: string
   onTranscript: (text: string) => void
+  purpose: 'goal' | 'answer'
 }) {
+  const [expanded, setExpanded] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [consent, setConsent] = useState(false)
   const [locale, setLocale] = useState(() => navigator.language || 'en-US')
   const task = useTask()
   return (
-    <details className="chief-voice">
-      <summary>Speak instead of typing</summary>
-      <VoiceRecorder onRecorded={setFile} disabled={task.busy} />
-      <Field label="Or choose a recorded audio file">
-        {(id) => (
-          <input
-            id={id}
-            type="file"
-            accept="audio/wav,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/flac"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-        )}
-      </Field>
-      <Field
-        label="Speech locale"
-        hint="Use the language of your recording, for example en-US or hi-IN."
-      >
-        {(id) => (
-          <input
-            id={id}
-            value={locale}
-            onChange={(event) => setLocale(event.target.value)}
-            maxLength={20}
-            pattern="[A-Za-z0-9-]+"
-          />
-        )}
-      </Field>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={consent}
-          onChange={(event) => setConsent(event.target.checked)}
-        />
-        I consent to upload this audio to the configured Speech provider for transcription.
-      </label>
+    <section className="chief-voice" aria-label={`Speak your ${purpose}`}>
       <button
         type="button"
-        className="button secondary"
-        disabled={!file || !consent || !locale.trim() || task.busy}
-        onClick={() => {
-          if (!file) return
-          void task.run(
-            () => api.chiefDictation(file, locale.trim(), conversationId),
-            (result) => {
-              onTranscript(result.text)
-              setFile(null)
-            },
-          )
-        }}
+        className="button secondary chief-speak-button"
+        aria-expanded={expanded}
+        aria-controls={`chief-voice-${purpose}`}
+        onClick={() => setExpanded((current) => !current)}
       >
-        {task.busy ? 'Transcribing…' : 'Transcribe for review'}
+        <span aria-hidden="true">🎙</span> <span>Speak instead of typing</span>
       </button>
-      <p className="subtle">
-        Review and correct the text in the answer field before sending it. Audio is not saved as a
-        conversation turn.
-      </p>
-      <TaskFeedback {...task} />
-    </details>
+      {expanded && (
+        <div id={`chief-voice-${purpose}`} className="chief-voice-panel stack">
+          <VoiceRecorder onRecorded={setFile} disabled={task.busy} />
+          <p className="subtle">Use the recorded audio option below if you already have a file.</p>
+          <Field label="Or choose a recorded audio file">
+            {(id) => (
+              <input
+                id={id}
+                type="file"
+                accept="audio/wav,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/flac"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+              />
+            )}
+          </Field>
+          <Field
+            label="Speech locale"
+            hint="Use the language of your recording, for example en-US or hi-IN."
+          >
+            {(id) => (
+              <input
+                id={id}
+                value={locale}
+                onChange={(event) => setLocale(event.target.value)}
+                maxLength={20}
+                pattern="[A-Za-z0-9-]+"
+              />
+            )}
+          </Field>
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => setConsent(event.target.checked)}
+            />
+            I consent to upload this audio to the configured Speech provider for transcription.
+          </label>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={!file || !consent || !locale.trim() || task.busy}
+            onClick={() => {
+              if (!file) return
+              void task.run(
+                () => api.chiefDictation(file, locale.trim(), conversationId),
+                (result) => {
+                  onTranscript(result.text)
+                  setFile(null)
+                },
+              )
+            }}
+          >
+            {task.busy ? 'Transcribing…' : 'Transcribe for review'}
+          </button>
+          <p className="subtle">
+            Review and correct the text in the answer field before sending it. Audio is not saved as
+            a conversation turn.
+          </p>
+          <TaskFeedback {...task} />
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -599,10 +614,10 @@ export function ChiefPage({
     <div className="chief-layout">
       <header className="page-heading">
         <p className="eyebrow">01 / CHIEF OF STAFF</p>
-        <h1>Start with Chief of Staff</h1>
+        <h1>What would you like to move forward?</h1>
         <p className="lede">
-          Tell Chief what you want to accomplish by speaking or typing. Answer a few follow-up
-          questions, then review the plan before any projects start.
+          Tell Chief your goal in one sentence. You can add detail and correct the plan before work
+          begins.
         </p>
       </header>
       {remote.status === 'loading' && <Loading label="Loading your conversations…" />}
@@ -638,30 +653,16 @@ export function ChiefPage({
       )}
       {!selectedId && (
         <>
-          <p className="chief-stage-caption">Step 1 of 3 · Tell Chief your goal</p>
-          <ol className="chief-first-steps" aria-label="What happens next">
-            <li>
-              <strong>Tell Chief</strong>
-              <span>Speak or type your goal and answer follow-ups.</span>
-            </li>
-            <li>
-              <strong>Add context</strong>
-              <span>Optional websites, documents, or availability.</span>
-            </li>
-            <li>
-              <strong>Review &amp; start</strong>
-              <span>Correct the plan, choose workspaces, then create projects.</span>
-            </li>
-          </ol>
+          <p className="chief-stage-caption">1 of 3 · Goal → Context (optional) → Review</p>
           <form className="chief-start section-block stack" onSubmit={(event) => void start(event)}>
             <Field
               label="Outcome or challenge"
-              hint="Include ventures, people, deadlines, commitments, and where you need help. You can add or correct details later."
+              hint="A sentence is enough. Chief will ask about people, deadlines, and context when it matters."
             >
               {(id) => (
                 <textarea
                   id={id}
-                  rows={7}
+                  rows={4}
                   value={initialText}
                   onChange={(event) => {
                     setInitialText(event.target.value)
@@ -673,6 +674,7 @@ export function ChiefPage({
               )}
             </Field>
             <ChiefVoiceInput
+              purpose="goal"
               onTranscript={(text) => {
                 setInitialText((current) => (current ? `${current}\n${text}` : text))
                 setStartKey(newKey())
@@ -1008,6 +1010,7 @@ export function ChiefPage({
                 </Field>
                 <ChiefVoiceInput
                   conversationId={conversation.id}
+                  purpose="answer"
                   onTranscript={(text) => {
                     setTurnText((current) => (current ? `${current}\n${text}` : text))
                     setTurnKey(newKey())
@@ -1752,6 +1755,16 @@ function ProjectCard({
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
   const task = useTask()
   const claimKeys = useRef(new Map<string, string>())
+  if (project.status === 'sourceRevoked')
+    return (
+      <article className="chief-project section-block">
+        <h2>{project.title}</h2>
+        <Notice tone="warning">
+          A source used by this project was revoked. Review current access and context before
+          continuing.
+        </Notice>
+      </article>
+    )
   return (
     <article className="chief-project section-block">
       <p className="eyebrow">PROJECT · {project.status}</p>
@@ -1988,114 +2001,315 @@ function ProjectCard({
   )
 }
 
+type ProjectSelection = { workspaceId: string; projectId: string }
+type TodayGroup = 'Needs you' | 'Working' | 'Ready'
+
+function todaySummary(
+  project: ChiefProjectDto,
+  accountId: string,
+): { group: TodayGroup; status: string; next: string } {
+  if (project.status === 'sourceRevoked')
+    return {
+      group: 'Needs you',
+      status: 'Source access changed',
+      next: 'Review the project before continuing.',
+    }
+  if (project.decision?.status === 'open')
+    return { group: 'Needs you', status: 'Decision open', next: project.decision.question }
+  const mine = project.assignments.find((item) => item.ownerAccountId === accountId)
+  if (mine?.status === 'offered')
+    return {
+      group: 'Needs you',
+      status: 'Human assignment offered',
+      next: 'Accept or decline the assignment.',
+    }
+  if (mine?.status === 'submitted' && project.canManage)
+    return {
+      group: 'Needs you',
+      status: 'Human result submitted',
+      next: 'Review the submitted result.',
+    }
+  if (mine?.status === 'changesRequested')
+    return {
+      group: 'Needs you',
+      status: 'Changes requested',
+      next: 'Review the feedback and update your result.',
+    }
+  if (mine?.status === 'planned')
+    return {
+      group: 'Needs you',
+      status: 'Human assignment planned',
+      next: 'Start your first action when ready.',
+    }
+  if (project.assignments.some((item) => item.status === 'submitted') && project.canManage)
+    return {
+      group: 'Needs you',
+      status: 'Human result submitted',
+      next: 'Review the submitted result.',
+    }
+  if (project.assignments.some((item) => item.status === 'completed'))
+    return {
+      group: 'Ready',
+      status: 'Human assignment completed',
+      next: 'Review the recorded result and choose what follows.',
+    }
+  if (mine?.status === 'inProgress')
+    return {
+      group: 'Working',
+      status: 'Your human assignment is in progress',
+      next: 'Continue the assignment or record a result.',
+    }
+  if (project.assignments.some((item) => item.status === 'inProgress'))
+    return {
+      group: 'Working',
+      status: 'A human assignment is in progress',
+      next: 'Check the project for its next update.',
+    }
+  return {
+    group: 'Working',
+    status: 'Project active',
+    next: 'Open the project to review its first action.',
+  }
+}
+
+function workspaceName(workspaces: WorkspaceDto[], id: string) {
+  return workspaces.find((item) => item.id === id)?.name ?? 'Authorized workspace'
+}
+
 export function TodayPage({
   workspaces,
   accountId,
   onStart,
+  onOpenProject,
 }: {
   workspaces: WorkspaceDto[]
   accountId: string
   onStart: () => void
+  onOpenProject: (workspaceId: string, projectId: string) => void
 }) {
   const load = useCallback((signal: AbortSignal) => api.chiefToday(signal), [])
   const { remote, reload } = useRemote('chief-today', load)
+  const groups: TodayGroup[] = ['Needs you', 'Working', 'Ready']
   return (
     <div className="stack">
       <header className="page-heading">
         <p className="eyebrow">02 / TODAY</p>
         <h1>What needs your attention</h1>
         <p className="lede">
-          A live view across projects you can currently access. Assignment status is recorded work,
-          not an AI run.
+          Current decisions and human assignments across projects you can access.
         </p>
       </header>
       {remote.status === 'loading' && <Loading label="Loading authorized project work…" />}
       {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
-      {remote.status === 'ready' && remote.data.projects.length === 0 && (
-        <Empty title="Nothing is assigned yet">
-          Tell your Chief of Staff what you want to move forward, then review and start a project.
-        </Empty>
+      {remote.status === 'ready' && (
+        <div className="actions">
+          <button type="button" className="button secondary" onClick={reload}>
+            Refresh Today
+          </button>
+        </div>
       )}
       {remote.status === 'ready' && remote.data.projects.length === 0 && (
-        <button type="button" className="button primary" onClick={onStart}>
-          Start a conversation
-        </button>
+        <>
+          <Empty title="Nothing needs your attention yet">
+            Tell Chief what you want to move forward, then review the proposed projects.
+          </Empty>
+          <button type="button" className="button primary" onClick={onStart}>
+            Start a conversation
+          </button>
+        </>
       )}
-      {remote.status === 'ready' && remote.data.projects.length > 0 && (
-        <ProjectList
-          today={remote.data}
-          workspaces={workspaces}
-          accountId={accountId}
-          reload={reload}
-        />
+      {remote.status === 'ready' &&
+        groups.map((group) => {
+          const projects = remote.data.projects.filter(
+            (project) => todaySummary(project, accountId).group === group,
+          )
+          if (projects.length === 0) return null
+          return (
+            <section key={group} className="chief-today-group" aria-label={group}>
+              <h2>{group}</h2>
+              <div className="chief-today-grid">
+                {projects.map((project) => {
+                  const summary = todaySummary(project, accountId)
+                  return (
+                    <article
+                      key={`${project.workspaceId}:${project.id}`}
+                      className="chief-today-card"
+                    >
+                      <p className="eyebrow">{workspaceName(workspaces, project.workspaceId)}</p>
+                      <h3>{project.title}</h3>
+                      {project.outcome && <p className="chief-today-outcome">{project.outcome}</p>}
+                      <p className="chief-today-status">{summary.status}</p>
+                      <p>{summary.next}</p>
+                      <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => onOpenProject(project.workspaceId, project.id)}
+                      >
+                        Open project
+                      </button>
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      {remote.status === 'ready' && (
+        <p className="subtle">
+          This view reflects recorded project, decision, and human assignment status. Open a project
+          for Researcher runs, sources, watches, and full activity.
+        </p>
       )}
     </div>
+  )
+}
+
+function ProjectDetail({
+  selection,
+  workspace,
+  accountId,
+  onUpdated,
+  onBack,
+}: {
+  selection: ProjectSelection
+  workspace: string
+  accountId: string
+  onUpdated: () => void
+  onBack: () => void
+}) {
+  const [revision, setRevision] = useState(0)
+  const load = useCallback(
+    (signal: AbortSignal) => api.chiefProject(selection.workspaceId, selection.projectId, signal),
+    [selection.workspaceId, selection.projectId],
+  )
+  const { remote, reload } = useRemote(
+    `${selection.workspaceId}:${selection.projectId}:${revision}`,
+    load,
+  )
+  function refresh() {
+    setRevision((value) => value + 1)
+    onUpdated()
+  }
+  return (
+    <section className="chief-project-detail" aria-label="Selected project detail">
+      <div className="actions">
+        <button type="button" className="button secondary" onClick={onBack}>
+          Back to projects
+        </button>
+        <button type="button" className="button secondary" onClick={refresh}>
+          Refresh project
+        </button>
+      </div>
+      {remote.status === 'loading' && <Loading label="Checking current project access…" />}
+      {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
+      {remote.status === 'ready' && (
+        <ProjectCard
+          project={remote.data}
+          workspaceName={workspace}
+          accountId={accountId}
+          onUpdated={refresh}
+        />
+      )}
+    </section>
   )
 }
 
 export function ProjectsPage({
   workspaces,
   accountId,
+  selectedProject,
+  onSelectProject,
 }: {
   workspaces: WorkspaceDto[]
   accountId: string
+  selectedProject?: ProjectSelection | undefined
+  onSelectProject?: (selection: ProjectSelection | null) => void
 }) {
   const load = useCallback((signal: AbortSignal) => api.chiefToday(signal), [])
   const { remote, reload } = useRemote('chief-projects', load)
+  const [localSelection, setLocalSelection] = useState<ProjectSelection | null>(null)
+  const [selectionLost, setSelectionLost] = useState(false)
+  const selection = selectedProject ?? localSelection
+  const choose = (next: ProjectSelection | null) => {
+    setSelectionLost(false)
+    if (onSelectProject) onSelectProject(next)
+    else setLocalSelection(next)
+  }
+  const selectedSummary =
+    remote.status === 'ready' && selection
+      ? remote.data.projects.find(
+          (item) => item.workspaceId === selection.workspaceId && item.id === selection.projectId,
+        )
+      : undefined
+  useEffect(() => {
+    if (remote.status === 'ready' && selection && !selectedSummary) {
+      setSelectionLost(true)
+      if (onSelectProject) onSelectProject(null)
+      else setLocalSelection(null)
+    }
+  }, [remote, selection, selectedSummary, onSelectProject])
   return (
     <div className="stack">
       <header className="page-heading">
         <p className="eyebrow">03 / PROJECTS</p>
         <h1>Your projects</h1>
         <p className="lede">
-          {workspaces.length} authorized workspace{workspaces.length === 1 ? '' : 's'}. Project
-          details are checked again by the server before use.
+          Choose a project to see its work, sources, decisions, and full controls.
         </p>
       </header>
       {remote.status === 'loading' && <Loading label="Loading authorized projects…" />}
       {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
+      {remote.status === 'ready' && (
+        <div className="actions">
+          <button type="button" className="button secondary" onClick={reload}>
+            Refresh projects
+          </button>
+        </div>
+      )}
+      {selectionLost && (
+        <Notice tone="warning">
+          The selected project is no longer in your authorized list. Its detail has been closed.
+        </Notice>
+      )}
       {remote.status === 'ready' && remote.data.projects.length === 0 && (
         <Empty title="No projects to show">
-          Create one through your Chief of Staff, or ask for an explicit project grant.
+          Create one through Chief, or ask for an explicit project grant.
         </Empty>
       )}
-      {remote.status === 'ready' && (
-        <ProjectList
-          today={remote.data}
-          workspaces={workspaces}
-          accountId={accountId}
-          reload={reload}
-        />
+      {remote.status === 'ready' && remote.data.projects.length > 0 && !selectedSummary && (
+        <ul className="chief-project-list" aria-label="Authorized projects">
+          {remote.data.projects.map((project) => (
+            <li key={`${project.workspaceId}:${project.id}`}>
+              <button
+                type="button"
+                aria-current={
+                  selection?.workspaceId === project.workspaceId &&
+                  selection.projectId === project.id
+                    ? 'true'
+                    : undefined
+                }
+                onClick={() => choose({ workspaceId: project.workspaceId, projectId: project.id })}
+              >
+                <span>
+                  <strong>{project.title}</strong>
+                  <small>{workspaceName(workspaces, project.workspaceId)}</small>
+                </span>
+                <span>{project.status}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
-  )
-}
-
-function ProjectList({
-  today,
-  workspaces,
-  accountId,
-  reload,
-}: {
-  today: ChiefTodayDto
-  workspaces: WorkspaceDto[]
-  accountId: string
-  reload: () => void
-}) {
-  return (
-    <div className="chief-project-grid">
-      {today.projects.map((project) => (
-        <ProjectCard
-          key={`${project.workspaceId}:${project.id}`}
-          project={project}
-          workspaceName={
-            workspaces.find((item) => item.id === project.workspaceId)?.name ??
-            'Authorized workspace'
-          }
+      {remote.status === 'ready' && selection && selectedSummary && (
+        <ProjectDetail
+          key={`${selection.workspaceId}:${selection.projectId}`}
+          selection={selection}
+          workspace={workspaceName(workspaces, selection.workspaceId)}
           accountId={accountId}
           onUpdated={reload}
+          onBack={() => choose(null)}
         />
-      ))}
+      )}
     </div>
   )
 }

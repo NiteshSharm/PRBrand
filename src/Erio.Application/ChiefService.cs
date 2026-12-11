@@ -1,14 +1,16 @@
 using System.Data;
+using System.Diagnostics;
 using System.Text.Json;
 using Erio.Application.Persistence;
 using Erio.Contracts;
 using Erio.Ports;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Erio.Application;
 
 public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceGate,
-    IChiefPlanner planner, TimeProvider clock)
+    IChiefPlanner planner, TimeProvider clock, ILogger<ChiefService> logger)
 {
     private DateTimeOffset Now => clock.GetUtcNow();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -258,6 +260,15 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         }
         catch (Exception ex) when (ex is ProviderFailureException or ProviderOutputException or EditorialException)
         {
+            var failureCode = ex switch
+            {
+                ProviderFailureException provider => provider.Code,
+                ProviderOutputException output => output.Code,
+                EditorialException validation => validation.Code,
+                _ => throw new InvalidOperationException()
+            };
+            logger.LogWarning("Chief planning failed: {FailureCode}; failure type {FailureType}; correlation {CorrelationId}",
+                failureCode, ex.GetType().Name, Activity.Current?.Id);
             failure = new EditorialException(503, "chiefPlannerFailed", "Planning failed. Your words are saved; retry planning.");
         }
         await using var finish = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);

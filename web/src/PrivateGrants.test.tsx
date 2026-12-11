@@ -147,6 +147,7 @@ describe('owner-only private-reference grants', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByText('Private intake hidden for this role')).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
@@ -195,6 +196,7 @@ describe('fresh private capabilities', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByText(executive.examples)).toBeVisible()
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
@@ -236,6 +238,7 @@ describe('fresh private capabilities', () => {
       return unexpected(request)
     })
     render(<App />)
+    await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Sensitive topics & boundaries')).toHaveValue(
       executive.sensitiveTopics,

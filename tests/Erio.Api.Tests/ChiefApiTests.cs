@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Erio.Api.Auth;
 using Erio.Application.Persistence;
 using Erio.Contracts;
@@ -55,6 +56,45 @@ public sealed class ChiefApiTests
             }
             return await new DeterministicChiefPlanner().PlanAsync(input, cancellationToken);
         }
+    }
+
+    private sealed class FailingOnceChiefPlanner(bool invalidOutput) : IChiefPlanner
+    {
+        private int calls;
+
+        public Task<ChiefPlannerResult> PlanAsync(ChiefPlannerInput input, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                if (invalidOutput) throw new ProviderOutputException("chiefInvalidOutput");
+                throw new ProviderFailureException("chiefFoundryHttp429", retryable: true);
+            }
+            return new DeterministicChiefPlanner().PlanAsync(input, cancellationToken);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Runtime_planner_failure_is_not_reported_as_missing_configuration_and_saved_turn_can_be_retried(
+        bool invalidOutput)
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync(seedDemo: false,
+            configureCapture: o => o.ChiefPlanner = new FailingOnceChiefPlanner(invalidOutput));
+        using var founder = await fixture.LoginOidcAsync("retry-founder", "retry-founder@example.invalid");
+        using var response = await founder.SendAsync(HttpMethod.Post, "/api/chief/conversations",
+            new ChiefStartRequest("A private synthetic goal", true), Guid.NewGuid());
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(ApiClient.Json);
+        Assert.Equal("Service unavailable", problem.GetProperty("title").GetString());
+        Assert.Equal("chiefPlannerFailed", problem.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(problem.GetProperty("traceId").GetString()));
+        var saved = Assert.Single(await founder.GetAsync<ChiefConversationDto[]>("/api/chief/conversations"));
+        Assert.Equal("plannerFailed", saved.Status);
+        var retried = await founder.PostAsync<ChiefConversationDto>(
+            $"/api/chief/conversations/{saved.Id}/plan", new ChiefPlanRequest(true));
+        Assert.Equal("question", retried.Status);
+        Assert.Equal("A private synthetic goal", Assert.Single(retried.Turns).Text);
     }
 
     private static async Task<ChiefConversationDto> Proposed(ApiClient user)

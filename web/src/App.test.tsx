@@ -14,6 +14,12 @@ import {
 import { json, mockApi, problem, unexpected } from './test/server'
 import { adminMember, adminSession, noCapabilities, ownerMember } from './test/access-fixtures'
 
+async function expandCommunications() {
+  await userEvent
+    .setup({ delay: null })
+    .click(await screen.findByText('Communications', { selector: 'summary' }))
+}
+
 describe('session, capability and scope boundaries', () => {
   it('signs in the selected persona, refreshes CSRF, and never requests private endpoints for an editor', async () => {
     const user = userEvent.setup({ delay: null })
@@ -46,6 +52,10 @@ describe('session, capability and scope boundaries', () => {
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Local demo persona'), ids.editor)
     await user.click(screen.getByRole('button', { name: /Enter local workspace/ }))
+    const communications = await screen.findByText('Communications', { selector: 'summary' })
+    expect(communications.closest('details')).not.toHaveAttribute('open')
+    await user.click(communications)
+    expect(communications.closest('details')).toHaveAttribute('open')
     await user.click(screen.getByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
     await user.click(screen.getByRole('button', { name: /Library Private to cleared/ }))
@@ -86,6 +96,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await expandCommunications()
     await userEvent
       .setup({ delay: null })
       .click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
@@ -103,6 +114,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await expandCommunications()
     await userEvent
       .setup({ delay: null })
       .click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
@@ -157,6 +169,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await expandCommunications()
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: '+ Create executive profile' }))
     expect(screen.getByText('Creation does not grant editorial or approval access.')).toBeVisible()
@@ -208,6 +221,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await expandCommunications()
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     await user.click(await screen.findByRole('button', { name: '+ Create executive profile' }))
     await user.selectOptions(await screen.findByLabelText('Profile owner'), ids.owner)
@@ -247,6 +261,7 @@ describe('session, capability and scope boundaries', () => {
       return unexpected(request)
     })
     render(<App />)
+    await expandCommunications()
     await user.click(await screen.findByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Sensitive topics & boundaries')).toHaveValue(
       'PRIVATE PROFILE BOUNDARIES',
