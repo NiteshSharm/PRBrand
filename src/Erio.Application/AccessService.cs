@@ -119,6 +119,7 @@ public sealed partial class EditorialService
             }
             if (disabled)
             {
+                await ChiefResearchService.InvalidateAccountRunsAsync(db, w, accountId, null, ct);
                 var projectGrants = await db.ChiefProjectGrants.Where(g => g.WorkspaceId == w &&
                     g.AccountId == accountId && !g.Revoked).ToArrayAsync(ct);
                 foreach (var projectGrant in projectGrants)

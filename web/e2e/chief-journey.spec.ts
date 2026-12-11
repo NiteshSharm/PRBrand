@@ -225,7 +225,7 @@ test('real API and SQL: one named venture creates one corrected project that per
       },
       { timeout: 20_000 },
     )
-    .toMatch(/completed/i)
+    .toMatch(/partial/i)
   await researchRun.locator('summary').click()
   await expect(researchRun.getByText(/External, unverified claim/)).toBeVisible()
   await researchRun.getByRole('button', { name: 'Mark findings reviewed' }).click()

@@ -57,6 +57,7 @@ function ResearchRun({
   onReview,
   onRetry,
   onDelete,
+  onCancel,
 }: {
   run: ChiefResearchRunDto
   project: ChiefProjectDto
@@ -66,8 +67,23 @@ function ResearchRun({
   onReview: (run: ChiefResearchRunDto, accept: boolean) => void
   onRetry: (run: ChiefResearchRunDto) => void
   onDelete: (run: ChiefResearchRunDto) => void
+  onCancel: (run: ChiefResearchRunDto) => void
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const artifact = run.artifact
+  const showArtifact =
+    (run.status === 'completed' || run.status === 'partial') &&
+    artifact &&
+    !run.findings.some((finding) => finding.status === 'invalidated') &&
+    artifact.citations.every((citation) =>
+      run.findings.some(
+        (finding) =>
+          finding.sourceId === citation.sourceId &&
+          finding.sourceVersion === citation.sourceVersion &&
+          (finding.status === 'unverified' || finding.status === 'unknown'),
+      ),
+    )
   const reviewable =
     project.canManage &&
     run.reviewStatus === 'pending' &&
@@ -75,6 +91,7 @@ function ResearchRun({
   const canAccept = run.findings.some((finding) => finding.status === 'unverified')
   const retryable =
     project.canManage &&
+    project.canExecute &&
     run.reviewStatus === 'pending' &&
     (run.status === 'partial' || run.status === 'failed') &&
     run.attempts < 2 &&
@@ -97,24 +114,84 @@ function ResearchRun({
             Deadline {dateTime(run.deadlineAt)} · attempt {run.attempts}/2 · review{' '}
             {run.reviewStatus}
           </p>
-          {(run.status === 'queued' || run.status === 'running') && (
-            <p className="subtle">
-              The research is still processing. Refresh runs to check progress.
-            </p>
+          {run.status === 'queued' && (
+            <p className="subtle">Waiting to start. Refresh runs to check progress.</p>
+          )}
+          {run.status === 'running' && (
+            <p className="subtle">Research is in progress. Refresh runs to check progress.</p>
           )}
           {run.status === 'invalidated' && (
             <p className="subtle">
-              A selected website changed. Start a new run with current sources.
+              A selected website changed or is no longer available. Start new research with current
+              sources.
             </p>
           )}
           {run.status === 'failed' && (
-            <p className="subtle">The run failed: {run.errorCode || 'no usable sources'}.</p>
+            <p className="subtle">The run failed: {run.errorCode || 'reason unavailable'}.</p>
+          )}
+          {run.status === 'cancelled' && (
+            <p className="subtle">This research was stopped. No completed result is available.</p>
           )}
           {run.status === 'partial' && (
             <p className="subtle">
               This result is partial. Some selected sources failed or did not support the question;
               review those gaps before marking the findings reviewed.
             </p>
+          )}
+          {showArtifact && (
+            <section aria-label="Researcher result">
+              <h5>Answer</h5>
+              <p>{artifact.answer}</p>
+              <h5>Citations</h5>
+              {artifact.citations.length === 0 && <p>No citations were returned.</p>}
+              <ul>
+                {artifact.citations.map((citation, index) => {
+                  const finding = run.findings.find(
+                    (item) =>
+                      item.sourceId === citation.sourceId &&
+                      item.sourceVersion === citation.sourceVersion &&
+                      (item.status === 'unverified' || item.status === 'unknown'),
+                  )
+                  return (
+                    <li key={`${citation.sourceId}:${citation.sourceVersion}:${index}`}>
+                      <p>{citation.claim}</p>
+                      <blockquote>{citation.quote}</blockquote>
+                      <p className="subtle">
+                        Source {citation.sourceId} · version {citation.sourceVersion}
+                        {finding && (
+                          <>
+                            {' '}
+                            · <SafeSourceLink url={finding.url}>Source citation</SafeSourceLink>
+                          </>
+                        )}
+                      </p>
+                    </li>
+                  )
+                })}
+              </ul>
+              <h5>Gaps and unknowns</h5>
+              {artifact.gaps.length ? (
+                <ul>
+                  {artifact.gaps.map((gap, index) => (
+                    <li key={index}>{gap}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No gaps were reported. Check the evidence before relying on this answer.</p>
+              )}
+              <p className="subtle">External claims remain unverified and require review.</p>
+            </section>
+          )}
+          {artifact &&
+            (run.status === 'completed' || run.status === 'partial') &&
+            !showArtifact && (
+              <p>
+                Result unavailable because a cited source is no longer current. Start new research
+                with current sources.
+              </p>
+            )}
+          {!artifact && run.status === 'completed' && (
+            <p>No Researcher answer is available for this run. Review the source findings below.</p>
           )}
           {run.findings.length > 0 && (
             <ul className="chief-research-findings">
@@ -152,6 +229,42 @@ function ResearchRun({
             >
               Retry failed sources
             </button>
+          )}
+          {project.canManage && (run.status === 'queued' || run.status === 'running') && (
+            <div className="stack">
+              {!confirmCancel ? (
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={busy}
+                  onClick={() => setConfirmCancel(true)}
+                >
+                  Stop research
+                </button>
+              ) : (
+                <div role="group" aria-label={`Stop research for ${run.question}`}>
+                  <p>Ask to stop this research? Its current server status will be refreshed.</p>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={busy}
+                      onClick={() => setConfirmCancel(false)}
+                    >
+                      Keep researching
+                    </button>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={busy}
+                      onClick={() => onCancel(run)}
+                    >
+                      Confirm stop research
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
           {project.canManage && (
             <div className="stack">
@@ -198,7 +311,7 @@ function ResearchRun({
   )
 }
 
-/** A deliberately started scan of current, reviewed project websites. */
+/** A deliberately started Researcher task using selected project websites. */
 export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
   const [open, setOpen] = useState(false)
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null)
@@ -206,6 +319,7 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
   const [question, setQuestion] = useState('')
   const [timeLimitMinutes, setTimeLimitMinutes] = useState(5)
   const startKey = useRef<string | null>(null)
+  const cancelKeys = useRef(new Map<string, string>())
   const task = useTask()
   const workspaceId = project.workspaceId
   const projectId = project.id
@@ -216,10 +330,10 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
   )
   const loadWebsites = useCallback(
     (signal: AbortSignal) =>
-      open && project.canManage
+      open && project.canManage && project.canExecute
         ? api.chiefProjectWebsites(workspaceId, projectId, signal)
         : Promise.resolve([]),
-    [open, project.canManage, workspaceId, projectId],
+    [open, project.canManage, project.canExecute, workspaceId, projectId],
   )
   const { remote: runs, reload: reloadRuns } = useRemote(
     `chief-research-runs-${workspaceId}-${projectId}`,
@@ -246,11 +360,11 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
     <details className="chief-research" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary>Research from reviewed websites</summary>
       <p className="field-hint">
-        Start a bounded scan of websites already accepted for this project. Findings are external,
-        unverified claims. Reviewing a run records your decision; it does not change the plan or
-        authorize public use.
+        Ask the Researcher a question using only the currently accepted project websites you select,
+        within the chosen time limit. Results and external claims need review. Reviewing a run
+        records your decision; it does not change the plan or authorize public use.
       </p>
-      {project.canManage && (
+      {project.canManage && project.canExecute && (
         <form
           className="stack"
           onSubmit={(event) => {
@@ -345,6 +459,11 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
           </button>
         </form>
       )}
+      {project.canManage && !project.canExecute && (
+        <p className="subtle">
+          You can manage this project, but need execution permission to start or retry research.
+        </p>
+      )}
       <TaskFeedback busy={task.busy} error={task.error} message={task.message} />
       <div className="chief-research-heading">
         <h4>Research runs</h4>
@@ -397,6 +516,26 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
                   reloadRuns,
                 )
               }
+              onCancel={(current) => {
+                const identity = `${current.id}:${current.version}`
+                const key = cancelKeys.current.get(identity) ?? crypto.randomUUID()
+                cancelKeys.current.set(identity, key)
+                void task.run(async () => {
+                  try {
+                    const result = await api.cancelChiefResearchRun(
+                      workspaceId,
+                      projectId,
+                      current.id,
+                      { expectedVersion: current.version },
+                      key,
+                    )
+                    cancelKeys.current.delete(identity)
+                    return result
+                  } finally {
+                    reloadRuns()
+                  }
+                })
+              }}
               onDelete={(current) =>
                 void task.run(
                   async () => {

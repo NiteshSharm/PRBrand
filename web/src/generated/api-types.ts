@@ -11532,6 +11532,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                    /** @description Antiforgery request token from GET /api/session, paired with the same-origin cookie. */
+                    "X-CSRF-TOKEN": string;
+                };
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                    runId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChiefResearchCancelRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefResearchRunDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspaceId}/projects/{projectId}/research-runs/{runId}/retry": {
         parameters: {
             query?: never;
@@ -23663,6 +23822,8 @@ export interface components {
             decision?: (null) | components["schemas"]["ChiefDecisionDto"];
             /** @default false */
             canManage: boolean;
+            /** @default false */
+            canExecute: boolean;
         };
         ChiefProjectGrantDto: {
             /** Format: uuid */
@@ -23761,6 +23922,33 @@ export interface components {
             candidates: components["schemas"]["ChiefCandidateDto"][];
             inputManifest?: (null) | components["schemas"]["ChiefPlanningInputManifestDto"];
         };
+        ChiefResearchArtifactDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            attempt: number;
+            answer: string;
+            citations: components["schemas"]["ChiefResearchCitationDto"][];
+            gaps: string[];
+            provider: string;
+            model: string;
+            promptVersion: string;
+            contentHash: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ChiefResearchCancelRequest: {
+            /** Format: int32 */
+            expectedVersion: number;
+        };
+        ChiefResearchCitationDto: {
+            claim: string;
+            /** Format: uuid */
+            sourceId: string;
+            /** Format: int32 */
+            sourceVersion: number;
+            quote: string;
+        };
         ChiefResearchFindingDto: {
             /** Format: uuid */
             sourceId: string;
@@ -23811,6 +23999,7 @@ export interface components {
             /** Format: date-time */
             reviewedAt: string | null;
             errorCode: string | null;
+            artifact: (null) | components["schemas"]["ChiefResearchArtifactDto"];
         };
         ChiefResearchRunRequest: {
             /** Format: int32 */

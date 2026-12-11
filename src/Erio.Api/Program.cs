@@ -107,6 +107,7 @@ builder.Services.AddScoped<OidcAccountService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
 builder.Services.AddCaptureProviders(builder.Configuration, builder.Environment);
+builder.Services.AddProjectResearcher();
 builder.Services.AddIntelligenceOperations(sp => CaptureComposition.IsLocal(sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()), r => r.Mode == "deterministic" ? new Erio.Providers.FixtureFeedReader() : new Erio.Providers.CuratedFeedReader(r.CuratedHosts), new Erio.Providers.DeterministicSignalMatcher());
 builder.Services.AddEditorialGeneration(builder.Configuration, builder.Environment);
 builder.AddEditorialAuthentication();

@@ -4,6 +4,7 @@ using Erio.Application.Intelligence;
 using Erio.Application.Persistence;
 using Erio.Contracts;
 using Erio.Ports;
+using Erio.Providers;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -331,10 +332,11 @@ public sealed class ChiefWatchTests
         await using (var db = fixture.Db())
         {
             var processor = new ChiefResearchService(db, new WorkspaceGate(db),
-                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock);
+                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock,
+                new DeterministicProjectResearcher());
             Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
         }
-        Assert.Equal("completed", (await founder.GetAsync<ChiefResearchRunDto>(
+        Assert.Equal("partial", (await founder.GetAsync<ChiefResearchRunDto>(
             $"{researchPath}/{research.Id}")).Status);
         var changedReader = new TestWatchReader((_, publisher, _) => Task.FromResult(Page(publisher,
             "This synthetic website now describes a new project milestone and customer service.")));

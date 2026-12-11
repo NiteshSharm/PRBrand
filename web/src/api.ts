@@ -97,6 +97,7 @@ export type ChiefResearchFindingDto = Schema<'ChiefResearchFindingDto'>
 export type ChiefResearchRunRequest = Schema<'ChiefResearchRunRequest'>
 export type ChiefResearchReviewRequest = Schema<'ChiefResearchReviewRequest'>
 export type ChiefResearchRetryRequest = Schema<'ChiefResearchRetryRequest'>
+export type ChiefResearchCancelRequest = Schema<'ChiefResearchCancelRequest'>
 export type ChiefWebsiteWatchCreateRequest = Schema<'ChiefWebsiteWatchCreateRequest'>
 export type ChiefWebsiteWatchVersionRequest = Schema<'ChiefWebsiteWatchVersionRequest'>
 export type ChiefWebsiteWatchResumeRequest = Schema<'ChiefWebsiteWatchResumeRequest'>
@@ -625,6 +626,18 @@ export class EditorialApi {
   ) {
     return this.request<ChiefResearchRunDto>(
       `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}/retry`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  cancelChiefResearchRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefResearchCancelRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefResearchRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs/${encodeURIComponent(runId)}/cancel`,
       { method: 'POST', body, idempotencyKey },
     )
   }

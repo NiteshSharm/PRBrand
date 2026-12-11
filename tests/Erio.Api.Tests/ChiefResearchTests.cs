@@ -4,6 +4,7 @@ using Erio.Application;
 using Erio.Application.Intelligence;
 using Erio.Application.Persistence;
 using Erio.Contracts;
+using Erio.Ports;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Xunit;
@@ -39,12 +40,12 @@ public sealed class ChiefResearchTests
             [new(first.Id, first.Version), new(second.Id, second.Version)]);
         var run = await founder.PostAsync<ChiefResearchRunDto>(path,
             creationRequest, creationKey);
-        await using (var db = fixture.Db())
-        {
-            var processor = new ChiefResearchService(db, new WorkspaceGate(db),
-                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock);
-            Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
-        }
+        var blocking = new BlockingResearcher();
+        await using var activeDb = fixture.Db();
+        var activeWork = new ChiefResearchService(activeDb, new WorkspaceGate(activeDb),
+            IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock, blocking)
+            .ProcessOneAsync(CancellationToken.None);
+        await blocking.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var running = await founder.GetAsync<ChiefResearchRunDto>($"{path}/{run.Id}");
         Assert.Equal("running", running.Status);
         await using (var db = fixture.Db())
@@ -95,12 +96,15 @@ public sealed class ChiefResearchTests
                 x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id &&
                 x.AccountId == DemoIds.Editor);
             editorGrant.CanManage = true;
+            editorGrant.CanExecute = true;
             editorGrant.Version++;
             await db.SaveChangesAsync();
         }
         using (var deleted = await editor.SendAsync(HttpMethod.Delete,
             $"{path}/{run.Id}?expectedVersion={running.Version}"))
             Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        blocking.Release.TrySetResult();
+        Assert.True(await activeWork);
         await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Delete,
             $"{path}/{run.Id}?expectedVersion={running.Version}"), HttpStatusCode.NotFound);
         await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Get, $"{path}/{run.Id}"),
@@ -146,6 +150,7 @@ public sealed class ChiefResearchTests
                 AccountId = DemoIds.Admin,
                 CanRead = true,
                 CanManage = true,
+                CanExecute = true,
                 Version = 1
             });
             db.Memberships.Add(new Membership
@@ -160,6 +165,7 @@ public sealed class ChiefResearchTests
                 AccountId = DemoIds.Editor,
                 CanRead = true,
                 CanManage = true,
+                CanExecute = true,
                 Version = 1
             });
             var legacyKey = Guid.NewGuid();
@@ -321,8 +327,7 @@ public sealed class ChiefResearchTests
         await using (var db = fixture.Db())
         {
             var processor = new ChiefResearchService(db, new WorkspaceGate(db),
-                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock);
-            Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
+                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock, new RelevantResearcher());
             Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
             Assert.False(await processor.ProcessOneAsync(CancellationToken.None));
         }
@@ -382,6 +387,28 @@ public sealed class ChiefResearchTests
         Assert.Equal(queued.Id, (await editor.GetAsync<ChiefResearchRunDto>($"{path}/{queued.Id}")).Id);
         await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Post, path, request,
             Guid.NewGuid()), HttpStatusCode.NotFound);
+        await using (var db = fixture.Db())
+        {
+            var grant = await db.ChiefProjectGrants.SingleAsync(x => x.WorkspaceId == project.WorkspaceId &&
+                x.ProjectId == project.Id && x.AccountId == DemoIds.Editor);
+            grant.CanManage = true;
+            grant.Version++;
+            await db.SaveChangesAsync();
+        }
+        var editorProject = await editor.GetAsync<ChiefProjectDto>(
+            $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}");
+        Assert.True(editorProject.CanManage);
+        Assert.False(editorProject.CanExecute);
+        await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Post, path, request,
+            Guid.NewGuid()), HttpStatusCode.NotFound);
+        await using (var db = fixture.Db())
+        {
+            var grant = await db.ChiefProjectGrants.SingleAsync(x => x.WorkspaceId == project.WorkspaceId &&
+                x.ProjectId == project.Id && x.AccountId == DemoIds.Editor);
+            grant.CanManage = false;
+            grant.Version++;
+            await db.SaveChangesAsync();
+        }
         await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Post,
             $"{path}/{queued.Id}/review", new ChiefResearchReviewRequest(current.Version, true),
             Guid.NewGuid()), HttpStatusCode.NotFound);
@@ -404,20 +431,21 @@ public sealed class ChiefResearchTests
             $"{path}/{queued.Id}/review", new ChiefResearchReviewRequest(current.Version, false),
             Guid.NewGuid()), HttpStatusCode.Conflict, "staleVersion");
         var interrupted = await founder.PostAsync<ChiefResearchRunDto>(path, request, Guid.NewGuid());
-        await using (var db = fixture.Db())
-        {
-            var processor = new ChiefResearchService(db, new WorkspaceGate(db),
-                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock);
-            Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
-        }
+        var interruptedProvider = new BlockingResearcher();
+        await using var interruptedDb = fixture.Db();
+        var interruptedWork = new ChiefResearchService(interruptedDb, new WorkspaceGate(interruptedDb),
+            IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock, interruptedProvider)
+            .ProcessOneAsync(CancellationToken.None);
+        await interruptedProvider.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30));
         var processing = await founder.GetAsync<ChiefResearchRunDto>($"{path}/{interrupted.Id}");
         Assert.Equal("running", processing.Status);
-        var processedSource = Assert.Single(processing.Findings, x => x.Status != "pending");
-        var removedSite = processedSource.SourceId == first.Id ? first : second;
-        var survivingSite = processedSource.SourceId == first.Id ? second : first;
+        var removedSite = first;
+        var survivingSite = second;
         using (var removed = await founder.SendAsync(HttpMethod.Delete,
             $"{websites}/{removedSite.Id}?expectedVersion={removedSite.Version}"))
             Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        interruptedProvider.Release.TrySetResult();
+        Assert.True(await interruptedWork);
         var invalidated = await founder.GetAsync<ChiefResearchRunDto>($"{path}/{queued.Id}");
         Assert.Equal("invalidated", invalidated.Status);
         Assert.Equal("pending", invalidated.ReviewStatus);
@@ -467,9 +495,44 @@ public sealed class ChiefResearchTests
             grant.Version++;
             await db.SaveChangesAsync();
         }
+        var executionRevokedRun = await founder.PostAsync<ChiefResearchRunDto>(path,
+            new ChiefResearchRunRequest(project.Version,
+                "What services are on this synthetic website?", 10,
+                [new(survivingSite.Id, survivingSite.Version)]), Guid.NewGuid());
+        await using (var db = fixture.Db())
+        {
+            var grant = await db.ChiefProjectGrants.SingleAsync(x => x.WorkspaceId == project.WorkspaceId &&
+                x.ProjectId == project.Id && x.AccountId == DemoIds.Admin);
+            grant.CanExecute = false;
+            grant.Version++;
+            await db.SaveChangesAsync();
+        }
+        await using (var db = fixture.Db())
+        {
+            var processor = new ChiefResearchService(db, new WorkspaceGate(db),
+                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock);
+            Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
+        }
+        await using (var db = fixture.Db())
+        {
+            var invalidatedRun = await db.ChiefResearchRuns.SingleAsync(x => x.Id == executionRevokedRun.Id);
+            Assert.Equal("invalidated", invalidatedRun.Status);
+            Assert.All(await db.ChiefResearchRunSources.Where(x => x.RunId == executionRevokedRun.Id)
+                .ToArrayAsync(), x =>
+            {
+                Assert.Equal("invalidated", x.Status);
+                Assert.Empty(x.Claim);
+                Assert.Empty(x.SupportingText);
+            });
+            var grant = await db.ChiefProjectGrants.SingleAsync(x => x.WorkspaceId == project.WorkspaceId &&
+                x.ProjectId == project.Id && x.AccountId == DemoIds.Admin);
+            grant.CanExecute = true;
+            grant.Version++;
+            await db.SaveChangesAsync();
+        }
         ChiefResearchRunDto? lastFloodRun = null;
         Guid lastFloodKey = Guid.Empty;
-        for (var index = 0; index < 17; index++)
+        for (var index = 0; index < 16; index++)
         {
             lastFloodKey = Guid.NewGuid();
             lastFloodRun = await founder.PostAsync<ChiefResearchRunDto>(path,
@@ -538,6 +601,31 @@ public sealed class ChiefResearchTests
                 await released.Task.WaitAsync(cancellationToken);
             }
             return result;
+        }
+    }
+
+    private sealed class BlockingResearcher : IProjectResearcher
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task<ProjectResearchResult> ResearchAsync(ProjectResearchInput input, CancellationToken ct)
+        {
+            Entered.TrySetResult();
+            await Release.Task.WaitAsync(ct);
+            return await new RelevantResearcher().ResearchAsync(input, ct);
+        }
+    }
+
+    private sealed class RelevantResearcher : IProjectResearcher
+    {
+        public Task<ProjectResearchResult> ResearchAsync(ProjectResearchInput input, CancellationToken ct)
+        {
+            var source = input.Sources.First(x => x.Summary.Contains("venture building practical services",
+                StringComparison.OrdinalIgnoreCase));
+            var quote = source.Summary.Split('.')[0];
+            return Task.FromResult(new ProjectResearchResult("A selected source describes a synthetic venture.",
+                [new(quote, source.Id, source.Version, quote)], ["Other sources may not answer the question."],
+                "test", "test", "test"));
         }
     }
 }

@@ -12,5 +12,6 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
     <Compile Include="..\Erio.Api\Infrastructure\CaptureComposition.cs" Link="Composition\CaptureComposition.cs" />
     <Compile Include="..\Erio.Api\Infrastructure\EditorialGenerationComposition.cs" Link="Composition\EditorialGenerationComposition.cs" />
+    <Compile Include="..\Erio.Api\Infrastructure\ResearchComposition.cs" Link="Composition\ResearchComposition.cs" />
   </ItemGroup>
 </Project>

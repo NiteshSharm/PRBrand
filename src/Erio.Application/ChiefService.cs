@@ -376,7 +376,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             foreach (var project in replay.Projects)
             {
                 await RequireGrantAsync(actor.AccountId, project.WorkspaceId, project.Id, false, ct);
-                replayProjects.Add(await ProjectDtoAsync(project.WorkspaceId, project.Id, ct));
+                var grant = await db.ChiefProjectGrants.AsNoTracking().Where(x =>
+                    x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id &&
+                    x.AccountId == actor.AccountId).Select(x => new { x.CanManage, x.CanExecute }).SingleAsync(ct);
+                replayProjects.Add((await ProjectDtoAsync(project.WorkspaceId, project.Id, ct)) with
+                { CanManage = grant.CanManage, CanExecute = grant.CanExecute });
             }
             await tx.CommitAsync(ct);
             return new ChiefCommitDto(id, replayProjects.ToArray());
@@ -568,7 +572,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             result.Add(new(project.Id, mapping.WorkspaceId, project.SourceConversationId, project.Title, goal.Text,
                 project.Outcome, plan.FirstDayPlan, project.Status, project.Version,
                 [AssignmentDto(assignment)], project.DueAtUtc, project.DueBasis, project.PriorityReason,
-                decisionDto));
+                decisionDto, CanManage: true, CanExecute: true));
         }
         var committed = new ChiefCommitDto(id, result.ToArray());
         db.ChiefCommitReceipts.Add(new ChiefCommitReceipt
@@ -594,11 +598,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             var ids = await db.ChiefProjectGrants.AsNoTracking()
                 .Where(x => x.WorkspaceId == workspaceId && x.AccountId == actor.AccountId &&
                     x.CanRead && !x.Revoked && (x.ExpiresAt == null || x.ExpiresAt > Now))
-                .Select(x => new { x.ProjectId, x.CanManage }).ToArrayAsync(ct);
+                .Select(x => new { x.ProjectId, x.CanManage, x.CanExecute }).ToArrayAsync(ct);
             var result = new List<ChiefProjectDto>();
             foreach (var id in ids)
                 result.Add((await ProjectDtoAsync(workspaceId, id.ProjectId, ct)) with
-                { CanManage = id.CanManage });
+                { CanManage = id.CanManage, CanExecute = id.CanExecute });
             return result.ToArray();
         }, ct);
 
@@ -606,10 +610,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         workspaceGate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
         {
             await RequireGrantAsync(actor.AccountId, workspaceId, projectId, false, ct);
-            var canManage = await db.ChiefProjectGrants.AsNoTracking().Where(x =>
+            var permissions = await db.ChiefProjectGrants.AsNoTracking().Where(x =>
                 x.WorkspaceId == workspaceId && x.ProjectId == projectId && x.AccountId == actor.AccountId)
-                .Select(x => x.CanManage).SingleAsync(ct);
-            return (await ProjectDtoAsync(workspaceId, projectId, ct)) with { CanManage = canManage };
+                .Select(x => new { x.CanManage, x.CanExecute }).SingleAsync(ct);
+            return (await ProjectDtoAsync(workspaceId, projectId, ct)) with
+            { CanManage = permissions.CanManage, CanExecute = permissions.CanExecute };
         }, ct);
 
     public Task<ChiefAssignmentDto> StartAssignmentAsync(EditorialActor actor, Guid workspaceId,
@@ -654,6 +659,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             if (grant.Revoked) throw EditorialException.Conflict("grantRevoked", "This project grant was already revoked.");
             grant.Revoked = true;
             grant.Version++;
+            await ChiefResearchService.InvalidateAccountRunsAsync(db, workspaceId, accountId, projectId, ct);
             var assignments = await db.ChiefAssignments.Where(x => x.WorkspaceId == workspaceId &&
                 x.ProjectId == projectId && x.OwnerAccountId == accountId &&
                 (x.Status == "offered" || x.Status == "planned" || x.Status == "inProgress" ||
@@ -1044,11 +1050,11 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                          where member.AccountId == actor.AccountId && member.Active && grant.CanRead && !grant.Revoked &&
                              workspaceIds.Contains(project.WorkspaceId) &&
                              (grant.ExpiresAt == null || grant.ExpiresAt > Now)
-                         select new { project.WorkspaceId, project.Id, grant.CanManage }).ToArrayAsync(ct);
+                         select new { project.WorkspaceId, project.Id, grant.CanManage, grant.CanExecute }).ToArrayAsync(ct);
         var result = new List<ChiefProjectDto>();
         foreach (var id in ids)
             result.Add((await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
-            { CanManage = id.CanManage });
+            { CanManage = id.CanManage, CanExecute = id.CanExecute });
         await tx.CommitAsync(ct);
         return new(Now, result
             .OrderBy(x => x.DueBasis == "founderConfirmed" ? 0 : x.DueBasis == "suggested" ? 1 : 2)

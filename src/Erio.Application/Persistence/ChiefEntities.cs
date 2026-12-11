@@ -215,8 +215,15 @@ public sealed class ChiefResearchRun
     public string Status { get; set; } = "queued";
     public int Version { get; set; } = 1;
     public int Attempts { get; set; }
+    public int? GrantedMembershipVersion { get; set; }
+    public int? GrantedExecutionVersion { get; set; }
     public Guid? RetryKey { get; set; }
     public int? RetryExpectedVersion { get; set; }
+    public bool RetryAllowed { get; set; }
+    public Guid? CancelKey { get; set; }
+    public int? CancelExpectedVersion { get; set; }
+    public Guid? CancelledByAccountId { get; set; }
+    public string? ArtifactJson { get; set; }
     public string ReviewStatus { get; set; } = "pending";
     public Guid? ReviewKey { get; set; }
     public int? ReviewExpectedVersion { get; set; }
@@ -234,6 +241,11 @@ public sealed class ChiefResearchRunSource
     public Guid RunId { get; set; }
     public Guid WebsiteId { get; set; }
     public int WebsiteVersion { get; set; }
+    public string? SnapshotUrl { get; set; }
+    public string? SnapshotTitle { get; set; }
+    public string? SnapshotPublisher { get; set; }
+    public string? SnapshotSummary { get; set; }
+    public string? SnapshotHash { get; set; }
     public string Status { get; set; } = "pending";
     public string Claim { get; set; } = "";
     public string SupportingText { get; set; } = "";
@@ -471,6 +483,11 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefResearchRunSource>().Property(x => x.Claim).HasMaxLength(500);
         b.Entity<ChiefResearchRunSource>().Property(x => x.SupportingText).HasMaxLength(1000);
         b.Entity<ChiefResearchRunSource>().Property(x => x.ErrorCode).HasMaxLength(80);
+        b.Entity<ChiefResearchRunSource>().Property(x => x.SnapshotUrl).HasMaxLength(2000);
+        b.Entity<ChiefResearchRunSource>().Property(x => x.SnapshotTitle).HasMaxLength(300);
+        b.Entity<ChiefResearchRunSource>().Property(x => x.SnapshotPublisher).HasMaxLength(300);
+        b.Entity<ChiefResearchRunSource>().Property(x => x.SnapshotSummary).HasMaxLength(4000);
+        b.Entity<ChiefResearchRunSource>().Property(x => x.SnapshotHash).HasMaxLength(64).IsFixedLength();
         b.Entity<ChiefWebsiteWatch>().HasKey(x => x.Id);
         b.Entity<ChiefWebsiteWatch>().HasOne<ChiefProject>().WithMany()
             .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })

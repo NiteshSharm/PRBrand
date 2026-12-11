@@ -24,6 +24,11 @@ public sealed record ChiefResearchRunRequest(int ExpectedProjectVersion, string 
     ChiefResearchSourceRequest[] Sources);
 public sealed record ChiefResearchReviewRequest(int ExpectedVersion, bool Accept);
 public sealed record ChiefResearchRetryRequest(int ExpectedVersion);
+public sealed record ChiefResearchCancelRequest(int ExpectedVersion);
+public sealed record ChiefResearchCitationDto(string Claim, Guid SourceId, int SourceVersion, string Quote);
+public sealed record ChiefResearchArtifactDto(Guid Id, int Attempt, string Answer,
+    ChiefResearchCitationDto[] Citations, string[] Gaps, string Provider, string Model,
+    string PromptVersion, string ContentHash, DateTimeOffset CreatedAt);
 public sealed record ChiefResearchFindingDto(Guid SourceId, int SourceVersion, string Url,
     string Title, string Publisher, string Claim, string SupportingText,
     string Status, string? ErrorCode);
@@ -32,7 +37,7 @@ public sealed record ChiefResearchRunDto(Guid Id, Guid WorkspaceId, Guid Project
     int Version, int Attempts, string ReviewStatus,
     ChiefResearchFindingDto[] Findings, DateTimeOffset RequestedAt,
     DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt,
-    DateTimeOffset? ReviewedAt, string? ErrorCode);
+    DateTimeOffset? ReviewedAt, string? ErrorCode, ChiefResearchArtifactDto? Artifact);
 public sealed record ChiefWebsiteWatchCreateRequest(int ExpectedProjectVersion, Guid WebsiteId,
     int ExpectedWebsiteVersion, int FrequencyMinutes, DateTimeOffset ExpiresAt, bool FetchConsent);
 public sealed record ChiefWebsiteWatchVersionRequest(int ExpectedVersion);
@@ -125,7 +130,7 @@ public sealed record ChiefDecisionResolveRequest(int ExpectedVersion, string Opt
 public sealed record ChiefProjectDto(Guid Id, Guid WorkspaceId, Guid SourceConversationId, string Title, string Goal,
     string Outcome, string FirstDayPlan, string Status, int Version, ChiefAssignmentDto[] Assignments,
     DateTimeOffset? DueAtUtc = null, string DueBasis = "unset", string PriorityReason = "",
-    ChiefDecisionDto? Decision = null, bool CanManage = false);
+    ChiefDecisionDto? Decision = null, bool CanManage = false, bool CanExecute = false);
 public sealed record ChiefCommitDto(Guid ConversationId, ChiefProjectDto[] Projects);
 public sealed record ChiefAssignmentCompleteRequest(int ExpectedVersion, string Result);
 public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects);

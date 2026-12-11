@@ -48,6 +48,7 @@ const project: ChiefProjectDto = {
   dueBasis: 'unset',
   priorityReason: '',
   canManage: true,
+  canExecute: true,
 }
 const watch: ChiefWebsiteWatchDto = {
   id: watchId,

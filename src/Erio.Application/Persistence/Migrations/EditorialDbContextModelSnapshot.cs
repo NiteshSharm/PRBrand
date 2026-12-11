@@ -1371,8 +1371,20 @@ namespace Erio.Application.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ArtifactJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Attempts")
                         .HasColumnType("int");
+
+                    b.Property<int?>("CancelExpectedVersion")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("CancelKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CancelledByAccountId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("DeadlineAt")
                         .HasColumnType("datetimeoffset");
@@ -1383,6 +1395,12 @@ namespace Erio.Application.Persistence.Migrations
 
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("GrantedExecutionVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("GrantedMembershipVersion")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("IdempotencyKey")
                         .HasColumnType("uniqueidentifier");
@@ -1406,6 +1424,9 @@ namespace Erio.Application.Persistence.Migrations
 
                     b.Property<Guid>("RequestedByAccountId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RetryAllowed")
+                        .HasColumnType("bit");
 
                     b.Property<int?>("RetryExpectedVersion")
                         .HasColumnType("int");
@@ -1479,6 +1500,27 @@ namespace Erio.Application.Persistence.Migrations
                     b.Property<string>("ErrorCode")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("SnapshotHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nchar(64)")
+                        .IsFixedLength();
+
+                    b.Property<string>("SnapshotPublisher")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("SnapshotSummary")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("SnapshotTitle")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("SnapshotUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("Status")
                         .IsRequired()

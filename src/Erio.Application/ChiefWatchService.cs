@@ -528,20 +528,10 @@ public sealed class ChiefWatchService(EditorialDbContext db, WorkspaceGate gate,
     {
         var runIds = await db.ChiefResearchRunSources.Where(x => x.WebsiteId == websiteId)
             .Select(x => x.RunId).ToArrayAsync(ct);
-        foreach (var run in await db.ChiefResearchRuns.Where(x => runIds.Contains(x.Id)).ToArrayAsync(ct))
-        {
-            run.Status = "invalidated";
-            run.ReviewStatus = "pending";
-            run.ErrorCode = "researchSourceChanged";
-            run.Version++;
-        }
-        foreach (var source in await db.ChiefResearchRunSources.Where(x => runIds.Contains(x.RunId)).ToArrayAsync(ct))
-        {
-            source.Status = "invalidated";
-            source.Claim = "";
-            source.SupportingText = "";
-            source.ErrorCode = "researchSourceChanged";
-        }
+        var runs = await db.ChiefResearchRuns.Where(x => runIds.Contains(x.Id)).ToArrayAsync(ct);
+        var sources = await db.ChiefResearchRunSources.Where(x => runIds.Contains(x.RunId)).ToArrayAsync(ct);
+        foreach (var run in runs)
+            ChiefResearchService.Invalidate(run, sources.Where(x => x.RunId == run.Id), "researchSourceChanged");
     }
 
     private async Task<ChiefProjectWebsite> RequireWebsiteAsync(Guid workspaceId, Guid projectId,

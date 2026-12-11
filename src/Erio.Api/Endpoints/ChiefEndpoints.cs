@@ -150,6 +150,11 @@ internal static class ChiefEndpoints
                 [FromHeader(Name = "Idempotency-Key")] string key,
                 HttpContext h, ChiefResearchService s, CancellationToken ct) =>
                 Reply(s.ReviewAsync(h.Actor(), workspaceId, projectId, runId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/research-runs/{runId:guid}/cancel",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefResearchCancelRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefResearchService s, CancellationToken ct) =>
+                Reply(s.CancelAsync(h.Actor(), workspaceId, projectId, runId, r, Key(key), ct)));
         p.MapPost("/{projectId:guid}/research-runs/{runId:guid}/retry",
             (Guid workspaceId, Guid projectId, Guid runId, ChiefResearchRetryRequest r,
                 [FromHeader(Name = "Idempotency-Key")] string key,

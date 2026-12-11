@@ -140,20 +140,10 @@ public sealed class ChiefWebsiteService(
                 .Select(x => x.RunId).ToArrayAsync(ct);
             if (dependentRunIds.Length > 0)
             {
-                foreach (var run in await db.ChiefResearchRuns.Where(x => dependentRunIds.Contains(x.Id)).ToArrayAsync(ct))
-                {
-                    run.Status = "invalidated";
-                    run.ReviewStatus = "pending";
-                    run.ErrorCode = "researchSourceChanged";
-                    run.Version++;
-                }
-                foreach (var source in await db.ChiefResearchRunSources.Where(x => dependentRunIds.Contains(x.RunId)).ToArrayAsync(ct))
-                {
-                    source.Status = "invalidated";
-                    source.Claim = "";
-                    source.SupportingText = "";
-                    source.ErrorCode = "researchSourceChanged";
-                }
+                var runs = await db.ChiefResearchRuns.Where(x => dependentRunIds.Contains(x.Id)).ToArrayAsync(ct);
+                var sources = await db.ChiefResearchRunSources.Where(x => dependentRunIds.Contains(x.RunId)).ToArrayAsync(ct);
+                foreach (var run in runs)
+                    ChiefResearchService.Invalidate(run, sources.Where(x => x.RunId == run.Id), "researchSourceChanged");
             }
             foreach (var watch in await db.ChiefWebsiteWatches.Where(x =>
                 x.WorkspaceId == workspaceId && x.ProjectId == projectId &&

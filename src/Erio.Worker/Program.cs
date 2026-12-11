@@ -6,6 +6,7 @@ using Erio.Application.Generation;
 using Erio.Application.Persistence;
 using Erio.Composition;
 using Erio.Ports;
+using Erio.Providers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,16 +32,18 @@ builder.Services.AddScoped<ChiefWatchService>();
 builder.Services.AddScoped<EditorialService>();
 builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
 builder.Services.AddCaptureProviders(builder.Configuration, builder.Environment);
+builder.Services.AddProjectResearcher();
 builder.Services.AddIntelligenceOperations(sp => CaptureComposition.IsLocal(sp.GetRequiredService<IHostEnvironment>()), r => r.Mode == "deterministic" ? new Erio.Providers.FixtureFeedReader() : new Erio.Providers.CuratedFeedReader(r.CuratedHosts), new Erio.Providers.DeterministicSignalMatcher());
 builder.Services.AddEditorialGeneration(builder.Configuration, builder.Environment);
 using var host = builder.Build();
 var runtime = host.Services.GetRequiredService<CaptureRuntime>();
 var intelligence = host.Services.GetRequiredService<IntelligenceRuntime>();
 var generation = host.Services.GetRequiredService<GenerationRuntime>();
-var configured = runtime.Queue.Configured && (intelligence.Configured || generation.Configured || (runtime.Speech.Configured && runtime.Audio.Configured));
+var research = host.Services.GetRequiredService<IProjectResearcher>() is AzureFoundryProjectResearcher or DeterministicProjectResearcher;
+var configured = runtime.Queue.Configured && (research || intelligence.Configured || generation.Configured || (runtime.Speech.Configured && runtime.Audio.Configured));
 if (!configured)
 {
-    Console.Error.WriteLine("Worker not configured: select a queue and at least one configured job provider (generation, curated feeds, or speech with private audio). No hosted synthetic fallback is available.");
+    Console.Error.WriteLine("Worker not configured: select a queue and at least one configured job provider (research, generation, curated feeds, or speech with private audio). No hosted synthetic fallback is available.");
     return 2;
 }
 if (health)
@@ -51,7 +54,7 @@ if (health)
         await using var scope = host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<EditorialDbContext>();
         _ = await db.BackgroundJobs.AsNoTracking().Select(x => x.Id).Take(1).ToArrayAsync(timeout.Token);
-        Console.WriteLine($"Worker ready: queue configuration and SQL ledger available; feeds={(intelligence.Configured ? "ready" : "notConfigured")}, generation={(generation.Configured ? "ready" : "notConfigured")}, speech={(runtime.Speech.Configured && runtime.Audio.Configured ? "ready" : "notConfigured")}. Provider connectivity/identity is not exercised.");
+        Console.WriteLine($"Worker ready: queue configuration and SQL ledger available; research={(research ? "ready" : "notConfigured")}, feeds={(intelligence.Configured ? "ready" : "notConfigured")}, generation={(generation.Configured ? "ready" : "notConfigured")}, speech={(runtime.Speech.Configured && runtime.Audio.Configured ? "ready" : "notConfigured")}. Provider connectivity/identity is not exercised.");
         return 0;
     }
     catch (Exception e) when (e is not OutOfMemoryException and not StackOverflowException)

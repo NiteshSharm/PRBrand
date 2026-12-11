@@ -41,6 +41,7 @@ const project: ChiefProjectDto = {
   dueBasis: 'unset',
   priorityReason: '',
   canManage: true,
+  canExecute: true,
 }
 const run: ChiefResearchRunDto = {
   id: runId,
@@ -82,9 +83,269 @@ const run: ChiefResearchRunDto = {
   finishedAt: '2026-12-07T12:01:00Z',
   reviewedAt: null,
   errorCode: null,
+  artifact: null,
 }
 
 describe('project research', () => {
+  it('does not offer research execution without the separate execution permission', async () => {
+    const user = userEvent.setup({ delay: null })
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/research-runs`) return json([])
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={{ ...project, canExecute: false }} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    expect(await screen.findByText(/need execution permission/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Start research' })).not.toBeInTheDocument()
+    expect(requests.some((request) => request.url === `${base}/websites`)).toBe(false)
+  })
+
+  it('shows a completed answer with exact citations from current findings, never model URLs', async () => {
+    const user = userEvent.setup({ delay: null })
+    const completed = {
+      ...run,
+      status: 'completed',
+      artifact: {
+        id: 'artifact-1',
+        attempt: 1,
+        answer: 'A synthetic answer.',
+        citations: [
+          {
+            claim: 'A synthetic claim.',
+            sourceId: websiteId,
+            sourceVersion: 3,
+            quote: 'An exact synthetic quote.',
+            url: 'https://untrusted.example.test/',
+          },
+        ],
+        gaps: [],
+        provider: 'synthetic',
+        model: 'fixture',
+        promptVersion: '1',
+        contentHash: 'hash',
+        createdAt: '2026-12-07T12:01:00Z',
+      },
+    }
+    mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/research-runs`) return json([completed])
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={{ ...project, canManage: false }} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    const result = screen.getByRole('region', { name: 'Researcher result' })
+    expect(within(result).getByText('A synthetic answer.')).toBeVisible()
+    expect(within(result).getByText('A synthetic claim.')).toBeVisible()
+    expect(within(result).getByText('An exact synthetic quote.')).toBeVisible()
+    expect(within(result).getByText(new RegExp(`Source ${websiteId} · version 3`))).toBeVisible()
+    expect(within(result).getByRole('link', { name: /Source citation/ })).toHaveAttribute(
+      'href',
+      website.url,
+    )
+    expect(within(result).getByText(/No gaps were reported/)).toBeVisible()
+  })
+
+  it('shows partial gaps but withholds an artifact when a cited source is invalidated', async () => {
+    const user = userEvent.setup({ delay: null })
+    const partial = {
+      ...run,
+      artifact: {
+        id: 'artifact-1',
+        attempt: 1,
+        answer: 'Partial answer.',
+        citations: [{ claim: 'Claim.', sourceId: websiteId, sourceVersion: 3, quote: 'Quote.' }],
+        gaps: ['The market size is unknown.'],
+        provider: 'synthetic',
+        model: 'fixture',
+        promptVersion: '1',
+        contentHash: 'hash',
+        createdAt: '2026-12-07T12:01:00Z',
+      },
+    }
+    let current = partial
+    mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/research-runs`) return json([current])
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={{ ...project, canManage: false }} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    expect(screen.getByText('Partial answer.')).toBeVisible()
+    expect(screen.getByText('The market size is unknown.')).toBeVisible()
+    expect(screen.getByText(/This result is partial/)).toBeVisible()
+    current = {
+      ...partial,
+      findings: [{ ...partial.findings[0]!, status: 'invalidated' }],
+    }
+    await user.click(screen.getByRole('button', { name: 'Refresh runs' }))
+    expect(await screen.findByText(/Result unavailable because a cited source/)).toBeVisible()
+    expect(screen.queryByText('Partial answer.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Quote.')).not.toBeInTheDocument()
+  })
+
+  it('confirms cancellation and reloads the durable status, not the command response', async () => {
+    const user = userEvent.setup({ delay: null })
+    let current = { ...run, status: 'running', findings: [] }
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/websites`) return json([website])
+      if (request.url === `${base}/research-runs`) return json([current])
+      if (request.url === `${base}/research-runs/${runId}/cancel`) {
+        current = { ...current, status: 'cancelled', version: 9 }
+        return json(current)
+      }
+      return unexpected(request)
+    })
+    await api.session()
+    const rendered = render(<ChiefResearch project={project} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    expect(screen.getByText(/Research is in progress/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Stop research' }))
+    expect(requests.filter((request) => request.url.endsWith('/cancel'))).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Keep researching' }))
+    await user.click(screen.getByRole('button', { name: 'Stop research' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm stop research' }))
+    expect(await screen.findByText('cancelled')).toBeVisible()
+    expect(screen.getByText(/This research was stopped/)).toBeVisible()
+    const cancel = requests.find((request) => request.url.endsWith('/cancel'))
+    expect(cancel?.body).toEqual({ expectedVersion: 8 })
+    expect(cancel?.headers.get('Idempotency-Key')).toMatch(/^[a-f0-9-]{36}$/)
+    expect(
+      requests.filter((request) => request.url === `${base}/research-runs`).length,
+    ).toBeGreaterThan(1)
+    rendered.unmount()
+    render(<ChiefResearch project={project} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    expect(await screen.findByText('cancelled')).toBeVisible()
+  })
+
+  it.each([
+    [409, 'staleVersion', 'The research changed.', 'completed'],
+    [403, 'projectAccessDenied', 'Access was revoked.', 'running'],
+    [503, 'unavailable', 'Could not stop research.', 'running'],
+  ])(
+    'surfaces cancellation error %s and refreshes without claiming success',
+    async (status, code, message, nextStatus) => {
+      const user = userEvent.setup({ delay: null })
+      let current = { ...run, status: 'queued', findings: [] }
+      const requests = mockApi((request) => {
+        if (request.url === '/api/session') return json(ownerSession)
+        if (request.url === `${base}/websites`) return json([website])
+        if (request.url === `${base}/research-runs`) return json([current])
+        if (request.url === `${base}/research-runs/${runId}/cancel`) {
+          current = { ...current, status: nextStatus, version: status === 409 ? 9 : 8 }
+          return problem(status, code, message)
+        }
+        return unexpected(request)
+      })
+      await api.session()
+      render(<ChiefResearch project={project} />)
+      await user.click(screen.getByText('Research from reviewed websites'))
+      await user.click(await screen.findByText(run.question))
+      expect(screen.getByText(/Waiting to start/)).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Stop research' }))
+      await user.click(screen.getByRole('button', { name: 'Confirm stop research' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(message)
+      expect(await screen.findByText(nextStatus)).toBeVisible()
+      expect(screen.queryByText('cancelled')).not.toBeInTheDocument()
+      expect(
+        requests.filter((request) => request.url === `${base}/research-runs`).length,
+      ).toBeGreaterThan(1)
+    },
+  )
+
+  it('reuses the cancellation key after an uncertain error and hides content when access is revoked', async () => {
+    const user = userEvent.setup({ delay: null })
+    let cancelAttempts = 0
+    let denied = false
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/websites`) return json([website])
+      if (request.url === `${base}/research-runs`)
+        return denied
+          ? problem(403, 'projectAccessDenied', 'Access revoked.')
+          : json([{ ...run, status: 'running' }])
+      if (request.url === `${base}/research-runs/${runId}/cancel`) {
+        cancelAttempts++
+        if (cancelAttempts === 1) return problem(503, 'unavailable', 'Stop outcome is unknown.')
+        denied = true
+        return problem(403, 'projectAccessDenied', 'Access revoked.')
+      }
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={project} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    await user.click(screen.getByRole('button', { name: 'Stop research' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm stop research' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Stop outcome is unknown.')
+    await waitFor(() =>
+      expect(requests.filter((request) => request.url === `${base}/research-runs`)).toHaveLength(2),
+    )
+    const stop = screen.queryByRole('button', { name: 'Stop research' })
+    if (stop) await user.click(stop)
+    const retry = await screen.findByRole('button', { name: 'Confirm stop research' })
+    await waitFor(() => expect(retry).toBeEnabled())
+    await user.click(retry)
+    await waitFor(() => expect(screen.queryByText(run.question)).not.toBeInTheDocument())
+    expect(
+      screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Access revoked.')),
+    ).toBe(true)
+    const cancels = requests.filter((request) => request.url.endsWith('/cancel'))
+    expect(cancels).toHaveLength(2)
+    expect(cancels[0]?.headers.get('Idempotency-Key')).toBe(
+      cancels[1]?.headers.get('Idempotency-Key'),
+    )
+  })
+
+  it('ignores a late refresh after the stop response and displays only reloaded server state', async () => {
+    const user = userEvent.setup({ delay: null })
+    let resolveCancel!: (response: Response) => void
+    let resolveOldRead!: (response: Response) => void
+    let reads = 0
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/websites`) return json([website])
+      if (request.url === `${base}/research-runs`) {
+        reads++
+        if (reads === 2)
+          return new Promise<Response>((resolve) => {
+            resolveOldRead = resolve
+          })
+        return json([{ ...run, status: reads === 1 ? 'running' : 'cancelled', findings: [] }])
+      }
+      if (request.url === `${base}/research-runs/${runId}/cancel`)
+        return new Promise<Response>((resolve) => {
+          resolveCancel = resolve
+        })
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={project} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    await user.click(screen.getByRole('button', { name: 'Stop research' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm stop research' }))
+    await user.click(screen.getByRole('button', { name: 'Refresh runs' }))
+    await waitFor(() => expect(reads).toBe(2))
+    resolveCancel(json({ ...run, status: 'cancelled' }))
+    expect(await screen.findByText('cancelled')).toBeVisible()
+    resolveOldRead(json([{ ...run, status: 'completed' }]))
+    await waitFor(() =>
+      expect(requests.filter((request) => request.url === `${base}/research-runs`)).toHaveLength(3),
+    )
+    expect(screen.getByText('cancelled')).toBeVisible()
+    expect(screen.queryByText('completed')).not.toBeInTheDocument()
+  })
+
   it('requires a separate confirmation to delete a run and refreshes the history', async () => {
     const user = userEvent.setup({ delay: null })
     let runs = [run]
@@ -204,6 +465,22 @@ describe('project research', () => {
     expect(screen.queryByRole('button', { name: 'Mark findings reviewed' })).not.toBeInTheDocument()
     expect(requests.filter((request) => request.method === 'POST')).toHaveLength(0)
     expect(requests.some((request) => request.url === `${base}/websites`)).toBe(false)
+  })
+
+  it('does not offer cancellation to a read-only project reader', async () => {
+    const user = userEvent.setup({ delay: null })
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/research-runs`) return json([{ ...run, status: 'queued' }])
+      return unexpected(request)
+    })
+    await api.session()
+    render(<ChiefResearch project={{ ...project, canManage: false }} />)
+    await user.click(screen.getByText('Research from reviewed websites'))
+    await user.click(await screen.findByText(run.question))
+    expect(screen.getByText(/Waiting to start/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Stop research' })).not.toBeInTheDocument()
+    expect(requests.filter((request) => request.method === 'POST')).toHaveLength(0)
   })
 
   it('reviews the exact run version and surfaces a rejected retry', async () => {
