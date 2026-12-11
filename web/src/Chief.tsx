@@ -54,6 +54,32 @@ function activeProposal(conversation: ChiefConversationDto) {
     : null
 }
 
+function ChiefReferenceGuide({ goal }: { goal: string }) {
+  const fundraising =
+    /fundrais|investor|investment|funding|raise (money|capital)|\bcapital\b/i.test(goal)
+  return (
+    <aside className="chief-reference-guide" aria-label="Helpful references">
+      <strong>Start now. References are optional.</strong>
+      <p>Chief will ask for a missing fact only if it blocks a useful first plan.</p>
+      <ul>
+        {fundraising ? (
+          <>
+            <li>Company or project website</li>
+            <li>Pitch deck or project brief</li>
+            <li>Target raise and use of funds — you can simply tell Chief</li>
+          </>
+        ) : (
+          <>
+            <li>A relevant website or short brief</li>
+            <li>Any deadline or decision you already know — you can simply tell Chief</li>
+          </>
+        )}
+      </ul>
+      <small>A pasted URL stays a reference until you choose to fetch and review it.</small>
+    </aside>
+  )
+}
+
 function ChiefVoiceInput({
   conversationId,
   onTranscript,
@@ -673,7 +699,7 @@ export function ChiefPage({
           <form className="chief-start section-block stack" onSubmit={(event) => void start(event)}>
             <Field
               label="Outcome or challenge"
-              hint="A sentence is enough. Chief will ask about people, deadlines, and context when it matters."
+              hint="A sentence is enough. Chief asks only when a missing fact blocks a useful first plan."
             >
               {(id) => (
                 <textarea
@@ -717,6 +743,7 @@ export function ChiefPage({
                 Check saved conversations before retrying
               </button>
             )}
+            <ChiefReferenceGuide goal={initialText} />
           </form>
         </>
       )}
@@ -737,10 +764,13 @@ export function ChiefPage({
             </Notice>
           )}
           <div className="chief-status">
-            <span>Conversation {conversation.status}</span>
-            <span>
-              {conversation.planner} · {conversation.promptVersion}
-            </span>
+            <span>{planStepStatus}</span>
+            <details>
+              <summary>Planning details</summary>
+              <small>
+                {conversation.status} · {conversation.planner} · {conversation.promptVersion}
+              </small>
+            </details>
           </div>
           <nav ref={stageNavRef} className="chief-stage-nav" aria-label="Chief onboarding steps">
             <button
@@ -783,43 +813,6 @@ export function ChiefPage({
                 ? 'Optional context'
                 : 'Review before creating projects'}
           </p>
-          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
-            <section aria-label="Conversation" className="chief-turns section-block">
-              <h2>Conversation</h2>
-              <ol>
-                {conversation.turns.map((turn) => (
-                  <li key={turn.id}>
-                    <strong>{turn.role === 'user' ? 'You' : 'Chief of Staff'}</strong>
-                    <p>{turn.text}</p>
-                  </li>
-                ))}
-              </ol>
-              {conversation.question && (
-                <Notice>
-                  <strong>Chief of Staff asks</strong>
-                  <p>{conversation.question}</p>
-                </Notice>
-              )}
-            </section>
-            <div className="actions chief-stage-actions">
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => setActiveStage('context')}
-              >
-                Add optional context
-              </button>
-              {draft && conversation.status === 'proposed' && (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => setActiveStage('review')}
-                >
-                  Review proposed plan
-                </button>
-              )}
-            </div>
-          </div>
           <div className="chief-stage-panel" hidden={activeStage !== 'context'}>
             <div className="section-block stack chief-stage-intro">
               <h2>Add context if it helps</h2>
@@ -858,6 +851,7 @@ export function ChiefPage({
                       : 'Continue with Chief'}
               </button>
             </div>
+            <ChiefReferenceGuide goal={conversation.turns[0]?.text ?? ''} />
             <details className="chief-context-group">
               <summary>Websites and private documents</summary>
               <ChiefSources
@@ -1028,9 +1022,18 @@ export function ChiefPage({
             )}
             {(conversation.status === 'question' || conversation.status === 'proposed') && (
               <form className="section-block stack" onSubmit={(event) => void sendTurn(event)}>
+                {conversation.status === 'question' && conversation.question && (
+                  <div className="chief-current-question">
+                    <p className="eyebrow">Chief of Staff asks</p>
+                    <h2>{conversation.question}</h2>
+                    <p>
+                      Answer what you know. You can mark the rest as unknown and review the plan.
+                    </p>
+                  </div>
+                )}
                 <Field
                   label="Add an answer or correction"
-                  hint="Earlier turns stay in the record. A website URL is a reference in your answer; it is not fetched here."
+                  hint="A website URL in your answer is a reference; it is not opened automatically."
                 >
                   {(id) => (
                     <textarea
@@ -1075,6 +1078,39 @@ export function ChiefPage({
                 )}
               </form>
             )}
+          </div>
+          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
+            <details className="chief-conversation-history section-block">
+              <summary>Conversation so far · {conversation.turns.length} messages</summary>
+              <section aria-label="Conversation" className="chief-turns">
+                <ol>
+                  {conversation.turns.map((turn) => (
+                    <li key={turn.id}>
+                      <strong>{turn.role === 'user' ? 'You' : 'Chief of Staff'}</strong>
+                      <p>{turn.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </details>
+            <div className="actions chief-stage-actions">
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => setActiveStage('context')}
+              >
+                Add optional context
+              </button>
+              {draft && conversation.status === 'proposed' && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setActiveStage('review')}
+                >
+                  Review proposed plan
+                </button>
+              )}
+            </div>
           </div>
           <div className="chief-stage-panel" hidden={activeStage !== 'review'}>
             {!planReady && !created && (
@@ -1136,8 +1172,8 @@ export function ChiefPage({
                   and confirm below.
                 </Notice>
                 <p className="subtle">
-                  Review each project summary. Open a project to adjust its details, then save any
-                  changes before choosing where it belongs.
+                  Review the plan and project summaries. Edit only what needs correcting, then
+                  choose where each project belongs.
                 </p>
                 {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) && (
                   <Notice>
@@ -1148,17 +1184,30 @@ export function ChiefPage({
                     before creating projects.
                   </Notice>
                 )}
-                <Field label="First-day plan">
-                  {(id) => (
-                    <textarea
-                      id={id}
-                      rows={5}
-                      value={draft.firstDayPlan}
-                      onChange={(event) => setDraft({ ...draft, firstDayPlan: event.target.value })}
-                      maxLength={3000}
-                    />
-                  )}
-                </Field>
+                <div
+                  className="chief-plan-summary"
+                  role="group"
+                  aria-label="First-day plan summary"
+                >
+                  <strong>First-day plan</strong>
+                  <p>{draft.firstDayPlan}</p>
+                </div>
+                <details className="chief-plan-editor">
+                  <summary>Edit overall plan</summary>
+                  <Field label="First-day plan">
+                    {(id) => (
+                      <textarea
+                        id={id}
+                        rows={5}
+                        value={draft.firstDayPlan}
+                        onChange={(event) =>
+                          setDraft({ ...draft, firstDayPlan: event.target.value })
+                        }
+                        maxLength={3000}
+                      />
+                    )}
+                  </Field>
+                </details>
                 {draft.candidates.map((candidate, index) => (
                   <fieldset className="chief-candidate" key={candidate.id}>
                     <legend>Proposed project {index + 1}</legend>

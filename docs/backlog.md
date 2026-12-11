@@ -8,8 +8,9 @@ status, unresolved requirements, and the next checks.
 ## Available foundation
 
 - Chief accepts a goal by text or editable speech transcription, asks for
-  missing context, and creates reviewable SQL-backed projects and first actions.
-  The goal and follow-up forms show the speech option directly.
+  essential missing context, and creates reviewable SQL-backed projects and
+  first actions. The goal and follow-up forms show the speech option directly;
+  a clear synthetic goal can reach plan review without a second turn or source.
 - Workspaces, project grants, human delegation, decisions, selected sources,
   website review, bounded project Researcher runs, and recurring website
   watches have local implementations.
@@ -46,7 +47,8 @@ status, unresolved requirements, and the next checks.
 
 - Hosted Chief planning has a reported `chiefPlannerFailed` response. The
   underlying provider or output-validation cause still needs correlated API
-  logs; local failure/retry tests do not establish hosted recovery.
+  logs; local failure/retry tests and faster planner instructions do not
+  establish hosted recovery or live-model question quality.
 - Project Researcher runs now produce a cited artifact or an honest partial or
   failed result from selected accepted summaries. Local deterministic behavior
   is synthetic; live Foundry and hosted behavior remain unverified. The

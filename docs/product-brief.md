@@ -11,6 +11,11 @@ capability of the team, not the product's front door.
 The primary first-use experience is goal → plan → work → result. Voice and text
 are equal entry paths. A workspace, executive profile, agent roster, connector,
 or source configuration is requested only when the goal actually needs it.
+Chief proposes a reviewable first plan as soon as it can identify a safe,
+bounded first action. It asks one focused question when the outcome is unclear;
+missing references, deadlines, budgets, or team details can remain unknown.
+Reference guidance names useful examples for the goal, but an upload is not a
+condition for reviewing the first plan.
 An initial goal is account-private until the person explicitly selects each
 destination workspace and project. Several ventures can coexist without
 mixing their records or permissions.
@@ -46,7 +51,7 @@ clear labels; color or animation alone never communicates status.
 
 | Step | User experience | Acceptance |
 | --- | --- | --- |
-| State a goal | One prominent text field and microphone. Chief asks only missing facts. | Voice yields editable text; a text-only route always works; the goal survives sign-out and return. |
+| State a goal | One prominent text field and microphone. Chief asks only the next essential question and shows optional reference examples near that action. | Voice yields editable text; a text-only route always works; a clear goal can reach plan review without an upload or follow-up; the goal survives sign-out and return. |
 | Review the plan | A short outcome card shows proposed projects, first actions, time limits, data needed, and approval points. | The person can correct scope and destinations before work starts; one goal may create one or several projects. |
 | Start the team | Chief proposes bounded, project-scoped agent tasks and the smallest useful team. | The person explicitly starts an exact plan revision with each task's destination, source versions, permitted tools, external effects, and limit. The run ledger records queued, running, partial, blocked, failed, and completed states with fenced attempts, retries, and cancellation. |
 | Receive work | A specialist returns an artifact with citations, unknowns, and a concise recommendation. | Source and permission checks happen server-side; an unsupported claim is marked for review; a failed run never looks successful. |

@@ -42,6 +42,36 @@ function chiefSpeechFixture() {
   return bytes
 }
 
+test('real API and SQL: a clear fundraising goal reaches review without an upload or follow-up', async ({
+  page,
+}) => {
+  const suffix = Date.now().toString(36)
+  await page.goto('/')
+  await page.getByLabel('Local demo persona').selectOption(adminId)
+  await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await page
+    .getByLabel('Outcome or challenge')
+    .fill(
+      `I want to find investors for a waste-to-energy and compressed-biogas plant ${suffix}. First prepare a reviewable funding landscape and candidate investor types; do not contact anyone.`,
+    )
+  await expect(page.getByRole('complementary', { name: 'Helpful references' })).toContainText(
+    'Pitch deck or project brief',
+  )
+  await page
+    .getByLabel(/I agree to send this conversation to the configured AI planning provider/)
+    .check()
+  await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
+  await expect(page.getByRole('heading', { name: 'Proposed first-day plan' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'First-day plan summary' })).toBeVisible()
+  await expect(page.getByLabel('First-day plan', { exact: true })).toBeHidden()
+  await expect(page.getByText('Edit overall plan')).toBeVisible()
+  await expect(page.getByRole('button', { name: /03 Review & start/ })).toContainText('Plan ready')
+  await expect(page.getByText('Chief of Staff asks')).toHaveCount(0)
+  await page.getByLabel(/Workspace for /).selectOption(seedWorkspaceId)
+  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await expect(page.getByText('1 project created.')).toBeVisible()
+})
+
 test('real API and SQL: exact private planning context requires acknowledgement for two project destinations', async ({
   page,
 }) => {
@@ -83,6 +113,9 @@ test('real API and SQL: exact private planning context requires acknowledgement 
     .check()
   await page.getByRole('button', { name: 'Start with Chief of Staff' }).click()
   await expect(page.getByText('Chief of Staff asks')).toBeVisible()
+  await expect(page.locator('.chief-current-question')).toBeVisible()
+  await expect(page.getByLabel('Add an answer or correction')).toBeVisible()
+  await expect(page.locator('.chief-conversation-history')).not.toHaveAttribute('open')
   const conversationId = await page.getByLabel('Resume a conversation').inputValue()
   await page.getByRole('button', { name: /02 Add context/ }).click()
   await expect(

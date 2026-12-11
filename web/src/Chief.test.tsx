@@ -133,6 +133,12 @@ describe('founder first-day journey', () => {
     })
     render(<App />)
     await user.selectOptions(await screen.findByLabelText('Resume a conversation'), conversationId)
+    expect(await screen.findByText('Chief of Staff asks')).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'What funding amount are you seeking?' }),
+    ).toBeVisible()
+    expect(screen.getByLabelText('Add an answer or correction')).toBeVisible()
+    expect(screen.getByText(/Conversation so far/).closest('details')).not.toHaveAttribute('open')
     await user.click(screen.getByRole('button', { name: /02 Add context/ }))
     expect(
       screen.getByText(
@@ -741,6 +747,9 @@ describe('founder first-day journey', () => {
       await screen.findByLabelText('Outcome or challenge'),
       'I need capital and an operations site.',
     )
+    expect(screen.getByRole('complementary', { name: 'Helpful references' })).toHaveTextContent(
+      'Pitch deck or project brief',
+    )
     await user.click(screen.getByRole('button', { name: 'Save private conversation' }))
     expect(await screen.findByText(/planning did not finish/i)).toBeVisible()
     expect(requests.find((item) => item.method === 'POST')?.body).toMatchObject({
@@ -877,6 +886,16 @@ describe('founder first-day journey', () => {
       ),
     )
     await user.click(screen.getByRole('button', { name: 'Start with Chief of Staff' }))
+    expect(await screen.findByRole('button', { name: /03 Review & start/ })).toHaveTextContent(
+      'Plan ready',
+    )
+    const planSummary = screen.getByRole('group', { name: 'First-day plan summary' })
+    expect(planSummary).toHaveTextContent('Confirm the most urgent dependency')
+    expect(screen.getByLabelText('First-day plan')).not.toBeVisible()
+    await user.click(screen.getByText('Edit overall plan'))
+    await user.clear(screen.getByLabelText('First-day plan'))
+    await user.type(screen.getByLabelText('First-day plan'), 'Review funding priorities first.')
+    expect(planSummary).toHaveTextContent('Review funding priorities first.')
     const firstSummary = (await screen.findByText('Fundraising', { selector: 'h3' })).closest(
       '.chief-candidate-summary',
     )
@@ -921,6 +940,7 @@ describe('founder first-day journey', () => {
     await waitFor(() => expect(screen.getByText('Revision 2')).toBeVisible())
     expect(requests.find((item) => item.url.endsWith('/proposal'))?.body).toMatchObject({
       proposal: {
+        firstDayPlan: 'Review funding priorities first.',
         candidates: [
           {
             firstDayPlan: 'Review only investor criteria.',

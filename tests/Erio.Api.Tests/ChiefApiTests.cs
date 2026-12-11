@@ -13,6 +13,32 @@ namespace Erio.Api.Tests;
 
 public sealed class ChiefApiTests
 {
+    [Fact]
+    public async Task Clear_goal_reaches_review_without_a_second_turn_or_optional_sources()
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync();
+        using var founder = await fixture.LoginAsync(DemoIds.Admin);
+        var proposed = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest(
+                "I want to find investors for a waste-to-energy and compressed-biogas plant. First prepare a reviewable funding landscape and candidate investor types; do not contact anyone.",
+                true), Guid.NewGuid());
+
+        Assert.Equal("proposed", proposed.Status);
+        Assert.Null(proposed.Question);
+        var candidate = Assert.Single(proposed.Proposal!.Candidates);
+        Assert.Equal("Fundraising research", candidate.Title);
+        Assert.Contains("funding landscape", candidate.Outcome, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("confirmed", Assert.Single(candidate.Context).Provenance);
+        Assert.Empty(proposed.Proposal.InputManifest!.PassageIds);
+        Assert.Empty(proposed.Proposal.InputManifest.AvailabilitySelectionIds);
+
+        var committed = await founder.PostAsync<ChiefCommitDto>(
+            $"/api/chief/conversations/{proposed.Id}/commit",
+            new ChiefCommitRequest(proposed.Version, proposed.Proposal.Revision,
+                [new ChiefProjectMappingDto(candidate.Id, DemoIds.Workspace)]), Guid.NewGuid());
+        Assert.Single(committed.Projects);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
