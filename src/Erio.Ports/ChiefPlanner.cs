@@ -8,7 +8,8 @@ public sealed record ChiefPlannerPassage(Guid Id, Guid SourceId, string Text, st
 public sealed record ChiefPlannerAvailability(Guid Id, string Kind, DateTimeOffset StartUtc,
     DateTimeOffset EndUtc, DateTimeOffset? CheckedAt, string Provenance);
 public sealed record ChiefPlannerInput(ChiefPlannerTurn[] Turns,
-    ChiefPlannerPassage[]? Passages = null, ChiefPlannerAvailability[]? Availability = null);
+    ChiefPlannerPassage[]? Passages = null, ChiefPlannerAvailability[]? Availability = null,
+    string? ValidationFeedback = null);
 public sealed record ChiefPlannerResult(string? Question, ChiefProposalDto? Proposal, string Provider, string PromptVersion);
 
 public interface IChiefPlanner

@@ -43,9 +43,47 @@ public sealed class ProviderTests
         var planner = new AzureChiefPlanner(new Uri("https://foundry-fixture.openai.azure.com/"),
             "gpt-6.1-sol", new FakeCredential(), http);
         var result = await planner.PlanAsync(new ChiefPlannerInput([new(1, "A synthetic unclear goal")]), default);
-        Assert.Equal("chief-foundry-v3", result.PromptVersion);
+        Assert.Equal("chief-foundry-v4", result.PromptVersion);
         Assert.NotNull(result.Question);
         Assert.Null(result.Proposal);
+    }
+
+    [Fact]
+    public async Task Chief_normalizes_reviewable_task_heading_and_internal_decision_ids()
+    {
+        var longHeading = new string('A', 220) + " full details remain in the outcome";
+        var model = JsonSerializer.Serialize(new
+        {
+            question = "",
+            firstDayPlan = "Review the first step.",
+            candidates = new[] { new
+            {
+                title = "Synthetic research", goal = "Research synthetic investors", outcome = "A reviewable list",
+                firstDayPlan = "Define the scope.", workspaceSuggestion = "Synthetic venture",
+                firstAssignment = longHeading, firstAssignmentOutcome = "Detailed synthetic scope remains here.",
+                timeLimitMinutes = 60, context = Array.Empty<object>(), dueAtUtc = (string?)null,
+                dueBasis = "unset", priorityReason = "Founder review first", firstActionOwner = "founder",
+                decision = new { question = "Proceed?", options = new[]
+                {
+                    new { id = "Invalid ID with spaces", label = "Review first" },
+                    new { id = "Invalid ID with spaces", label = "Start first action" }
+                } }
+            } }
+        });
+        var handler = new StubHandler((_, _) => Task.FromResult(JsonResponse(JsonSerializer.Serialize(new
+        {
+            choices = new[] { new { finish_reason = "stop", message = new { content = model } } }
+        }))));
+        using var http = new HttpClient(handler);
+        var planner = new AzureChiefPlanner(new Uri("https://foundry-fixture.openai.azure.com/"),
+            "gpt-6.1-sol", new FakeCredential(), http);
+        var result = await planner.PlanAsync(new ChiefPlannerInput([new(1, "A synthetic goal")]), default);
+        var candidate = Assert.Single(result.Proposal!.Candidates);
+        Assert.EndsWith("…", candidate.FirstAssignment, StringComparison.Ordinal);
+        Assert.True(candidate.FirstAssignment.Length <= 200);
+        Assert.Equal("Detailed synthetic scope remains here.", candidate.FirstAssignmentOutcome);
+        Assert.Equal(["option-1", "option-2"], candidate.Decision!.Options.Select(x => x.Id));
+        Assert.Equal(["Review first", "Start first action"], candidate.Decision.Options.Select(x => x.Label));
     }
 
     [Fact]

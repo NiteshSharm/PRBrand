@@ -255,8 +255,17 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         EditorialException? failure = null;
         try
         {
-            result = await planner.PlanAsync(new(turns, passages, availability), ct);
-            ValidatePlan(result, turns, passages);
+            var input = new ChiefPlannerInput(turns, passages, availability);
+            result = await planner.PlanAsync(input, ct);
+            try { ValidatePlan(result, turns, passages); }
+            catch (EditorialException invalid) when (result.Provider == "azure-foundry")
+            {
+                var detail = SafePlannerValidationDetail(invalid);
+                logger.LogWarning("Chief plan rejected by server validation; retrying once with detail {ValidationDetail}; correlation {CorrelationId}",
+                    detail, Activity.Current?.Id);
+                result = await planner.PlanAsync(input with { ValidationFeedback = detail }, ct);
+                ValidatePlan(result, turns, passages);
+            }
         }
         catch (Exception ex) when (ex is ProviderFailureException or ProviderOutputException or EditorialException)
         {

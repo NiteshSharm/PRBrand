@@ -111,7 +111,8 @@ public sealed class AzureChiefPlanner : IChiefPlanner
         Calendar availability is a one-time snapshot, not a scheduling guarantee.
         For due dates output only unset with null date or suggested with a UTC date; NEVER output founderConfirmed, which only the user can set during correction.
         Set timeLimitMinutes between 5 and 480. Keep each context excerpt at most 500 characters and at most ten context entries per project.
-        Give a brief priority reason as a suggestion, set firstActionOwner to founder or unassigned without inventing delegation, and propose one bounded founder decision with 2-4 stable ASCII option IDs of at most 40 characters and labels per project.
+        Give a brief priority reason as a suggestion, set firstActionOwner to founder or unassigned without inventing delegation, and propose one bounded founder decision with 2-4 options and labels per project.
+        Each firstAssignment is a short task title of at most 180 characters, not a paragraph. Put details in firstAssignmentOutcome or firstDayPlan.
         Return an empty candidates array while asking a question. Keep all fields brief.
         """;
 
@@ -145,7 +146,7 @@ public sealed class AzureChiefPlanner : IChiefPlanner
             {
                 messages = new[]
                 {
-                    new { role = "system", content = Instructions },
+                    new { role = "system", content = Instructions + RepairInstruction(input.ValidationFeedback) },
                     new { role = "user", content = JsonSerializer.Serialize(input) }
                 },
                 max_completion_tokens = 4000,
@@ -170,12 +171,12 @@ public sealed class AzureChiefPlanner : IChiefPlanner
                 (output.Candidates.Length == 0 && string.IsNullOrWhiteSpace(output.Question)))
                 throw new ProviderOutputException("chiefInvalidOutput");
             var candidates = output.Candidates.Select(c => new ChiefCandidateDto(Guid.NewGuid(), c.Title, c.Goal,
-                c.Outcome, c.FirstDayPlan, c.WorkspaceSuggestion, c.FirstAssignment, c.FirstAssignmentOutcome,
+                c.Outcome, c.FirstDayPlan, c.WorkspaceSuggestion, BoundedAssignmentTitle(c.FirstAssignment), c.FirstAssignmentOutcome,
                 c.TimeLimitMinutes, c.Context ?? [], c.DueAtUtc, c.DueBasis, c.PriorityReason,
-                c.FirstActionOwner, c.Decision)).ToArray();
+                c.FirstActionOwner, StableDecisionOptions(c.Decision))).ToArray();
             return new ChiefPlannerResult(candidates.Length == 0 ? output.Question : null,
                 candidates.Length == 0 ? null : new ChiefProposalDto(1, output.FirstDayPlan, candidates),
-                "azure-foundry", "chief-foundry-v3");
+                "azure-foundry", "chief-foundry-v4");
         }
         catch (AuthenticationFailedException) { throw new ProviderFailureException("chiefFoundryAuthenticationFailed"); }
         catch (HttpRequestException) { throw new ProviderFailureException("chiefFoundryTransportFailed", outcomeUncertain: true); }
@@ -187,6 +188,37 @@ public sealed class AzureChiefPlanner : IChiefPlanner
         catch (InvalidOperationException) { throw new ProviderOutputException("chiefInvalidOutput"); }
         catch (NullReferenceException) { throw new ProviderOutputException("chiefInvalidOutput"); }
         catch (IOException) { throw new ProviderFailureException("chiefFoundryResponseReadFailed", outcomeUncertain: true); }
+    }
+
+    private static string RepairInstruction(string? feedback) => feedback switch
+    {
+        "text:firstAssignment" => "\nThe previous plan failed validation: every firstAssignment must be a nonempty task title under 180 characters. Return a fresh complete plan.",
+        "decisionOptionId" or "decisionOptions" => "\nThe previous plan failed decision option validation. Return a fresh complete plan with 2-4 distinct options per decision.",
+        "contextProvenance" => "\nThe previous plan failed provenance validation. Use only exact founder or selected-passage excerpts for confirmed or selectedSource context; otherwise mark context inferred or unknown. Return a fresh complete plan.",
+        null => "",
+        _ => "\nThe previous plan failed server validation. Return a fresh complete plan with short, nonempty fields that obey the stated constraints."
+    };
+
+    private static string BoundedAssignmentTitle(string value)
+    {
+        if (value is null || value.Length <= 200) return value!;
+        // This is a reviewable task heading. Keep whole UTF-16 pairs and show truncation.
+        var end = 197;
+        if (char.IsHighSurrogate(value[end - 1])) end--;
+        var lastSpace = value.LastIndexOf(' ', end - 1, end);
+        if (lastSpace >= 100) end = lastSpace;
+        return value[..end].TrimEnd() + "…";
+    }
+
+    private static ChiefDecisionSuggestionDto? StableDecisionOptions(ChiefDecisionSuggestionDto? decision)
+    {
+        if (decision?.Options is null) return decision;
+        // IDs are internal to this fresh proposal. User-visible labels are unchanged.
+        return decision with
+        {
+            Options = decision.Options.Select((option, index) =>
+            option is null ? option! : option with { Id = $"option-{index + 1}" }).ToArray()
+        };
     }
 
     private sealed record ChiefModelOutput(string Question, string FirstDayPlan, ChiefModelCandidate[] Candidates);

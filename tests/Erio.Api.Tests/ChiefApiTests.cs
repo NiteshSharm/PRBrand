@@ -99,6 +99,46 @@ public sealed class ChiefApiTests
         }
     }
 
+    private sealed class InvalidOnceChiefPlanner : IChiefPlanner
+    {
+        public int Calls { get; private set; }
+        public string? Feedback { get; private set; }
+
+        public async Task<ChiefPlannerResult> PlanAsync(ChiefPlannerInput input, CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (Calls == 1)
+            {
+                var invalid = await new DeterministicChiefPlanner().PlanAsync(input, cancellationToken);
+                var proposal = invalid.Proposal!;
+                return invalid with
+                {
+                    Provider = "azure-foundry",
+                    Proposal = proposal with { Candidates = [proposal.Candidates[0] with { FirstAssignment = "" }] }
+                };
+            }
+            Feedback = input.ValidationFeedback;
+            return (await new DeterministicChiefPlanner().PlanAsync(input, cancellationToken)) with
+            { Provider = "azure-foundry" };
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_model_plan_gets_one_bounded_retry_and_preserves_saved_goal()
+    {
+        var planner = new InvalidOnceChiefPlanner();
+        await using var fixture = await SqlApiFixture.CreateAsync(seedDemo: false,
+            configureCapture: o => o.ChiefPlanner = planner);
+        using var founder = await fixture.LoginOidcAsync("validation-founder", "validation-founder@example.invalid");
+        var conversation = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest("I want to find investors for a synthetic energy venture. Prepare a bounded funding research plan for my review before contacting anyone.", true), Guid.NewGuid());
+        Assert.Equal("proposed", conversation.Status);
+        Assert.Equal(2, planner.Calls);
+        Assert.Equal("text:firstAssignment", planner.Feedback);
+        Assert.Single(conversation.Turns);
+        Assert.NotNull(conversation.Proposal);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

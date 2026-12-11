@@ -121,7 +121,9 @@ in the current deployment scope.
   not conversation text or provider response bodies. A `validationFailed`
   category points to the exact rejected field or rule; `contextProvenance`
   means the model did not provide an eligible founder excerpt or selected
-  source reference. Check configuration for `chiefNotConfigured`,
+  source reference. A rejected Foundry proposal receives one validation-aware
+  retry; the final plan must still pass all server checks. Check configuration
+  for `chiefNotConfigured`,
   identity access for `chiefFoundryAuthenticationFailed` or HTTP 401/403,
   capacity for HTTP 429, and output validation for `chiefInvalidOutput` or
   `chiefIncomplete`. Retry the saved conversation after resolving the cause;

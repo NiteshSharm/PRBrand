@@ -45,13 +45,13 @@ status, unresolved requirements, and the next checks.
 
 ## Current acceptance gaps
 
-- Hosted Chief planning rejected a model proposal with `validationFailed`;
-  the exact rejected field was not logged in that revision. A synthetic call
-  reproduced unsupported context provenance, a plausible cause. The schema
-  and prompt now require exact, valid provenance, and synthetic live-model
-  probes returned it. Hosted retry after this change is unverified. The
-  content-free API warning now records a safe validation category for any
-  further rejection.
+- Hosted Chief planning still needs acceptance after a model proposal was
+  rejected for `firstAssignment` text; an earlier attempt rejected a decision
+  option ID. The Foundry adapter now bounds the reviewable task heading and
+  assigns stable internal option IDs. Other rejected proposals get one
+  validation-aware model retry before the API reports failure. Local provider
+  and SQL-backed retry tests pass. A new dev deployment and retry of the saved
+  conversation are still required; no hosted recovery is yet verified.
 - Project Researcher runs now produce a cited artifact or an honest partial or
   failed result from selected accepted summaries. Local deterministic behavior
   is synthetic; live Foundry and hosted behavior remain unverified. The
