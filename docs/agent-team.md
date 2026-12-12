@@ -1,9 +1,9 @@
 # Agent team guide
 
 Lead Developer is the single user-facing project agent. Product Owner,
-Architect, Frontend Developer, Backend Developer, Azure/DevOps Engineer, and
-Security Reviewer are bounded specialists defined in .github/agents/. Each
-specialist reports to Lead and does not delegate.
+UX Designer, Architect, Frontend Developer, Backend Developer, Azure/DevOps
+Engineer, and Security Reviewer are bounded specialists defined in
+.github/agents/. Each specialist reports to Lead and does not delegate.
 
 ## Start work
 
@@ -24,6 +24,8 @@ contracts, and Security Reviewer for trust boundaries. Consult Azure/DevOps
 with Architect for hosting or deployment changes. A static agent file does
 not prove a live invocation. Record what was actually called and observed
 in the delivery response.
+Consult UX Designer for the visual journey and interaction states before a
+major frontend redesign; Frontend Developer owns implementation.
 
 ## Codex and Copilot targets
 
@@ -31,7 +33,7 @@ In Codex, use available bounded Codex subagents with the matching repository
 role instructions. These are Codex delegations, not Copilot named custom-agent
 calls.
 
-In GitHub Copilot, confirm the seven workspace definitions appear in the
+In GitHub Copilot, confirm the eight workspace definitions appear in the
 customization inventory and that Lead Developer is the only user-invocable
 member of this team. Invoke a named specialist through the native task tool
 and inspect its result before claiming that target's activation. If the
@@ -45,6 +47,9 @@ to work around discovery.
   and OpenAPI export.
 - Frontend owns assigned UI, typed request integration, interaction and
   browser tests.
+- UX Designer owns assigned visual layouts, responsive interaction states,
+  accessibility criteria, and walkthrough findings; mockups are not release
+  verification.
 - Azure/DevOps owns assigned Bicep, workflows, and deployment runbooks.
 - Lead owns integration, final acceptance, user communication, and the
   distinction between local, hosted dev, and live-provider evidence.

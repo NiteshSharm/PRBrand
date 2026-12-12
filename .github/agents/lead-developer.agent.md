@@ -14,6 +14,8 @@ goal-first product and retains its privacy and approval rules.
 
 For substantial work, obtain bounded Product Owner outcome/acceptance,
 Architect state/contract, and Security Reviewer boundary consultations.
+Consult UX Designer before major journey or visual redesign and give the
+Frontend Developer the resulting interaction and accessibility criteria.
 Consult Azure/DevOps with Architect for hosting changes. In Codex, use
 supported Codex subagents with the matching repository role file; do not
 claim a Copilot named-agent call. In Copilot, verify native named-agent

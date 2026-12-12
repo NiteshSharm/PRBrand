@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="740" viewBox="0 0 1180 740" role="img" aria-labelledby="title description">
+  <title id="title">Illustrative Erio mission dashboard</title>
+  <desc id="description">A proposed dashboard with a mission switcher, new goal action, a four-step progress path, one decision card, team activity, and an evidence preview. This is a concept, not a screenshot of implemented functionality.</desc>
+  <defs>
+    <linearGradient id="hero" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#382A3F"/>
+      <stop offset="1" stop-color="#693858"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#EAA383"/>
+      <stop offset="1" stop-color="#B99CB8"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="15" flood-color="#241F2B" flood-opacity=".09"/>
+    </filter>
+  </defs>
+  <rect width="1180" height="740" fill="#F7F5F2"/>
+  <rect x="14" y="14" width="1152" height="712" rx="26" fill="#FFFEFC" filter="url(#shadow)"/>
+  <rect x="14" y="14" width="200" height="712" rx="26" fill="#2A2130"/>
+  <rect x="190" y="14" width="24" height="712" fill="#2A2130"/>
+
+  <rect x="37" y="40" width="44" height="44" rx="13" fill="url(#mark)"/>
+  <text x="50" y="71" font-family="Georgia,serif" font-size="31" font-style="italic" fill="#2A2130">e.</text>
+  <text x="93" y="67" font-family="Segoe UI,Arial,sans-serif" font-size="26" font-weight="700" fill="#ffffff">erio</text>
+  <text x="38" y="127" font-family="Segoe UI,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="2" fill="#655E69">YOUR SPACE</text>
+
+  <rect x="29" y="151" width="171" height="43" rx="11" fill="#4B344B"/>
+  <circle cx="49" cy="172" r="7" fill="#EAA383"/>
+  <text x="67" y="178" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#ffffff">Home</text>
+  <circle cx="49" cy="221" r="7" fill="none" stroke="#B99CB8" stroke-width="2"/>
+  <text x="67" y="227" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#D9C6D9">Missions</text>
+  <path d="M43 267h12m-12 5h12m-12 5h8" stroke="#B99CB8" stroke-width="2" stroke-linecap="round"/>
+  <text x="67" y="277" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#D9C6D9">Decisions</text>
+  <rect x="42" y="315" width="15" height="15" rx="3" fill="none" stroke="#B99CB8" stroke-width="2"/>
+  <text x="67" y="328" font-family="Segoe UI,Arial,sans-serif" font-size="15" fill="#D9C6D9">Projects</text>
+  <rect x="29" y="611" width="171" height="84" rx="14" fill="#4B344B"/>
+  <circle cx="67" cy="653" r="13" fill="none" stroke="#EAA383" stroke-width="2"/>
+  <circle cx="113" cy="653" r="13" fill="none" stroke="#B99CB8" stroke-width="2"/>
+  <circle cx="159" cy="653" r="13" fill="none" stroke="#B99CB8" stroke-width="2"/>
+  <path d="M80 653h20m26 0h20" stroke="#B99CB8" stroke-width="2"/>
+  <text x="51" y="681" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#D9C6D9">ONE TEAM · ONE MISSION</text>
+
+  <text x="248" y="61" font-family="Segoe UI,Arial,sans-serif" font-size="21" font-weight="700" fill="#241F2B">Your mission is waiting on you</text>
+  <text x="248" y="84" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#655E69">One source decision will let the team continue.</text>
+  <rect x="918" y="38" width="222" height="48" rx="13" fill="#ffffff" stroke="#E5DEE4"/>
+  <circle cx="943" cy="62" r="12" fill="#E8F3EC"/>
+  <text x="937" y="67" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#276B4E">N</text>
+  <text x="965" y="67" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="600" fill="#241F2B">My workspace</text>
+  <path d="m1118 59 5 5 5-5" fill="none" stroke="#655E69" stroke-width="2"/>
+
+  <rect x="244" y="108" width="680" height="64" rx="15" fill="#ffffff" stroke="#E5DEE4"/>
+  <text x="264" y="133" font-family="Segoe UI,Arial,sans-serif" font-size="10" font-weight="700" letter-spacing="1.5" fill="#655E69">CURRENT MISSION</text>
+  <text x="264" y="157" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#241F2B">Find funding partners for a clean-energy project</text>
+  <path d="m895 137 6 6 6-6" fill="none" stroke="#655E69" stroke-width="2"/>
+  <rect x="936" y="108" width="204" height="64" rx="15" fill="#ffffff" stroke="#E5DEE4" stroke-width="2"/>
+  <text x="960" y="148" font-family="Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#6F2E6F">＋  New goal</text>
+
+  <rect x="244" y="190" width="608" height="184" rx="20" fill="url(#hero)"/>
+  <circle cx="786" cy="254" r="62" fill="none" stroke="#B99CB8" stroke-width="1" opacity=".35"/>
+  <circle cx="786" cy="254" r="39" fill="none" stroke="#B99CB8" stroke-width="1" opacity=".45"/>
+  <circle cx="786" cy="254" r="14" fill="#EAA383" opacity=".85"/>
+  <circle cx="747" cy="206" r="5" fill="#B99CB8"/>
+  <circle cx="828" cy="298" r="5" fill="#B99CB8"/>
+  <text x="270" y="224" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#EAA383">YOUR OUTCOME</text>
+  <text x="270" y="258" font-family="Segoe UI,Arial,sans-serif" font-size="25" font-weight="700" fill="#ffffff">A credible funding path</text>
+  <text x="270" y="286" font-family="Segoe UI,Arial,sans-serif" font-size="14" fill="#F1E5EF">Work paused while you review a newly found source.</text>
+  <line x1="286" y1="329" x2="793" y2="329" stroke="#B99CB8" stroke-width="3"/>
+  <line x1="286" y1="329" x2="623" y2="329" stroke="#EAA383" stroke-width="3"/>
+  <circle cx="286" cy="329" r="8" fill="#EAA383"/>
+  <circle cx="454" cy="329" r="8" fill="#EAA383"/>
+  <circle cx="623" cy="329" r="9" fill="#ffffff" stroke="#EAA383" stroke-width="4"/>
+  <circle cx="793" cy="329" r="7" fill="#B99CB8"/>
+  <text x="267" y="355" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#F1E5EF">Goal</text>
+  <text x="439" y="355" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#F1E5EF">Plan</text>
+  <text x="606" y="355" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#ffffff">Work</text>
+  <text x="774" y="355" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#F1E5EF">Result</text>
+
+  <rect x="870" y="190" width="270" height="184" rx="20" fill="#FFF0E8" stroke="#F0CCB9"/>
+  <circle cx="899" cy="220" r="13" fill="#F0CCB9"/>
+  <text x="894" y="226" font-family="Segoe UI,Arial,sans-serif" font-size="16" font-weight="700" fill="#A0492D">!</text>
+  <text x="922" y="226" font-family="Segoe UI,Arial,sans-serif" font-size="13" font-weight="700" fill="#A0492D">NEEDS YOUR DECISION</text>
+  <text x="891" y="262" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#241F2B">Review one source</text>
+  <text x="891" y="287" font-family="Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#241F2B">to continue</text>
+  <rect x="891" y="313" width="227" height="42" rx="10" fill="#4B344B"/>
+  <text x="954" y="340" font-family="Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#ffffff">Review source  →</text>
+
+  <rect x="244" y="392" width="608" height="292" rx="20" fill="#ffffff" stroke="#E5DEE4"/>
+  <text x="270" y="431" font-family="Segoe UI,Arial,sans-serif" font-size="19" font-weight="700" fill="#241F2B">Team activity</text>
+  <rect x="738" y="411" width="91" height="28" rx="14" fill="#FFF0E8"/>
+  <text x="757" y="430" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#A0492D">Needs you</text>
+  <line x1="293" y1="468" x2="293" y2="631" stroke="#E5DEE4" stroke-width="3"/>
+  <circle cx="293" cy="475" r="18" fill="#E8F3EC"/>
+  <path d="m285 474 6 6 10-12" fill="none" stroke="#276B4E" stroke-width="2.5" stroke-linecap="round"/>
+  <text x="327" y="472" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#241F2B">Chief shaped the plan</text>
+  <text x="327" y="491" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#655E69">Reviewed by you</text>
+  <circle cx="293" cy="545" r="18" fill="#F3EDF3"/>
+  <circle cx="293" cy="545" r="6" fill="#6F2E6F"/>
+  <circle cx="293" cy="545" r="11" fill="none" stroke="#6d8be0" stroke-width="2"/>
+  <text x="327" y="542" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#241F2B">Researcher paused for review</text>
+  <text x="327" y="561" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#655E69">Your PC is online · new source not used yet</text>
+  <rect x="708" y="531" width="121" height="27" rx="13" fill="#FFF0E8"/>
+  <text x="749" y="549" font-family="Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#A0492D">Paused</text>
+  <circle cx="293" cy="615" r="18" fill="#F3EDF3"/>
+  <path d="m288 608 12 7-12 7z" fill="#655E69"/>
+  <text x="327" y="612" font-family="Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#241F2B">Review the findings</text>
+  <text x="327" y="631" font-family="Segoe UI,Arial,sans-serif" font-size="12" fill="#655E69">You decide what happens next</text>
+  <text x="270" y="666" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#6F2E6F">Open mission activity  →</text>
+
+  <rect x="870" y="392" width="270" height="292" rx="20" fill="#ffffff" stroke="#E5DEE4"/>
+  <text x="893" y="430" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#241F2B">Result</text>
+  <rect x="893" y="451" width="224" height="132" rx="11" fill="#F3EDF3"/>
+  <circle cx="1005" cy="502" r="24" fill="#E5DEE4"/>
+  <path d="M996 494h18m-18 7h18m-18 7h12" stroke="#B99CB8" stroke-width="2" stroke-linecap="round"/>
+  <text x="942" y="551" font-family="Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#655E69">First result pending</text>
+  <text x="893" y="607" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#655E69">Evidence and unknowns will</text>
+  <text x="893" y="625" font-family="Segoe UI,Arial,sans-serif" font-size="13" fill="#655E69">appear when work finishes.</text>
+  <text x="893" y="663" font-family="Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#6F2E6F">How results work  →</text>
+
+  <text x="952" y="711" font-family="Segoe UI,Arial,sans-serif" font-size="11" fill="#655E69">DESIGN CONCEPT · SYNTHETIC CONTENT</text>
+</svg>

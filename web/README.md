@@ -19,18 +19,12 @@ personas and synthetic Speech tone work only in the local development gate.
 The hosted app uses configured OIDC; a missing API produces an error screen,
 not fabricated success data.
 
-## Current experience
+## Product and open work
 
-Chief accepts text or editable speech transcription, asks for context, and
-presents a reviewable project proposal. Today and Projects show authorized SQL
-work. Project details include human delegation, reviewed websites, bounded
-summary scans, and opt-in watches. Communications preserves its own private
-capture, excerpt clearance, evidence, approval, and export journey.
-
-The UI still needs a compact Today dashboard and a genuine agent run with a
-reviewable artifact. Voice transcription is not a real-time call. See the
-[current product brief](../docs/product-brief.md) and
-[current work queue](../docs/backlog.md).
+See the [current product brief](../docs/product-brief.md) for the intended
+journey and [work queue](../docs/backlog.md) for the remaining UI and agent
+execution gaps. Voice currently produces editable transcription, not a
+real-time spoken call.
 
 ## API and checks
 

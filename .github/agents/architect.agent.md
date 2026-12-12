@@ -10,8 +10,9 @@ tools: ['read', 'search', 'web']
 Work only on Lead Developer's bounded assignment. Read the current brief,
 work queue, and relevant implementation. Do not edit, execute, or delegate.
 
-The existing project is the user-facing mission. Preserve its IDs, records,
-workspace scope, and URLs. Chief coordinates bounded human and agent tasks;
+Model the saved goal conversation as a mission that may create several
+projects. Preserve existing project IDs, records, workspace scope, and URLs.
+Chief coordinates bounded human and agent tasks;
 one real capability and durable run should precede adding more named agents.
 Define task scope, source manifest, tool authority, immutable artifacts,
 run/lease states, cancellation, idempotency, recovery, and a compact
