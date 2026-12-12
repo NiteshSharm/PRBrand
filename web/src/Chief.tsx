@@ -9,6 +9,7 @@ import {
   type ChiefDecisionSuggestionDto,
   type ChiefProposalDto,
   type ChiefProjectDto,
+  type ChiefTodayDto,
   type WorkspaceDto,
 } from './api'
 import { useRemote, useTask, useUnsavedWarning } from './hooks'
@@ -24,6 +25,31 @@ import { ChiefResearch } from './ChiefResearch'
 import { ChiefDelegation } from './ChiefDelegation'
 
 const newKey = () => crypto.randomUUID()
+
+type TodayResearch = ChiefTodayDto['researchRuns'][number]
+
+function researchLabel(run: TodayResearch | undefined) {
+  if (!run) return 'Researcher not started'
+  if (run.status === 'invalidated') return 'Research source access changed'
+  if (run.status === 'cancelled') return 'Research cancelled'
+  if (run.status === 'failed') return 'Research failed; review in project'
+  if (run.status === 'queued') return 'Research queued'
+  if (run.status === 'running') return 'Research running'
+  if (run.status === 'partial') return 'Partial research result; review needed'
+  if (run.status === 'completed' && run.reviewStatus === 'accepted')
+    return 'Research result accepted'
+  if (run.status === 'completed') return 'Research result ready for review'
+  return 'Research status unavailable'
+}
+
+function ResearchSnapshot({ run }: { run: TodayResearch | undefined }) {
+  return (
+    <div className="chief-research-snapshot">
+      <strong>{researchLabel(run)}</strong>
+      {run?.answerPreview && run.status !== 'invalidated' && <p>{run.answerPreview}</p>}
+    </div>
+  )
+}
 
 function referencedWebsites(turns: ChiefConversationDto['turns']) {
   return Array.from(
@@ -165,6 +191,124 @@ function ChiefVoiceInput({
           <TaskFeedback {...task} />
         </div>
       )}
+    </section>
+  )
+}
+
+function MissionOverview({
+  conversation,
+  createdCount,
+  onOpenToday,
+  detailsOpen,
+  onToggleDetails,
+}: {
+  conversation: ChiefConversationDto
+  createdCount: number | null
+  onOpenToday: () => void
+  detailsOpen: boolean
+  onToggleDetails: () => void
+}) {
+  const load = useCallback((signal: AbortSignal) => api.chiefToday(signal), [])
+  const { remote, reload } = useRemote(`chief-mission-${conversation.id}`, load)
+  const projects =
+    remote.status === 'ready'
+      ? remote.data.projects.filter((project) => project.sourceConversationId === conversation.id)
+      : []
+  const nextProject = projects.find((project) => project.status === 'sourceRevoked') ?? projects[0]
+  const goal = conversation.turns.find((turn) => turn.role === 'user')?.text ?? 'Saved goal'
+  return (
+    <section className="chief-mission-overview" aria-label="Current mission">
+      <div className="chief-mission-head">
+        <div>
+          <p className="eyebrow">YOUR CURRENT GOAL</p>
+          <h2>{goal.length > 140 ? `${goal.slice(0, 137)}…` : goal}</h2>
+          {goal.length > 140 && (
+            <details>
+              <summary>Read full goal</summary>
+              <p>{goal}</p>
+            </details>
+          )}
+        </div>
+        <button type="button" className="button secondary" onClick={reload}>
+          Refresh mission
+        </button>
+      </div>
+      <ol className="chief-mission-path" aria-label="Mission progress">
+        <li className="done">Goal saved</li>
+        <li className="done">Plan committed</li>
+        <li className={projects.length ? 'current' : ''}>Project work</li>
+        <li>Review results</li>
+      </ol>
+      {createdCount !== null && (
+        <p role="status">
+          {createdCount} project{createdCount === 1 ? '' : 's'} created.
+        </p>
+      )}
+      {remote.status === 'loading' && <Loading label="Checking current project access…" />}
+      {remote.status === 'error' && <ErrorNotice error={remote.error} retry={reload} />}
+      {remote.status === 'ready' && projects.length === 0 && (
+        <Notice tone="warning">
+          No linked project is available under your current access. Refresh your access or open
+          Today to see work you can still view.
+        </Notice>
+      )}
+      {remote.status === 'ready' && projects.length > 0 && (
+        <>
+          <div className="chief-mission-projects">
+            {projects.slice(0, 3).map((project) => (
+              <article key={`${project.workspaceId}:${project.id}`}>
+                <span className="chief-mission-project-status">
+                  {project.status === 'sourceRevoked'
+                    ? 'Source access changed'
+                    : project.decision?.status === 'open'
+                      ? 'Decision needed'
+                      : project.assignments.some((item) => item.status === 'inProgress')
+                        ? 'Human work in progress'
+                        : project.assignments.some((item) => item.status === 'completed')
+                          ? 'Human result recorded'
+                          : 'Project ready'}
+                </span>
+                <h3>{project.title}</h3>
+                <p>
+                  {project.status === 'sourceRevoked'
+                    ? 'Review changed access before continuing.'
+                    : project.decision?.status === 'open'
+                      ? project.decision.question
+                      : 'Open the project for current work and results.'}
+                </p>
+                <ResearchSnapshot
+                  run={remote.data.researchRuns?.find(
+                    (run) =>
+                      run.workspaceId === project.workspaceId && run.projectId === project.id,
+                  )}
+                />
+              </article>
+            ))}
+          </div>
+          {projects.length > 3 && <p className="subtle">+{projects.length - 3} more in Today</p>}
+          <p className="chief-mission-next">
+            <strong>Next action</strong>
+            <span>
+              {nextProject?.status === 'sourceRevoked'
+                ? 'Review changed source access.'
+                : 'Open the project to see current work and results.'}
+            </span>
+          </p>
+        </>
+      )}
+      <div className="actions">
+        <button type="button" className="button primary" onClick={onOpenToday}>
+          Open Today
+        </button>
+        <button
+          type="button"
+          className="button secondary"
+          aria-expanded={detailsOpen}
+          onClick={onToggleDetails}
+        >
+          {detailsOpen ? 'Hide mission details' : 'Mission details'}
+        </button>
+      </div>
     </section>
   )
 }
@@ -376,6 +520,11 @@ export function ChiefPage({
   const load = useCallback((signal: AbortSignal) => api.chiefConversations(signal), [])
   const { remote, reload } = useRemote('chief-conversations', load)
   const [selectedId, setSelectedId] = useState('')
+  const [selectionMode, setSelectionMode] = useState<'uninitialized' | 'new' | 'existing'>(
+    'uninitialized',
+  )
+  const [showCommittedDetail, setShowCommittedDetail] = useState(false)
+  const openSequence = useRef(0)
   const passageLoad = useCallback(
     (signal: AbortSignal) =>
       selectedId ? api.chiefPlanningPassages(selectedId, signal) : Promise.resolve([]),
@@ -431,7 +580,9 @@ export function ChiefPage({
     ),
   )
 
-  const open = useCallback(async (id: string) => {
+  const open = useCallback(async (id: string): Promise<boolean> => {
+    const sequence = ++openSequence.current
+    setSelectionMode('existing')
     setLoadError(null)
     setGoogleCallbackNotice('')
     setContextError(null)
@@ -440,14 +591,32 @@ export function ChiefPage({
     setSelectedId(id)
     try {
       const current = await api.chiefConversation(id)
+      if (sequence !== openSequence.current) return false
       setConversation(current)
       setDraft(activeProposal(current))
       setCreated(null)
+      setShowCommittedDetail(false)
       setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
+      return true
     } catch (error) {
-      setLoadError(error)
+      if (sequence === openSequence.current) setLoadError(error)
+      return false
     }
   }, [])
+
+  function newGoal() {
+    openSequence.current += 1
+    setSelectionMode('new')
+    setSelectedId('')
+    setConversation(null)
+    setDraft(null)
+    setCreated(null)
+    setShowCommittedDetail(false)
+    setLoadError(null)
+    setInitialText('')
+    setConsent(false)
+    setActiveStage('conversation')
+  }
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -455,7 +624,8 @@ export function ChiefPage({
     const google = query.get('google')
     if ((google !== 'connected' && google !== 'denied') || !conversationId) return
     window.history.replaceState(window.history.state, '', window.location.pathname)
-    void open(conversationId).then(() => {
+    void open(conversationId).then((opened) => {
+      if (!opened) return
       setActiveStage('context')
       setGoogleCallbackNotice(
         google === 'denied'
@@ -465,6 +635,15 @@ export function ChiefPage({
     })
   }, [open])
 
+  useEffect(() => {
+    if (selectionMode !== 'uninitialized' || remote.status !== 'ready') return
+    const query = new URLSearchParams(window.location.search)
+    if (query.get('conversationId') && query.has('google')) return
+    const latest = remote.data[0]
+    if (latest) void open(latest.id)
+    else setSelectionMode('new')
+  }, [open, remote, selectionMode])
+
   async function refreshConversation() {
     if (selectedId) await open(selectedId)
     reload()
@@ -472,9 +651,12 @@ export function ChiefPage({
 
   async function syncPlanningContext() {
     if (!selectedId) return
+    const sequence = openSequence.current
+    const id = selectedId
     setContextError(null)
     try {
-      const current = await api.chiefConversation(selectedId)
+      const current = await api.chiefConversation(id)
+      if (sequence !== openSequence.current) return
       setConversation(current)
       setDraft(activeProposal(current))
       setAcknowledged({})
@@ -484,7 +666,7 @@ export function ChiefPage({
       reloadPlanningAvailability()
       reload()
     } catch (error) {
-      setContextError(error)
+      if (sequence === openSequence.current) setContextError(error)
     }
   }
 
@@ -498,6 +680,8 @@ export function ChiefPage({
           startKey,
         ),
       (current) => {
+        openSequence.current += 1
+        setSelectionMode('existing')
         setInitialText('')
         setConsent(false)
         setStartKey(newKey())
@@ -594,6 +778,7 @@ export function ChiefPage({
         ),
       (receipt) => {
         setCreated(receipt.projects)
+        setShowCommittedDetail(false)
         setConversation({ ...conversation, status: 'committed' })
         setCommitKey(newKey())
         reload()
@@ -672,28 +857,25 @@ export function ChiefPage({
             value={selectedId}
             onChange={(event) => {
               if (event.target.value) void open(event.target.value)
-              else {
-                setSelectedId('')
-                setConversation(null)
-                setDraft(null)
-                setCreated(null)
-                setActiveStage('conversation')
-              }
+              else newGoal()
             }}
           >
-            <option value="">Start a new conversation</option>
+            <option value="">New goal</option>
             {remote.data.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.turns[0]?.text.slice(0, 76) || 'Untitled conversation'}
+                {item.turns[0]?.text.slice(0, 76) || 'Untitled goal'} · {item.status}
               </option>
             ))}
           </select>
+          <button type="button" className="button secondary" onClick={newGoal}>
+            New goal
+          </button>
         </div>
       )}
       {Boolean(loadError) && (
         <ErrorNotice error={loadError} retry={() => void refreshConversation()} />
       )}
-      {!selectedId && (
+      {selectionMode === 'new' && !selectedId && (
         <>
           <p className="chief-stage-caption">1 of 3 · Goal → Context (optional) → Review</p>
           <form className="chief-start section-block stack" onSubmit={(event) => void start(event)}>
@@ -715,13 +897,6 @@ export function ChiefPage({
                 />
               )}
             </Field>
-            <ChiefVoiceInput
-              purpose="goal"
-              onTranscript={(text) => {
-                setInitialText((current) => (current ? `${current}\n${text}` : text))
-                setStartKey(newKey())
-              }}
-            />
             <label className="chief-consent">
               <input
                 type="checkbox"
@@ -734,9 +909,18 @@ export function ChiefPage({
               I agree to send this conversation to the configured AI planning provider. Without
               consent, my words are saved privately and planning waits.
             </label>
-            <button className="button primary" disabled={startTask.busy || !initialText.trim()}>
-              {consent ? 'Start with Chief of Staff' : 'Save private conversation'}
-            </button>
+            <div className="chief-goal-actions">
+              <button className="button primary" disabled={startTask.busy || !initialText.trim()}>
+                {consent ? 'Start with Chief of Staff' : 'Save private conversation'}
+              </button>
+              <ChiefVoiceInput
+                purpose="goal"
+                onTranscript={(text) => {
+                  setInitialText((current) => (current ? `${current}\n${text}` : text))
+                  setStartKey(newKey())
+                }}
+              />
+            </div>
             <TaskFeedback {...startTask} />
             {Boolean(startTask.error) && (
               <button type="button" className="button secondary" onClick={reload}>
@@ -763,7 +947,19 @@ export function ChiefPage({
               {googleCallbackNotice}
             </Notice>
           )}
-          <div className="chief-status">
+          {conversation.status === 'committed' && (
+            <MissionOverview
+              conversation={conversation}
+              createdCount={created?.length ?? null}
+              onOpenToday={onProjectsCreated}
+              detailsOpen={showCommittedDetail}
+              onToggleDetails={() => {
+                setShowCommittedDetail((value) => !value)
+                setActiveStage('context')
+              }}
+            />
+          )}
+          <div className="chief-status" hidden={conversation.status === 'committed'}>
             <span>{planStepStatus}</span>
             <details>
               <summary>Planning details</summary>
@@ -772,7 +968,12 @@ export function ChiefPage({
               </small>
             </details>
           </div>
-          <nav ref={stageNavRef} className="chief-stage-nav" aria-label="Chief onboarding steps">
+          <nav
+            ref={stageNavRef}
+            className="chief-stage-nav"
+            aria-label="Chief onboarding steps"
+            hidden={conversation.status === 'committed' && !showCommittedDetail}
+          >
             <button
               type="button"
               className={activeStage === 'conversation' ? 'active' : ''}
@@ -798,13 +999,18 @@ export function ChiefPage({
               className={activeStage === 'review' ? 'active' : ''}
               aria-current={activeStage === 'review' ? 'step' : undefined}
               onClick={() => setActiveStage('review')}
+              hidden={conversation.status === 'committed'}
             >
               <span>03</span>
               <strong>Review &amp; start</strong>
               <small>{planStepStatus}</small>
             </button>
           </nav>
-          <p className="chief-stage-caption" aria-live="polite">
+          <p
+            className="chief-stage-caption"
+            aria-live="polite"
+            hidden={conversation.status === 'committed'}
+          >
             Step {activeStage === 'conversation' ? '1' : activeStage === 'context' ? '2' : '3'} of 3
             ·{' '}
             {activeStage === 'conversation'
@@ -813,7 +1019,13 @@ export function ChiefPage({
                 ? 'Optional context'
                 : 'Review before creating projects'}
           </p>
-          <div className="chief-stage-panel" hidden={activeStage !== 'context'}>
+          <div
+            className="chief-stage-panel"
+            hidden={
+              (conversation.status === 'committed' && !showCommittedDetail) ||
+              activeStage !== 'context'
+            }
+          >
             <div className="section-block stack chief-stage-intro">
               <h2>Add context if it helps</h2>
               <p>
@@ -932,7 +1144,13 @@ export function ChiefPage({
               )}
             </div>
           </div>
-          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
+          <div
+            className="chief-stage-panel"
+            hidden={
+              (conversation.status === 'committed' && !showCommittedDetail) ||
+              activeStage !== 'conversation'
+            }
+          >
             {conversation.status === 'planning' && (
               <section className="section-block stack">
                 <Notice>
@@ -1079,7 +1297,13 @@ export function ChiefPage({
               </form>
             )}
           </div>
-          <div className="chief-stage-panel" hidden={activeStage !== 'conversation'}>
+          <div
+            className="chief-stage-panel"
+            hidden={
+              (conversation.status === 'committed' && !showCommittedDetail) ||
+              activeStage !== 'conversation'
+            }
+          >
             <details className="chief-conversation-history section-block">
               <summary>Conversation so far · {conversation.turns.length} messages</summary>
               <section aria-label="Conversation" className="chief-turns">
@@ -1112,7 +1336,10 @@ export function ChiefPage({
               )}
             </div>
           </div>
-          <div className="chief-stage-panel" hidden={activeStage !== 'review'}>
+          <div
+            className="chief-stage-panel"
+            hidden={conversation.status === 'committed' || activeStage !== 'review'}
+          >
             {!planReady && !created && (
               <section className="section-block stack chief-stage-next">
                 <h2>{planStepStatus}</h2>
@@ -1142,21 +1369,6 @@ export function ChiefPage({
                       : 'Continue with Chief'}
                 </button>
               </section>
-            )}
-            {created && (
-              <Notice tone="success">
-                <strong>
-                  {created.length} project{created.length === 1 ? '' : 's'} created.
-                </strong>
-                <p>
-                  Onboarding is complete. First assignments use the ownership you chose. Unassigned
-                  work needs an owner before it can start. Open Today to see what needs your
-                  attention.
-                </p>
-                <button type="button" className="button primary" onClick={onProjectsCreated}>
-                  Open Today
-                </button>
-              </Notice>
             )}
             {draft && conversation.status === 'proposed' && !created && (
               <form
@@ -1322,7 +1534,9 @@ export function ChiefPage({
                               rows={3}
                               value={candidate.firstDayPlan}
                               onChange={(event) =>
-                                candidateChange(candidate.id, { firstDayPlan: event.target.value })
+                                candidateChange(candidate.id, {
+                                  firstDayPlan: event.target.value,
+                                })
                               }
                               required
                               maxLength={3000}
@@ -1376,7 +1590,10 @@ export function ChiefPage({
                             type="button"
                             className="button secondary"
                             onClick={() =>
-                              candidateChange(candidate.id, { dueAtUtc: null, dueBasis: 'unset' })
+                              candidateChange(candidate.id, {
+                                dueAtUtc: null,
+                                dueBasis: 'unset',
+                              })
                             }
                           >
                             Clear project {index + 1} due date
@@ -1655,7 +1872,10 @@ export function ChiefPage({
                           value={mapping[candidate.id] ?? ''}
                           onChange={(event) => {
                             setMapping({ ...mapping, [candidate.id]: event.target.value })
-                            setAcknowledged((current) => ({ ...current, [candidate.id]: false }))
+                            setAcknowledged((current) => ({
+                              ...current,
+                              [candidate.id]: false,
+                            }))
                           }}
                           required
                         >
@@ -2255,6 +2475,12 @@ export function TodayPage({
                       {project.outcome && <p className="chief-today-outcome">{project.outcome}</p>}
                       <p className="chief-today-status">{summary.status}</p>
                       <p>{summary.next}</p>
+                      <ResearchSnapshot
+                        run={remote.data.researchRuns?.find(
+                          (run) =>
+                            run.workspaceId === project.workspaceId && run.projectId === project.id,
+                        )}
+                      />
                       <button
                         type="button"
                         className="button secondary"
@@ -2271,8 +2497,8 @@ export function TodayPage({
         })}
       {remote.status === 'ready' && (
         <p className="subtle">
-          This view reflects recorded project, decision, and human assignment status. Open a project
-          for Researcher runs, sources, watches, and full activity.
+          This view reflects recorded project, decision, human assignment, and latest Researcher
+          status. Open a project for sources, watches, and full activity.
         </p>
       )}
     </div>

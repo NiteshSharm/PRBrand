@@ -14,6 +14,103 @@ namespace Erio.Api.Tests;
 public sealed class ChiefResearchTests
 {
     [Fact]
+    public async Task Today_shows_only_current_authorized_research_status_and_preview()
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync(configureCapture: x =>
+            x.Configuration["Intelligence:SourceMode"] = "deterministic");
+        using var founder = await fixture.LoginAsync(DemoIds.Admin);
+        using var editor = await fixture.LoginAsync(DemoIds.Editor);
+        var started = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest("Find synthetic funding evidence.", true), Guid.NewGuid());
+        var proposed = await founder.PostAsync<ChiefConversationDto>(
+            $"/api/chief/conversations/{started.Id}/turns",
+            new ChiefTurnRequest(started.Version, "Synthetic venture"), Guid.NewGuid());
+        var project = Assert.Single((await founder.PostAsync<ChiefCommitDto>(
+            $"/api/chief/conversations/{started.Id}/commit",
+            new ChiefCommitRequest(proposed.Version, proposed.Proposal!.Revision,
+                [new ChiefProjectMappingDto(proposed.Proposal.Candidates[0].Id, DemoIds.Workspace)]),
+            Guid.NewGuid())).Projects);
+        var websitePath = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/websites";
+        var website = await AcceptWebsiteAsync(founder, websitePath);
+        var researchPath = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/research-runs";
+        var queued = await founder.PostAsync<ChiefResearchRunDto>(researchPath,
+            new ChiefResearchRunRequest(project.Version,
+                "What does this synthetic venture offer customers?", 10,
+                [new(website.Id, website.Version)]), Guid.NewGuid());
+
+        var initialToday = await founder.GetAsync<ChiefTodayDto>("/api/today");
+        var initial = Assert.Single(initialToday.ResearchRuns);
+        Assert.Equal(queued.Id, initial.RunId);
+        Assert.Equal(project.Id, initial.ProjectId);
+        Assert.Equal(project.WorkspaceId, initial.WorkspaceId);
+        Assert.Equal("queued", initial.Status);
+        Assert.Null(initial.AnswerPreview);
+        Assert.Empty((await editor.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns);
+
+        await using (var db = fixture.Db())
+        {
+            var processor = new ChiefResearchService(db, new WorkspaceGate(db),
+                IntelligenceRuntime.Select("deterministic", [], true), fixture.Clock,
+                new RelevantResearcher());
+            Assert.True(await processor.ProcessOneAsync(CancellationToken.None));
+        }
+        var finished = Assert.Single((await founder.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns);
+        Assert.Equal(queued.Id, finished.RunId);
+        Assert.Contains(finished.Status, new[] { "completed", "partial" });
+        Assert.Equal(1, finished.Attempts);
+        Assert.False(string.IsNullOrWhiteSpace(finished.AnswerPreview));
+        Assert.True(finished.AnswerPreview!.Length <= 180);
+
+        await using (var db = fixture.Db())
+        {
+            db.ChiefProjectGrants.Add(new()
+            {
+                WorkspaceId = project.WorkspaceId,
+                ProjectId = project.Id,
+                AccountId = DemoIds.Editor,
+                CanRead = true,
+                Version = 1
+            });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(queued.Id,
+            Assert.Single((await editor.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns).RunId);
+
+        // A changed accepted source must fence the preview even before a
+        // background cleanup job has invalidated the stored run.
+        await using (var db = fixture.Db())
+        {
+            var site = await db.ChiefProjectWebsites.SingleAsync(x => x.Id == website.Id);
+            site.Summary += " Changed source text.";
+            await db.SaveChangesAsync();
+        }
+        var stale = Assert.Single((await founder.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns);
+        Assert.Equal("invalidated", stale.Status);
+        Assert.Null(stale.AnswerPreview);
+        var latest = await founder.PostAsync<ChiefResearchRunDto>(researchPath,
+            new ChiefResearchRunRequest(project.Version,
+                "What changed in this synthetic venture source?", 10,
+                [new(website.Id, website.Version)]), Guid.NewGuid());
+        var cancelled = await founder.PostAsync<ChiefResearchRunDto>(
+            $"{researchPath}/{latest.Id}/cancel",
+            new ChiefResearchCancelRequest(latest.Version), Guid.NewGuid());
+        var latestToday = Assert.Single((await founder.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns);
+        Assert.Equal(cancelled.Id, latestToday.RunId);
+        Assert.Equal("cancelled", latestToday.Status);
+        Assert.Null(latestToday.AnswerPreview);
+        await using (var db = fixture.Db())
+        {
+            var grant = await db.ChiefProjectGrants.SingleAsync(x =>
+                x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id &&
+                x.AccountId == DemoIds.Editor);
+            grant.Revoked = true;
+            grant.Version++;
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty((await editor.GetAsync<ChiefTodayDto>("/api/today")).ResearchRuns);
+    }
+
+    [Fact]
     public async Task Deleting_a_running_research_run_removes_findings_and_blocks_worker()
     {
         await using var fixture = await SqlApiFixture.CreateAsync(configureCapture: x =>

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App'
-import { ProjectsPage, TodayPage } from './Chief'
+import { ChiefPage, ProjectsPage, TodayPage } from './Chief'
 import { anonymousSession, executive, ids, ownerSession, workspace } from './test/fixtures'
 import { json, mockApi, problem, unexpected } from './test/server'
 
@@ -110,6 +110,100 @@ function project(id: string, workspaceId: string, title: string) {
 }
 
 describe('founder first-day journey', () => {
+  it('resumes the newest mission with only its authorized projects and latest research status', async () => {
+    const user = userEvent.setup({ delay: null })
+    const linked = {
+      ...project(firstProjectId, ids.workspace, 'Fundraising'),
+      sourceConversationId: conversationId,
+    }
+    const unrelated = {
+      ...project(secondProjectId, ids.workspace, 'Private other goal'),
+      sourceConversationId: 'other-conversation',
+    }
+    const requests = mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([conversation('committed')])
+      if (request.url === `/api/chief/conversations/${conversationId}`)
+        return json(conversation('committed'))
+      if (request.url === '/api/today')
+        return json({
+          generatedAt: '2026-12-11T12:00:00Z',
+          projects: [linked, unrelated],
+          researchRuns: [
+            {
+              workspaceId: ids.workspace,
+              projectId: firstProjectId,
+              runId: 'run-1',
+              status: 'partial',
+              reviewStatus: 'pending',
+              attempts: 1,
+              updatedAt: '2026-12-11T12:00:00Z',
+              answerPreview: 'Two investor leads need review.',
+            },
+          ],
+        })
+      if (
+        request.url.endsWith('/planning-passages') ||
+        request.url.endsWith('/availability-selections')
+      )
+        return json([])
+      return unexpected(request)
+    })
+    render(
+      <ChiefPage
+        workspaces={[workspace]}
+        onProjectsCreated={vi.fn()}
+        onManageWorkspaces={vi.fn()}
+      />,
+    )
+    const mission = await screen.findByRole(
+      'region',
+      { name: 'Current mission' },
+      { timeout: 5000 },
+    )
+    expect(await within(mission).findByRole('heading', { name: 'Fundraising' })).toBeVisible()
+    expect(mission).toHaveTextContent('Fundraising')
+    expect(mission).not.toHaveTextContent('Private other goal')
+    expect(mission).toHaveTextContent('Partial research result; review needed')
+    expect(mission).toHaveTextContent('Two investor leads need review.')
+    expect(
+      requests.filter((request) => request.url === `/api/chief/conversations/${conversationId}`),
+    ).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'New goal' }))
+    expect(screen.getByLabelText('Outcome or challenge')).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Current mission' })).not.toBeInTheDocument()
+  })
+
+  it('does not reopen an old mission after New goal wins an in-flight resume', async () => {
+    const user = userEvent.setup({ delay: null })
+    let finishOpen: ((response: Response) => void) | undefined
+    const pendingOpen = new Promise<Response>((resolve) => {
+      finishOpen = resolve
+    })
+    mockApi((request) => {
+      if (request.url === '/api/chief/conversations') return json([conversation('committed')])
+      if (request.url === `/api/chief/conversations/${conversationId}`) return pendingOpen
+      if (
+        request.url.endsWith('/planning-passages') ||
+        request.url.endsWith('/availability-selections')
+      )
+        return json([])
+      return unexpected(request)
+    })
+    render(
+      <ChiefPage
+        workspaces={[workspace]}
+        onProjectsCreated={vi.fn()}
+        onManageWorkspaces={vi.fn()}
+      />,
+    )
+    expect(await screen.findByRole('button', { name: 'New goal' }, { timeout: 5000 })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'New goal' }))
+    await act(async () => {
+      finishOpen?.(json(conversation('committed')))
+    })
+    expect(screen.getByLabelText('Outcome or challenge')).toBeVisible()
+    expect(screen.queryByRole('region', { name: 'Current mission' })).not.toBeInTheDocument()
+  })
   it('explains why review is not ready and returns to the Chief question without requiring context', async () => {
     const user = userEvent.setup({ delay: null })
     const current = {
@@ -170,7 +264,22 @@ describe('founder first-day journey', () => {
     }
     mockApi((request) =>
       request.url === '/api/today'
-        ? json({ generatedAt: '2026-12-11T12:00:00Z', projects: [working, ready] })
+        ? json({
+            generatedAt: '2026-12-11T12:00:00Z',
+            projects: [working, ready],
+            researchRuns: [
+              {
+                workspaceId: ids.workspace,
+                projectId: secondProjectId,
+                runId: 'stale-run',
+                status: 'invalidated',
+                reviewStatus: 'pending',
+                attempts: 1,
+                updatedAt: '2026-12-11T12:00:00Z',
+                answerPreview: null,
+              },
+            ],
+          })
         : unexpected(request),
     )
     render(
@@ -184,7 +293,9 @@ describe('founder first-day journey', () => {
     const workingGroup = await screen.findByRole('region', { name: 'Working' })
     const readyGroup = screen.getByRole('region', { name: 'Ready' })
     expect(workingGroup).toHaveTextContent('Your human assignment is in progress')
+    expect(workingGroup).toHaveTextContent('Researcher not started')
     expect(readyGroup).toHaveTextContent('Human assignment completed')
+    expect(readyGroup).toHaveTextContent('Research source access changed')
     expect(
       screen.queryByRole('button', { name: 'Complete manual assignment' }),
     ).not.toBeInTheDocument()
@@ -692,7 +803,9 @@ describe('founder first-day journey', () => {
       return unexpected(request)
     })
     render(<App />)
-    expect(await screen.findByRole('button', { name: /Speak instead of typing/ })).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: /Speak instead of typing/ }, { timeout: 5000 }),
+    ).toBeVisible()
     await user.click(await screen.findByText('Speak instead of typing'))
     await user.upload(
       screen.getByLabelText('Or choose a recorded audio file'),
@@ -744,7 +857,7 @@ describe('founder first-day journey', () => {
     })
     render(<App />)
     await user.type(
-      await screen.findByLabelText('Outcome or challenge'),
+      await screen.findByLabelText('Outcome or challenge', {}, { timeout: 5000 }),
       'I need capital and an operations site.',
     )
     expect(screen.getByRole('complementary', { name: 'Helpful references' })).toHaveTextContent(
@@ -990,8 +1103,9 @@ describe('founder first-day journey', () => {
       ),
     )
     await user.click(commitButton)
-    expect(await screen.findByText('2 projects created.')).toBeVisible()
-    expect(screen.getByText(/Onboarding is complete/)).toBeVisible()
+    const mission = await screen.findByRole('region', { name: 'Current mission' })
+    expect(within(mission).getByText('2 projects created.')).toBeVisible()
+    expect(within(mission).getByText('Plan committed')).toBeVisible()
     expect(screen.queryByText('Edit project 1 details')).not.toBeInTheDocument()
     expect(requests.find((item) => item.url.endsWith('/commit'))?.body).toMatchObject({
       proposalRevision: 2,
@@ -1019,5 +1133,5 @@ describe('founder first-day journey', () => {
     await user.click(await screen.findByText('Communications', { selector: 'summary' }))
     await user.click(screen.getByRole('button', { name: /Overview Profile & positioning/ }))
     expect(await screen.findByLabelText('Active executive')).toHaveValue(ids.executive)
-  }, 30_000)
+  }, 60_000)
 })

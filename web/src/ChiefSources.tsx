@@ -43,7 +43,11 @@ export function ChiefSources({
     (signal: AbortSignal) =>
       shareOpen
         ? api.chiefToday(signal)
-        : Promise.resolve({ generatedAt: new Date(0).toISOString(), projects: [] }),
+        : Promise.resolve({
+            generatedAt: new Date(0).toISOString(),
+            projects: [],
+            researchRuns: [],
+          }),
     [shareOpen],
   )
   const { remote: projects, reload: reloadProjects } = useRemote(

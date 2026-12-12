@@ -1,6 +1,7 @@
 using System.Data;
 using System.Diagnostics;
 using System.Text.Json;
+using Erio.Application.Intelligence;
 using Erio.Application.Persistence;
 using Erio.Contracts;
 using Erio.Ports;
@@ -10,7 +11,8 @@ using Microsoft.Extensions.Logging;
 namespace Erio.Application;
 
 public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceGate,
-    IChiefPlanner planner, TimeProvider clock, ILogger<ChiefService> logger)
+    IChiefPlanner planner, TimeProvider clock, ILogger<ChiefService> logger,
+    IntelligenceRuntime intelligence)
 {
     private DateTimeOffset Now => clock.GetUtcNow();
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -1073,14 +1075,85 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                              (grant.ExpiresAt == null || grant.ExpiresAt > Now)
                          select new { project.WorkspaceId, project.Id, grant.CanManage, grant.CanExecute }).ToArrayAsync(ct);
         var result = new List<ChiefProjectDto>();
+        var research = new List<ChiefTodayResearchDto>();
         foreach (var id in ids)
-            result.Add((await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
-            { CanManage = id.CanManage, CanExecute = id.CanExecute });
+        {
+            var project = (await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
+            { CanManage = id.CanManage, CanExecute = id.CanExecute };
+            result.Add(project);
+            var latestRun = await TodayResearchAsync(project, ct);
+            if (latestRun is not null) research.Add(latestRun);
+        }
         await tx.CommitAsync(ct);
         return new(Now, result
             .OrderBy(x => x.DueBasis == "founderConfirmed" ? 0 : x.DueBasis == "suggested" ? 1 : 2)
             .ThenBy(x => x.DueAtUtc ?? DateTimeOffset.MaxValue)
-            .ThenBy(x => x.Id).ToArray());
+            .ThenBy(x => x.Id).ToArray(), research.ToArray());
+    }
+
+    private async Task<ChiefTodayResearchDto?> TodayResearchAsync(ChiefProjectDto project,
+        CancellationToken ct)
+    {
+        // A revoked project is deliberately sanitized in ProjectDtoAsync; do not
+        // reveal its research runs through the separate Today projection.
+        if (project.Status != "active") return null;
+        var run = await db.ChiefResearchRuns.AsNoTracking().Where(x =>
+            x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id)
+            .OrderByDescending(x => x.RequestedAt).ThenByDescending(x => x.Id)
+            .FirstOrDefaultAsync(ct);
+        if (run is null) return null;
+
+        var current = await ResearchAuthorityCurrentAsync(run, ct) &&
+            await ResearchSourcesCurrentAsync(run, ct);
+        var status = run.Status == "cancelled" ? "cancelled" : current ? run.Status : "invalidated";
+        string? preview = null;
+        if (current && status is "completed" or "partial" &&
+            run.ReviewStatus != "dismissed" && run.ArtifactJson is not null)
+        {
+            try
+            {
+                var answer = JsonSerializer.Deserialize<ChiefResearchArtifactDto>(run.ArtifactJson)?.Answer;
+                if (!string.IsNullOrWhiteSpace(answer))
+                    preview = string.Concat(answer.EnumerateRunes().Take(180).Select(x => x.ToString()));
+            }
+            catch (JsonException) { /* Fail closed on a malformed stored artifact. */ }
+        }
+        return new(run.WorkspaceId, run.ProjectId, run.Id, status,
+            current ? run.ReviewStatus : "pending", run.Attempts,
+            run.FinishedAt ?? run.StartedAt ?? run.RequestedAt, preview);
+    }
+
+    private async Task<bool> ResearchAuthorityCurrentAsync(ChiefResearchRun run,
+        CancellationToken ct) =>
+        run.GrantedMembershipVersion is not null && run.GrantedExecutionVersion is not null &&
+        await db.Memberships.AsNoTracking().AnyAsync(x => x.WorkspaceId == run.WorkspaceId &&
+            x.AccountId == run.RequestedByAccountId && x.Active &&
+            x.Version == run.GrantedMembershipVersion, ct) &&
+        await db.ChiefProjectGrants.AsNoTracking().AnyAsync(x => x.WorkspaceId == run.WorkspaceId &&
+            x.ProjectId == run.ProjectId && x.AccountId == run.RequestedByAccountId &&
+            x.Version == run.GrantedExecutionVersion && !x.Revoked && x.CanRead &&
+            x.CanManage && x.CanExecute && (x.ExpiresAt == null || x.ExpiresAt > Now), ct);
+
+    private async Task<bool> ResearchSourcesCurrentAsync(ChiefResearchRun run,
+        CancellationToken ct)
+    {
+        if (run.Status is "invalidated" or "cancelled") return false;
+        var sources = await db.ChiefResearchRunSources.AsNoTracking()
+            .Where(x => x.RunId == run.Id).ToArrayAsync(ct);
+        if (sources.Length is < 1 or > 3 || sources.Any(x =>
+            x.SnapshotUrl is null || x.SnapshotTitle is null || x.SnapshotPublisher is null ||
+            x.SnapshotSummary is null || x.SnapshotHash is null ||
+            !Validation.ValidUtf16(x.SnapshotSummary) ||
+            Validation.Hash(x.SnapshotSummary) != x.SnapshotHash)) return false;
+        var sourceIds = sources.Select(x => x.WebsiteId).ToArray();
+        var websites = await db.ChiefProjectWebsites.AsNoTracking().Where(x =>
+            x.WorkspaceId == run.WorkspaceId && x.ProjectId == run.ProjectId &&
+            sourceIds.Contains(x.Id)).ToArrayAsync(ct);
+        return sources.All(source => websites.Any(site =>
+            site.Id == source.WebsiteId && site.Status == "accepted" &&
+            site.Version == source.WebsiteVersion && site.Url == source.SnapshotUrl &&
+            site.Title == source.SnapshotTitle && site.Publisher == source.SnapshotPublisher &&
+            Validation.Hash(site.Summary) == source.SnapshotHash && intelligence.Approved(site.Url)));
     }
 
     private async Task<ChiefProjectDto> ProjectDtoAsync(Guid workspaceId, Guid id, CancellationToken ct)

@@ -16,6 +16,11 @@ async function openProjectFromToday(page: Page, title: string) {
   return project
 }
 
+async function openNewGoal(page: Page) {
+  await page.getByRole('button', { name: 'New goal' }).click()
+  await expect(page.getByLabel('Outcome or challenge')).toBeVisible()
+}
+
 // Matches the deterministic local Speech fixture. It is a synthetic tone,
 // so this verifies upload and review, not live microphone recognition.
 function chiefSpeechFixture() {
@@ -49,6 +54,7 @@ test('real API and SQL: a clear fundraising goal reaches review without an uploa
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await openNewGoal(page)
   await page
     .getByLabel('Outcome or challenge')
     .fill(
@@ -106,6 +112,7 @@ test('real API and SQL: exact private planning context requires acknowledgement 
     .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
+  await openNewGoal(page)
   await expect(page.getByRole('button', { name: /Speak instead of typing/ })).toBeVisible()
   await page.getByLabel('Outcome or challenge').fill('I need a first-day plan across two ventures.')
   await page
@@ -224,6 +231,7 @@ test('real API and SQL: one named venture creates one corrected project that per
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await openNewGoal(page)
   await page
     .getByLabel('Outcome or challenge')
     .fill('I need a realistic first day for one venture.')
@@ -331,6 +339,7 @@ test('real API and SQL: one named venture creates one corrected project that per
   await page.getByRole('button', { name: 'Sign out' }).click()
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await expect(page.getByRole('region', { name: 'Current mission' })).toContainText(title)
   await page
     .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Today Your priorities/ })
@@ -372,6 +381,7 @@ test('real API and SQL: a founder reviews an intake URL before selecting its exa
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await openNewGoal(page)
   await page
     .getByLabel('Outcome or challenge')
     .fill(`I want a plan for a venture. Reference: ${site}`)
@@ -468,6 +478,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByRole('navigation', { name: 'Workspace sections' })
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
+  await openNewGoal(page)
   await page.getByText('Speak instead of typing').first().click()
   await page.getByLabel('Or choose a recorded audio file').first().setInputFiles({
     name: 'synthetic-chief-intake.wav',
@@ -539,6 +550,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
   await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: 'Mission details' }).click()
   await page.getByRole('button', { name: /02 Add context/ }).click()
   await page.getByText('Websites and private documents').click()
   await page.getByRole('button', { name: 'Review text' }).click()
@@ -570,6 +582,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
     .getByRole('button', { name: /Chief of Staff/ })
     .click()
   await page.getByLabel('Resume a conversation').selectOption(conversationId)
+  await page.getByRole('button', { name: 'Mission details' }).click()
   await page.getByRole('button', { name: /02 Add context/ }).click()
   await page.getByText('Websites and private documents').click()
   await page.getByRole('button', { name: 'Review text' }).click()
@@ -612,6 +625,7 @@ test('real API and SQL: a founder delegates work and reviews a teammate result',
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
   await page.getByRole('button', { name: /Enter local workspace/ }).click()
+  await openNewGoal(page)
   await page
     .getByLabel('Outcome or challenge')
     .fill('Prepare an operations plan for a new venture.')

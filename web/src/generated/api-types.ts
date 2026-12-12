@@ -24057,6 +24057,22 @@ export interface components {
             /** Format: date-time */
             generatedAt: string;
             projects: components["schemas"]["ChiefProjectDto"][];
+            researchRuns: components["schemas"]["ChiefTodayResearchDto"][];
+        };
+        ChiefTodayResearchDto: {
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            /** Format: uuid */
+            runId: string;
+            status: string;
+            reviewStatus: string;
+            /** Format: int32 */
+            attempts: number;
+            /** Format: date-time */
+            updatedAt: string;
+            answerPreview: string | null;
         };
         ChiefTurnDto: {
             /** Format: uuid */

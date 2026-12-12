@@ -52017,7 +52017,8 @@
       "ChiefTodayDto": {
         "required": [
           "generatedAt",
-          "projects"
+          "projects",
+          "researchRuns"
         ],
         "type": "object",
         "properties": {
@@ -52030,6 +52031,58 @@
             "items": {
               "$ref": "#/components/schemas/ChiefProjectDto"
             }
+          },
+          "researchRuns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefTodayResearchDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefTodayResearchDto": {
+        "required": [
+          "workspaceId",
+          "projectId",
+          "runId",
+          "status",
+          "reviewStatus",
+          "attempts",
+          "updatedAt",
+          "answerPreview"
+        ],
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reviewStatus": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answerPreview": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

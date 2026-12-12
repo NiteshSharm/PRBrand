@@ -14,8 +14,11 @@ status, unresolved requirements, and the next checks.
 - Workspaces, project grants, human delegation, decisions, selected sources,
   website review, bounded project Researcher runs, and recurring website
   watches have local implementations.
-- Today has compact decision and human-assignment cards; Projects opens one
-  freshly authorized project detail at a time.
+- Chief resumes the newest account-owned conversation, exposes New goal, and
+  shows a compact mission overview for a committed plan. Today has compact
+  decision, human-assignment, and latest Researcher-status cards; Projects
+  opens one freshly authorized project detail at a time. Research previews
+  require current project access and current selected source snapshots.
 - Communications retains its private insight, excerpt clearance, evidence,
   approval, and deliberate export workflows.
 - Bicep, dev GitHub Actions, a local Worker, synthetic tests, and an existing
@@ -38,23 +41,24 @@ status, unresolved requirements, and the next checks.
    activity; avoid horizontal scroll and keep targets at least 44px. Choose
    the final colour palette in a later design pass; it does not block the
    layout or workflow improvements.
-2. **Return to the mission:** open the most recent account-owned mission on
-   sign-in; show a New goal action and mission switcher. A committed mission
-   shows linked projects only after fresh membership and project-grant checks.
-   A missing/revoked project yields a safe recovery state. Test sign-out,
-   reload, multiple ventures, stale cached selection, and wrong-account access.
+2. **Return to the mission — local implementation, hosted acceptance open:**
+   Chief opens the newest account-owned mission and offers New goal and a
+   switcher. The committed view uses freshly authorized Today projects and
+   has an access-recovery state. Verify sign-out, reload, multiple ventures,
+   stale selection, and wrong-account access in the browser and hosted dev.
 3. **One useful fundraising run:** Chief names the next needed reference at
    the task, if any. The founder approves a bounded Researcher task using
    public search and explicitly selected sources, sees durable progress, and
    reviews a cited artifact or honest partial/failed result. The current
    accepted-website summary scan is not investor discovery. Test unsupported
    claims, source revocation, cancellation, retry, and late results.
-4. **Truthful mission dashboard:** derive Goal → Plan → Work → Result state,
-   current worker, one next action, blocker, last update, and latest artifact
-   from server-owned mission/project/run data. Label human assignments as
-   human; do not imply that planned work has run. Keep source and tool forms
-   in detail views. Verify desktop, mobile, keyboard, screen reader, and
-   returning-user workflows.
+4. **Truthful mission dashboard — partly implemented:** the current compact
+   mission view and Today show latest selected-source Researcher status and a
+   bounded preview, and label human assignments as human. Derive a fuller
+   Goal → Plan → Work → Result state with current worker, one next action,
+   blocker, last update, and cited artifact from server-owned mission data.
+   Keep source and tool forms in detail views. Verify desktop, mobile,
+   keyboard, screen reader, and returning-user workflows.
 5. **Connector execution layer:** present task-relevant direct APIs, user-
    controlled remote browsing, permitted agent browser tasks, files, and later
    tools. The same task contract records read/search/action capability,
@@ -130,10 +134,11 @@ read or do, what the person selected, and the current task result.
 
 ## Current acceptance gaps
 
-- Returning users need a verified default to their latest authorized mission,
-  a clear New goal action, a compact plan review, and a visual dashboard that
-  shows real worker state, results, blockers, and one next action. Hosted dev
-  acceptance of the revised journey is open.
+- The latest account-owned mission opens in the local UI with a New goal
+  action. The local Chief browser journey covers return, Researcher work,
+  source review, and delegation. Hosted dev and cross-account acceptance of
+  returning-user access, compact plan review, blockers, and one next action
+  remain open.
 - Chief planning recovery and a complete saved-conversation retry need hosted
   dev acceptance. The API must report a failed plan honestly and preserve the
   founder's words without requiring re-entry.
@@ -145,9 +150,10 @@ read or do, what the person selected, and the current task result.
 - Voice currently yields editable transcription, not a real-time call. Google
   read-only connections need operator OAuth setup and live account acceptance;
   both remain optional to goal intake.
-- Today lacks a run-aware mission projection; project Communications remains
-  separate. Result-driven replanning and data, operations, and software agents
-  remain open.
+- Today includes a current-access projection of the latest selected-source
+  Researcher run per project. It is not a full mission ledger or public
+  discovery flow. Project Communications remains separate. Result-driven
+  replanning and data, operations, and software agents remain open.
 - Direct checks remain for membership removal, interrupted Worker recovery,
   in-flight provider cancellation, and concurrent watch cleanup. Keep local
   synthetic, hosted dev, and live-provider evidence distinct.
@@ -158,10 +164,12 @@ read or do, what the person selected, and the current task result.
 
 ## Next verification
 
-After the next backend integration, rerun repository verification, dev/prod
-Bicep compilation, and the full synthetic SQL-backed browser suite. Check
-direct API paths for wrong workspace/project, revoked grant/source, stale
-version, duplicate request, concurrent cancellation, and late Worker output.
+Run repository verification, dev/prod Bicep compilation, and the remaining
+synthetic SQL-backed browser suites. Recheck the Chief browser suite after
+mission or Researcher changes. Check direct API paths for wrong
+workspace/project, revoked
+grant/source, stale version, duplicate request, concurrent cancellation, and
+late Worker output.
 Record exact results in the delivery response or CI run, not as permanent
 dated entries here. Live provider and Azure checks need authorized access;
 keep them distinct from local fixture evidence.

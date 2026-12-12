@@ -133,4 +133,8 @@ public sealed record ChiefProjectDto(Guid Id, Guid WorkspaceId, Guid SourceConve
     ChiefDecisionDto? Decision = null, bool CanManage = false, bool CanExecute = false);
 public sealed record ChiefCommitDto(Guid ConversationId, ChiefProjectDto[] Projects);
 public sealed record ChiefAssignmentCompleteRequest(int ExpectedVersion, string Result);
-public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects);
+public sealed record ChiefTodayResearchDto(Guid WorkspaceId, Guid ProjectId, Guid RunId,
+    string Status, string ReviewStatus, int Attempts, DateTimeOffset UpdatedAt,
+    string? AnswerPreview);
+public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects,
+    ChiefTodayResearchDto[] ResearchRuns);
