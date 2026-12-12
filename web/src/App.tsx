@@ -444,6 +444,7 @@ function WorkspaceShell({
                 <ChiefPage
                   workspaces={session.workspaces}
                   onProjectsCreated={() => navigate('today')}
+                  onOpenProject={openProject}
                   onManageWorkspaces={() => navigate('access')}
                 />
               )}

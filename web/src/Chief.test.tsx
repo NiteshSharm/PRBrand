@@ -112,6 +112,7 @@ function project(id: string, workspaceId: string, title: string) {
 describe('founder first-day journey', () => {
   it('resumes the newest mission with only its authorized projects and latest research status', async () => {
     const user = userEvent.setup({ delay: null })
+    const openProject = vi.fn()
     const linked = {
       ...project(firstProjectId, ids.workspace, 'Fundraising'),
       sourceConversationId: conversationId,
@@ -152,6 +153,7 @@ describe('founder first-day journey', () => {
       <ChiefPage
         workspaces={[workspace]}
         onProjectsCreated={vi.fn()}
+        onOpenProject={openProject}
         onManageWorkspaces={vi.fn()}
       />,
     )
@@ -165,6 +167,8 @@ describe('founder first-day journey', () => {
     expect(mission).not.toHaveTextContent('Private other goal')
     expect(mission).toHaveTextContent('Partial research result; review needed')
     expect(mission).toHaveTextContent('Two investor leads need review.')
+    await user.click(within(mission).getByRole('button', { name: 'Review result' }))
+    expect(openProject).toHaveBeenCalledWith(ids.workspace, firstProjectId)
     expect(
       requests.filter((request) => request.url === `/api/chief/conversations/${conversationId}`),
     ).toHaveLength(1)
@@ -193,6 +197,7 @@ describe('founder first-day journey', () => {
       <ChiefPage
         workspaces={[workspace]}
         onProjectsCreated={vi.fn()}
+        onOpenProject={vi.fn()}
         onManageWorkspaces={vi.fn()}
       />,
     )

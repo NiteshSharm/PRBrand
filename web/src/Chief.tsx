@@ -51,6 +51,30 @@ function ResearchSnapshot({ run }: { run: TodayResearch | undefined }) {
   )
 }
 
+function missionAction(project: ChiefProjectDto, run: TodayResearch | undefined) {
+  if (project.status === 'sourceRevoked')
+    return { label: 'Review access', status: 'Source access changed', priority: 0 }
+  if (project.decision?.status === 'open')
+    return { label: 'Make decision', status: 'Decision needed', priority: 0 }
+  if (run?.status === 'invalidated' || run?.status === 'failed')
+    return { label: 'Resolve research', status: researchLabel(run), priority: 1 }
+  if ((run?.status === 'completed' || run?.status === 'partial') && run.reviewStatus === 'pending')
+    return { label: 'Review result', status: researchLabel(run), priority: 1 }
+  if (project.assignments.some((item) => item.status === 'submitted'))
+    return { label: 'Review human work', status: 'Human result submitted', priority: 1 }
+  if (run?.status === 'queued' || run?.status === 'running')
+    return { label: 'Check progress', status: researchLabel(run), priority: 2 }
+  if (project.assignments.some((item) => item.status === 'inProgress'))
+    return { label: 'Open human task', status: 'Human work in progress', priority: 2 }
+  if (project.assignments.some((item) => item.status === 'completed'))
+    return { label: 'Review human result', status: 'Human result recorded', priority: 3 }
+  return {
+    label: project.canExecute ? 'Start research' : 'Open project',
+    status: 'Ready to start',
+    priority: 4,
+  }
+}
+
 function referencedWebsites(turns: ChiefConversationDto['turns']) {
   return Array.from(
     new Set(
@@ -199,12 +223,14 @@ function MissionOverview({
   conversation,
   createdCount,
   onOpenToday,
+  onOpenProject,
   detailsOpen,
   onToggleDetails,
 }: {
   conversation: ChiefConversationDto
   createdCount: number | null
   onOpenToday: () => void
+  onOpenProject: (workspaceId: string, projectId: string) => void
   detailsOpen: boolean
   onToggleDetails: () => void
 }) {
@@ -214,7 +240,28 @@ function MissionOverview({
     remote.status === 'ready'
       ? remote.data.projects.filter((project) => project.sourceConversationId === conversation.id)
       : []
-  const nextProject = projects.find((project) => project.status === 'sourceRevoked') ?? projects[0]
+  const runFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.researchRuns.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
+  const rankedProjects = [...projects].sort(
+    (left, right) =>
+      missionAction(left, runFor(left)).priority - missionAction(right, runFor(right)).priority,
+  )
+  const nextProject = rankedProjects[0]
+  const nextAction = nextProject ? missionAction(nextProject, runFor(nextProject)) : null
+  const resultReady = projects.some((project) => {
+    const run = runFor(project)
+    return (
+      (run?.status === 'completed' || run?.status === 'partial') && run.reviewStatus === 'accepted'
+    )
+  })
+  const workStarted = projects.some((project) => {
+    const run = runFor(project)
+    return Boolean(run) || project.assignments.some((item) => item.status !== 'planned')
+  })
   const goal = conversation.turns.find((turn) => turn.role === 'user')?.text ?? 'Saved goal'
   return (
     <section className="chief-mission-overview" aria-label="Current mission">
@@ -236,8 +283,8 @@ function MissionOverview({
       <ol className="chief-mission-path" aria-label="Mission progress">
         <li className="done">Goal saved</li>
         <li className="done">Plan committed</li>
-        <li className={projects.length ? 'current' : ''}>Project work</li>
-        <li>Review results</li>
+        <li className={workStarted ? 'done' : projects.length ? 'current' : ''}>Project work</li>
+        <li className={resultReady ? 'done' : ''}>Review results</li>
       </ol>
       {createdCount !== null && (
         <p role="status">
@@ -255,18 +302,10 @@ function MissionOverview({
       {remote.status === 'ready' && projects.length > 0 && (
         <>
           <div className="chief-mission-projects">
-            {projects.slice(0, 3).map((project) => (
+            {rankedProjects.slice(0, 3).map((project) => (
               <article key={`${project.workspaceId}:${project.id}`}>
                 <span className="chief-mission-project-status">
-                  {project.status === 'sourceRevoked'
-                    ? 'Source access changed'
-                    : project.decision?.status === 'open'
-                      ? 'Decision needed'
-                      : project.assignments.some((item) => item.status === 'inProgress')
-                        ? 'Human work in progress'
-                        : project.assignments.some((item) => item.status === 'completed')
-                          ? 'Human result recorded'
-                          : 'Project ready'}
+                  {missionAction(project, runFor(project)).status}
                 </span>
                 <h3>{project.title}</h3>
                 <p>
@@ -276,12 +315,14 @@ function MissionOverview({
                       ? project.decision.question
                       : 'Open the project for current work and results.'}
                 </p>
-                <ResearchSnapshot
-                  run={remote.data.researchRuns?.find(
-                    (run) =>
-                      run.workspaceId === project.workspaceId && run.projectId === project.id,
-                  )}
-                />
+                <ResearchSnapshot run={runFor(project)} />
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => onOpenProject(project.workspaceId, project.id)}
+                >
+                  {missionAction(project, runFor(project)).label}
+                </button>
               </article>
             ))}
           </div>
@@ -289,9 +330,7 @@ function MissionOverview({
           <p className="chief-mission-next">
             <strong>Next action</strong>
             <span>
-              {nextProject?.status === 'sourceRevoked'
-                ? 'Review changed source access.'
-                : 'Open the project to see current work and results.'}
+              {nextAction?.label} · {nextProject?.title}
             </span>
           </p>
         </>
@@ -511,10 +550,12 @@ export function ChiefAvailability({
 export function ChiefPage({
   workspaces,
   onProjectsCreated,
+  onOpenProject,
   onManageWorkspaces,
 }: {
   workspaces: WorkspaceDto[]
   onProjectsCreated: () => void
+  onOpenProject: (workspaceId: string, projectId: string) => void
   onManageWorkspaces: () => void
 }) {
   const load = useCallback((signal: AbortSignal) => api.chiefConversations(signal), [])
@@ -952,6 +993,7 @@ export function ChiefPage({
               conversation={conversation}
               createdCount={created?.length ?? null}
               onOpenToday={onProjectsCreated}
+              onOpenProject={onOpenProject}
               detailsOpen={showCommittedDetail}
               onToggleDetails={() => {
                 setShowCommittedDetail((value) => !value)

@@ -76,6 +76,12 @@ test('real API and SQL: a clear fundraising goal reaches review without an uploa
   await page.getByLabel(/Workspace for /).selectOption(seedWorkspaceId)
   await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
   await expect(page.getByText('1 project created.')).toBeVisible()
+  await page
+    .getByRole('region', { name: 'Current mission' })
+    .locator('.chief-mission-projects article .button')
+    .first()
+    .click()
+  await expect(page.getByRole('region', { name: 'Selected project detail' })).toBeVisible()
 })
 
 test('real API and SQL: exact private planning context requires acknowledgement for two project destinations', async ({

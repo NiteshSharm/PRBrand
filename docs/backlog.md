@@ -18,7 +18,9 @@ status, unresolved requirements, and the next checks.
   shows a compact mission overview for a committed plan. Today has compact
   decision, human-assignment, and latest Researcher-status cards; Projects
   opens one freshly authorized project detail at a time. Research previews
-  require current project access and current selected source snapshots.
+  require current project access and current selected source snapshots. Mission
+  cards rank the next recorded decision, review, blocker, or task and open the
+  authorized project directly.
 - Communications retains its private insight, excerpt clearance, evidence,
   approval, and deliberate export workflows.
 - Bicep, dev GitHub Actions, a local Worker, synthetic tests, and an existing
@@ -54,7 +56,8 @@ status, unresolved requirements, and the next checks.
    claims, source revocation, cancellation, retry, and late results.
 4. **Truthful mission dashboard — partly implemented:** the current compact
    mission view and Today show latest selected-source Researcher status and a
-   bounded preview, and label human assignments as human. Derive a fuller
+   bounded preview, label human assignments as human, and link each mission
+   card to its project action. Derive a fuller
    Goal → Plan → Work → Result state with current worker, one next action,
    blocker, last update, and cited artifact from server-owned mission data.
    Keep source and tool forms in detail views. Verify desktop, mobile,

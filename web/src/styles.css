@@ -914,6 +914,10 @@ summary {
   border-radius: 6px;
   padding: 14px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 3px 12px rgb(22 48 40 / 5%);
 }
 .chief-mission-projects h3,
 .chief-mission-projects p {
@@ -923,6 +927,11 @@ summary {
   color: var(--green);
   font-size: 13px;
   font-weight: 700;
+}
+.chief-mission-projects article > .button {
+  margin-top: auto;
+  min-height: 44px;
+  align-self: flex-start;
 }
 .chief-research-snapshot {
   border-top: 1px solid var(--line);
