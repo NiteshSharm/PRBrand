@@ -28,11 +28,14 @@ public sealed class ProviderTests
             using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(token));
             var schema = body.RootElement.GetProperty("response_format").GetProperty("json_schema")
                 .GetProperty("schema");
-            var provenance = schema.GetProperty("properties").GetProperty("candidates")
-                .GetProperty("items").GetProperty("properties").GetProperty("context")
+            var candidate = schema.GetProperty("properties").GetProperty("candidates").GetProperty("items");
+            var provenance = candidate.GetProperty("properties").GetProperty("context")
                 .GetProperty("items").GetProperty("properties").GetProperty("provenance")
                 .GetProperty("enum").EnumerateArray().Select(x => x.GetString()).ToArray();
             Assert.Equal(new[] { "confirmed", "inferred", "unknown", "selectedSource" }, provenance);
+            Assert.Equal(new[] { "string", "null" }, candidate.GetProperty("properties")
+                .GetProperty("publicSearchQuery").GetProperty("type").EnumerateArray().Select(x => x.GetString()));
+            Assert.Contains("publicSearchQuery", candidate.GetProperty("required").EnumerateArray().Select(x => x.GetString()));
             Assert.Contains("verbatim contiguous excerpt",
                 body.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
             return JsonResponse("""
@@ -43,7 +46,7 @@ public sealed class ProviderTests
         var planner = new AzureChiefPlanner(new Uri("https://foundry-fixture.openai.azure.com/"),
             "gpt-6.1-sol", new FakeCredential(), http);
         var result = await planner.PlanAsync(new ChiefPlannerInput([new(1, "A synthetic unclear goal")]), default);
-        Assert.Equal("chief-foundry-v4", result.PromptVersion);
+        Assert.Equal("chief-foundry-v5", result.PromptVersion);
         Assert.NotNull(result.Question);
         Assert.Null(result.Proposal);
     }
@@ -63,6 +66,7 @@ public sealed class ProviderTests
                 firstAssignment = longHeading, firstAssignmentOutcome = "Detailed synthetic scope remains here.",
                 timeLimitMinutes = 60, context = Array.Empty<object>(), dueAtUtc = (string?)null,
                 dueBasis = "unset", priorityReason = "Founder review first", firstActionOwner = "founder",
+                publicSearchQuery = "Public funding options for synthetic energy infrastructure",
                 decision = new { question = "Proceed?", options = new[]
                 {
                     new { id = "Invalid ID with spaces", label = "Review first" },
@@ -82,6 +86,7 @@ public sealed class ProviderTests
         Assert.EndsWith("…", candidate.FirstAssignment, StringComparison.Ordinal);
         Assert.True(candidate.FirstAssignment.Length <= 200);
         Assert.Equal("Detailed synthetic scope remains here.", candidate.FirstAssignmentOutcome);
+        Assert.Equal("Public funding options for synthetic energy infrastructure", candidate.PublicSearchQuery);
         Assert.Equal(["option-1", "option-2"], candidate.Decision!.Options.Select(x => x.Id));
         Assert.Equal(["Review first", "Start first action"], candidate.Decision.Options.Select(x => x.Label));
     }

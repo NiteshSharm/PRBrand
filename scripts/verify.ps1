@@ -264,7 +264,7 @@ try {
     # Backend owns additional per-test DB isolation, creation and teardown.
     # Never print this value, use a user's default instance, or target the demo DB.
     Set-TemporaryEnvironment $TestConnectionEnvironmentVariable (
-        "Server=(localdb)\$LocalDbInstance;Database=$testDatabase;Integrated Security=true;Encrypt=true;TrustServerCertificate=true;Connect Timeout=15")
+        "Server=(localdb)\$LocalDbInstance;Database=$testDatabase;Integrated Security=true;Encrypt=true;TrustServerCertificate=true;Connect Timeout=30")
 
     Invoke-Checked $dotnet @('restore', $solution, '--nologo') 'Restore complete registered backend solution'
     Invoke-Checked $dotnet @('format', $solution, '--verify-no-changes', '--no-restore', '--verbosity', 'minimal') 'Format check complete registered backend solution'

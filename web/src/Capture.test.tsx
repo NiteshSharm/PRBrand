@@ -793,6 +793,7 @@ describe('audio upload, jobs, manual correction and exact resource revisions', (
       screen.getByLabelText('Or choose an existing audio file'),
       new File(['synthetic-preview-only'], 'private.wav', { type: 'audio/wav' }),
     )
+    expect(await screen.findByLabelText('Selected audio file preview')).toBeVisible()
     await user.type(
       screen.getByLabelText('Reviewed recording transcript'),
       'PRIVATE CORRECTION BEFORE DENIAL',
@@ -803,7 +804,7 @@ describe('audio upload, jobs, manual correction and exact resource revisions', (
     expect(screen.queryByLabelText('Saved private recording')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Reviewed recording transcript')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Selected audio file preview')).not.toBeInTheDocument()
-    expect(revoke).toHaveBeenCalledWith('blob:synthetic-memory-only')
+    await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:synthetic-memory-only'))
   })
 
   it('validates actual file size and supported extensions before any upload, and revokes unsaved previews on navigation', async () => {
