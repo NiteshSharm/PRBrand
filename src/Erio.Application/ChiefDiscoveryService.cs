@@ -26,8 +26,15 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             var fingerprint = Validation.Hash(selection is null ? JsonSerializer.Serialize(new
             { workspaceId, projectId, request.ExpectedProjectVersion, query, request.MaxCandidates })
                 : JsonSerializer.Serialize(new
-                { workspaceId, projectId, request.ExpectedProjectVersion, selection.SourceRunId,
-                    selection.ExpectedSourceRunVersion, selection.Url, facts }));
+                {
+                    workspaceId,
+                    projectId,
+                    request.ExpectedProjectVersion,
+                    selection.SourceRunId,
+                    selection.ExpectedSourceRunVersion,
+                    selection.Url,
+                    facts
+                }));
             await ChiefIdempotencyLock.AcquireDiscoveryAsync(db, actor.AccountId, key, ct);
             var prior = await db.ChiefDiscoveryRuns.SingleOrDefaultAsync(x =>
                 x.RequestedByAccountId == actor.AccountId && x.IdempotencyKey == key, ct);

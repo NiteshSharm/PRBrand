@@ -196,16 +196,16 @@ public sealed class AzureFoundryPublicDiscovery : IPublicDiscovery
             if (kind.GetString() != "message" || !item.TryGetProperty("content", out var content) ||
                 content.ValueKind != JsonValueKind.Array) continue;
             foreach (var part in content.EnumerateArray())
-            foreach (var (url, title, note) in ReadCitations(part))
-            {
-                if (note is null) continue;
-                var separator = note.IndexOf(" | ", StringComparison.Ordinal);
-                if (separator <= 0) continue;
-                var section = note[..separator].ToLowerInvariant();
-                var text = note[(separator + 3)..].Trim();
-                if (FundingResearchSections.IsKnown(section) && text.Length >= 12)
-                    findings.Add(new(section, text, url, OptionTitle(title, null)));
-            }
+                foreach (var (url, title, note) in ReadCitations(part))
+                {
+                    if (note is null) continue;
+                    var separator = note.IndexOf(" | ", StringComparison.Ordinal);
+                    if (separator <= 0) continue;
+                    var section = note[..separator].ToLowerInvariant();
+                    var text = note[(separator + 3)..].Trim();
+                    if (FundingResearchSections.IsKnown(section) && text.Length >= 12)
+                        findings.Add(new(section, text, url, OptionTitle(title, null)));
+                }
         }
         if (!searched) throw new ProviderOutputException("discoverySearchNotPerformed");
         return findings.DistinctBy(x => (x.Section, x.Text)).Take(20).ToArray();
