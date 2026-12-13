@@ -80,6 +80,7 @@ builder.Services.AddScoped<ChiefPassageService>();
 builder.Services.AddScoped<ChiefWebsiteService>();
 builder.Services.AddScoped<ChiefResearchService>();
 builder.Services.AddScoped<ChiefDiscoveryService>();
+builder.Services.AddScoped<ChiefScoutService>();
 builder.Services.AddScoped<ChiefWatchService>();
 builder.Services.AddScoped<ChiefConversationWebsiteService>();
 builder.Services.AddScoped<ChiefGoogleService>();
@@ -110,6 +111,9 @@ builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
 builder.Services.AddCaptureProviders(builder.Configuration, builder.Environment);
 builder.Services.AddProjectResearcher();
 builder.Services.AddSingleton<ISelectedWebsiteReader, SelectedWebsiteReader>();
+builder.Services.AddSingleton<IScoutPageReader>(sp =>
+    CaptureComposition.IsLocal(sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>())
+        ? new FixtureScoutPageReader() : new ScoutPageReader());
 builder.Services.AddIntelligenceOperations(sp => CaptureComposition.IsLocal(sp.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()), r => r.Mode == "deterministic" ? new Erio.Providers.FixtureFeedReader() : new Erio.Providers.CuratedFeedReader(r.CuratedHosts), new Erio.Providers.DeterministicSignalMatcher());
 builder.Services.AddEditorialGeneration(builder.Configuration, builder.Environment);
 builder.AddEditorialAuthentication();

@@ -167,6 +167,8 @@ describe('founder first-day journey', () => {
     expect(mission).not.toHaveTextContent('Private other goal')
     expect(mission).toHaveTextContent('Partial research result; review needed')
     expect(mission).toHaveTextContent('Two investor leads need review.')
+    expect(within(mission).getByText('Review results')).toHaveAttribute('aria-current', 'step')
+    expect(within(mission).getByText('Project work')).toHaveClass('done')
     await user.click(within(mission).getByRole('button', { name: 'Review result' }))
     expect(openProject).toHaveBeenCalledWith(ids.workspace, firstProjectId)
     expect(
@@ -272,14 +274,59 @@ describe('founder first-day journey', () => {
         ? json({
             generatedAt: '2026-12-11T12:00:00Z',
             projects: [working, ready],
+            researchRuns: [],
+          })
+        : unexpected(request),
+    )
+    render(
+      <TodayPage
+        workspaces={[workspace]}
+        accountId={ids.owner}
+        onStart={vi.fn()}
+        onOpenProject={onOpenProject}
+      />,
+    )
+    const workingGroup = await screen.findByRole('region', { name: 'Working' })
+    const readyGroup = screen.getByRole('region', { name: 'Ready' })
+    expect(workingGroup).toHaveTextContent('Your human assignment is in progress')
+    expect(workingGroup).not.toHaveTextContent('Researcher not started')
+    expect(readyGroup).toHaveTextContent('Human assignment completed')
+    expect(readyGroup).not.toHaveTextContent('Researcher not started')
+    expect(
+      screen.queryByRole('button', { name: 'Complete manual assignment' }),
+    ).not.toBeInTheDocument()
+    await user.click(within(readyGroup).getByRole('button', { name: 'Review human result' }))
+    expect(onOpenProject).toHaveBeenCalledWith(ids.workspace, secondProjectId)
+  })
+
+  it('shows failed research as needing action and hides its stale answer preview', async () => {
+    const user = userEvent.setup({ delay: null })
+    const onOpenProject = vi.fn()
+    const failed = { ...project(firstProjectId, ids.workspace, 'Fundraising'), assignments: [] }
+    const queued = { ...project(secondProjectId, ids.workspace, 'Operations'), assignments: [] }
+    mockApi((request) =>
+      request.url === '/api/today'
+        ? json({
+            generatedAt: '2026-12-11T12:00:00Z',
+            projects: [failed, queued],
             researchRuns: [
               {
                 workspaceId: ids.workspace,
-                projectId: secondProjectId,
-                runId: 'stale-run',
-                status: 'invalidated',
+                projectId: firstProjectId,
+                runId: 'failed-run',
+                status: 'failed',
                 reviewStatus: 'pending',
                 attempts: 1,
+                updatedAt: '2026-12-11T12:00:00Z',
+                answerPreview: 'This answer must stay hidden.',
+              },
+              {
+                workspaceId: ids.workspace,
+                projectId: secondProjectId,
+                runId: 'queued-run',
+                status: 'queued',
+                reviewStatus: 'pending',
+                attempts: 0,
                 updatedAt: '2026-12-11T12:00:00Z',
                 answerPreview: null,
               },
@@ -295,17 +342,91 @@ describe('founder first-day journey', () => {
         onOpenProject={onOpenProject}
       />,
     )
-    const workingGroup = await screen.findByRole('region', { name: 'Working' })
-    const readyGroup = screen.getByRole('region', { name: 'Ready' })
-    expect(workingGroup).toHaveTextContent('Your human assignment is in progress')
-    expect(workingGroup).toHaveTextContent('Researcher not started')
-    expect(readyGroup).toHaveTextContent('Human assignment completed')
-    expect(readyGroup).toHaveTextContent('Research source access changed')
-    expect(
-      screen.queryByRole('button', { name: 'Complete manual assignment' }),
-    ).not.toBeInTheDocument()
-    await user.click(within(readyGroup).getByRole('button', { name: 'Open project' }))
-    expect(onOpenProject).toHaveBeenCalledWith(ids.workspace, secondProjectId)
+    const needsYou = await screen.findByRole('region', { name: 'Needs you' })
+    const working = screen.getByRole('region', { name: 'Working' })
+    expect(needsYou).toHaveTextContent('Research failed; review in project')
+    expect(needsYou).not.toHaveTextContent('This answer must stay hidden.')
+    expect(working).toHaveTextContent('Research queued')
+    await user.click(within(needsYou).getByRole('button', { name: 'Resolve research' }))
+    expect(onOpenProject).toHaveBeenCalledWith(ids.workspace, firstProjectId)
+  })
+
+  it('shows website page review as the next action without exposing invalidated site details', async () => {
+    const user = userEvent.setup({ delay: null })
+    const onOpenProject = vi.fn()
+    const review = { ...project(firstProjectId, ids.workspace, 'Fundraising'), assignments: [] }
+    const changed = { ...project(secondProjectId, ids.workspace, 'Operations'), assignments: [] }
+    const stoppedId = '90000000-0000-0000-0000-000000000006'
+    const stopped = { ...project(stoppedId, ids.workspace, 'Partnerships'), assignments: [] }
+    mockApi((request) =>
+      request.url === '/api/today'
+        ? json({
+            generatedAt: '2026-12-13T12:00:00Z',
+            projects: [review, changed, stopped],
+            researchRuns: [],
+            scoutRuns: [
+              {
+                workspaceId: ids.workspace,
+                projectId: firstProjectId,
+                runId: 'site-review',
+                status: 'awaitingReview',
+                targetName: 'Example Ventures',
+                pagesFetched: 3,
+                pagesToReview: 2,
+                pagesAccepted: 1,
+                attempts: 1,
+                updatedAt: '2026-12-13T12:00:00Z',
+                errorCode: null,
+              },
+              {
+                workspaceId: ids.workspace,
+                projectId: secondProjectId,
+                runId: 'site-invalidated',
+                status: 'invalidated',
+                targetName: null,
+                pagesFetched: 0,
+                pagesToReview: 0,
+                pagesAccepted: 0,
+                attempts: 1,
+                updatedAt: '2026-12-13T12:00:00Z',
+                errorCode: 'sourceAccessChanged',
+              },
+              {
+                workspaceId: ids.workspace,
+                projectId: stoppedId,
+                runId: 'site-stopped',
+                status: 'cancelled',
+                targetName: null,
+                pagesFetched: 0,
+                pagesToReview: 0,
+                pagesAccepted: 0,
+                attempts: 1,
+                updatedAt: '2026-12-13T12:00:00Z',
+                errorCode: null,
+              },
+            ],
+          })
+        : unexpected(request),
+    )
+    render(
+      <TodayPage
+        workspaces={[workspace]}
+        accountId={ids.owner}
+        onStart={vi.fn()}
+        onOpenProject={onOpenProject}
+      />,
+    )
+    const needsYou = await screen.findByRole('region', { name: 'Needs you' })
+    expect(needsYou).toHaveTextContent('Website pages ready for review')
+    expect(needsYou).toHaveTextContent('2 pages need your review')
+    expect(needsYou).toHaveTextContent('Website scout · Example Ventures · 3 pages read')
+    expect(needsYou).toHaveTextContent('Website scout needs attention')
+    expect(needsYou).not.toHaveTextContent('site-invalidated')
+    const ready = screen.getByRole('region', { name: 'Ready' })
+    expect(ready).toHaveTextContent('Website scout stopped')
+    expect(ready).not.toHaveTextContent('0 pages read')
+    await user.click(within(needsYou).getByRole('button', { name: 'Review website pages' }))
+    expect(onOpenProject).toHaveBeenCalledWith(ids.workspace, firstProjectId)
   })
 
   it('closes selected detail when current project access is removed, including a late detail response', async () => {
@@ -455,7 +576,7 @@ describe('founder first-day journey', () => {
     expect(
       screen.queryByRole('button', { name: 'Start manual assignment' }),
     ).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Open project' }))
+    await user.click(screen.getByRole('button', { name: 'Make decision' }))
     const detail = await screen.findByRole('region', { name: 'Selected project detail' })
     await waitFor(() => expect(detail).toHaveTextContent('Investor deadline needs review.'))
     expect(detail).toHaveTextContent('Chief suggestion, not confirmed')

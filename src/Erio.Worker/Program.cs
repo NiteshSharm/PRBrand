@@ -29,11 +29,15 @@ builder.Services.AddDbContext<EditorialDbContext>(o => o.UseSqlServer(
 builder.Services.AddScoped<WorkspaceGate>();
 builder.Services.AddScoped<ChiefResearchService>();
 builder.Services.AddScoped<ChiefDiscoveryService>();
+builder.Services.AddScoped<ChiefScoutService>();
 builder.Services.AddScoped<ChiefWatchService>();
 builder.Services.AddScoped<EditorialService>();
 builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
 builder.Services.AddCaptureProviders(builder.Configuration, builder.Environment);
 builder.Services.AddProjectResearcher();
+builder.Services.AddSingleton<IScoutPageReader>(sp =>
+    CaptureComposition.IsLocal(sp.GetRequiredService<IHostEnvironment>())
+        ? new FixtureScoutPageReader() : new ScoutPageReader());
 builder.Services.AddIntelligenceOperations(sp => CaptureComposition.IsLocal(sp.GetRequiredService<IHostEnvironment>()), r => r.Mode == "deterministic" ? new Erio.Providers.FixtureFeedReader() : new Erio.Providers.CuratedFeedReader(r.CuratedHosts), new Erio.Providers.DeterministicSignalMatcher());
 builder.Services.AddEditorialGeneration(builder.Configuration, builder.Environment);
 using var host = builder.Build();
@@ -131,6 +135,8 @@ try
             if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefResearchService>()
                 .ProcessOneAsync(stopping);
             if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefDiscoveryService>()
+                .ProcessOneAsync(stopping);
+            if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefScoutService>()
                 .ProcessOneAsync(stopping);
             if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefWatchService>()
                 .ProcessOneAsync(stopping);

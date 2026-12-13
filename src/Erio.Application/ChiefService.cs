@@ -1076,6 +1076,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                          select new { project.WorkspaceId, project.Id, grant.CanManage, grant.CanExecute }).ToArrayAsync(ct);
         var result = new List<ChiefProjectDto>();
         var research = new List<ChiefTodayResearchDto>();
+        var scouts = new List<ChiefTodayScoutDto>();
         foreach (var id in ids)
         {
             var project = (await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
@@ -1083,12 +1084,50 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             result.Add(project);
             var latestRun = await TodayResearchAsync(project, ct);
             if (latestRun is not null) research.Add(latestRun);
+            var latestScout = await TodayScoutAsync(project, ct);
+            if (latestScout is not null) scouts.Add(latestScout);
         }
         await tx.CommitAsync(ct);
         return new(Now, result
             .OrderBy(x => x.DueBasis == "founderConfirmed" ? 0 : x.DueBasis == "suggested" ? 1 : 2)
             .ThenBy(x => x.DueAtUtc ?? DateTimeOffset.MaxValue)
-            .ThenBy(x => x.Id).ToArray(), research.ToArray());
+            .ThenBy(x => x.Id).ToArray(), research.ToArray(), scouts.ToArray());
+    }
+
+    private async Task<ChiefTodayScoutDto?> TodayScoutAsync(ChiefProjectDto project,
+        CancellationToken ct)
+    {
+        if (project.Status != "active") return null;
+        var run = await db.ChiefScoutRuns.AsNoTracking().Where(x =>
+            x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id && x.Status != "deleted")
+            .OrderByDescending(x => x.RequestedAt).ThenByDescending(x => x.Id)
+            .FirstOrDefaultAsync(ct);
+        if (run is null) return null;
+        var current = await db.Memberships.AsNoTracking().AnyAsync(x =>
+            x.WorkspaceId == run.WorkspaceId && x.AccountId == run.RequestedByAccountId &&
+            x.Active && x.Version == run.MembershipVersion, ct) &&
+            await db.ChiefProjectGrants.AsNoTracking().AnyAsync(x =>
+                x.WorkspaceId == run.WorkspaceId && x.ProjectId == run.ProjectId &&
+                x.AccountId == run.RequestedByAccountId && x.CanRead && x.CanManage &&
+                x.CanExecute && !x.Revoked && x.Version == run.GrantVersion &&
+                (x.ExpiresAt == null || x.ExpiresAt > Now), ct);
+        var pages = current && run.Status is not ("cancelled" or "invalidated")
+            ? await db.ChiefScoutPages.AsNoTracking().Where(x => x.RunId == run.Id).ToArrayAsync(ct)
+            : [];
+        if (pages.Any(x => x.Status == "accepted" &&
+            (!Validation.ValidUtf16(x.Text) || Validation.Hash(x.Text) != x.Sha256)))
+            current = false;
+        var status = run.Status == "cancelled" ? "cancelled" : current ? run.Status : "invalidated";
+        var visible = current && status != "cancelled";
+        var updated = pages.Select(x => x.ReviewedAt ?? x.FetchedAt)
+            .Where(x => x is not null).Select(x => x!.Value)
+            .Append(run.FinishedAt ?? run.StartedAt ?? run.RequestedAt).Max();
+        return new ChiefTodayScoutDto(run.WorkspaceId, run.ProjectId, run.Id, status,
+            visible ? run.TargetName : null,
+            visible ? pages.Count(x => x.Status is "pendingReview" or "accepted" or "dismissed") : 0,
+            visible ? pages.Count(x => x.Status == "pendingReview") : 0,
+            visible ? pages.Count(x => x.Status == "accepted") : 0,
+            run.Attempts, updated, visible ? run.ErrorCode : current ? null : "authorizationOrProjectChanged");
     }
 
     private async Task<ChiefTodayResearchDto?> TodayResearchAsync(ChiefProjectDto project,

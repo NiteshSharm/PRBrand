@@ -37,7 +37,7 @@ export function ChiefDiscovery({
       <summary>Find public sources</summary>
       <div className="chief-discovery-intro">
         <span aria-hidden="true">⌕</span>
-        <p>Search → choose a website → review its text → let Researcher use it.</p>
+        <p>Search → choose a site → inspect its pages and published routes.</p>
       </div>
       {project.canManage && project.canExecute && (
         <form
@@ -146,7 +146,7 @@ export function ChiefDiscovery({
                         type="button"
                         onClick={() => onChooseWebsite(candidate.url)}
                       >
-                        Review website
+                        Scout website
                       </button>
                     ) : (
                       <small>This URL cannot be fetched safely</small>

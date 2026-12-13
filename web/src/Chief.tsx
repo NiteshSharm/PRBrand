@@ -23,11 +23,22 @@ import { ChiefProjectWebsites } from './ChiefProjectWebsites'
 import { ChiefWebsiteWatches } from './ChiefWebsiteWatches'
 import { ChiefResearch } from './ChiefResearch'
 import { ChiefDiscovery } from './ChiefDiscovery'
+import { ChiefSiteScout } from './ChiefSiteScout'
 import { ChiefDelegation } from './ChiefDelegation'
 
 const newKey = () => crypto.randomUUID()
 
 type TodayResearch = ChiefTodayDto['researchRuns'][number]
+type TodayScout = ChiefTodayDto['scoutRuns'][number]
+type TodayGroup = 'Needs you' | 'Working' | 'Ready'
+
+type ProjectActivity = {
+  group: TodayGroup
+  status: string
+  label: string
+  next: string
+  priority: number
+}
 
 function researchLabel(run: TodayResearch | undefined) {
   if (!run) return 'Researcher not started'
@@ -44,34 +55,232 @@ function researchLabel(run: TodayResearch | undefined) {
 }
 
 function ResearchSnapshot({ run }: { run: TodayResearch | undefined }) {
+  if (!run) return null
+  const hasResult =
+    (run.status === 'completed' || run.status === 'partial') && run.reviewStatus !== 'dismissed'
   return (
     <div className="chief-research-snapshot">
       <strong>{researchLabel(run)}</strong>
-      {run?.answerPreview && run.status !== 'invalidated' && <p>{run.answerPreview}</p>}
+      {hasResult && run.answerPreview && <p>{run.answerPreview}</p>}
+      {hasResult && (
+        <small>
+          Researcher result · {run.reviewStatus === 'accepted' ? 'reviewed' : 'needs review'} ·{' '}
+          {new Date(run.updatedAt).toLocaleDateString()}
+        </small>
+      )}
     </div>
   )
 }
 
-function missionAction(project: ChiefProjectDto, run: TodayResearch | undefined) {
+function ScoutSnapshot({ run }: { run: TodayScout | undefined }) {
+  if (!run || run.status === 'invalidated' || run.status === 'cancelled') return null
+  return (
+    <p className="chief-scout-snapshot">
+      Website scout{run.targetName ? ` · ${run.targetName}` : ''} · {run.pagesFetched} page
+      {run.pagesFetched === 1 ? '' : 's'} read
+      {run.pagesToReview > 0 ? ` · ${run.pagesToReview} to review` : ''}
+      {run.pagesAccepted > 0 ? ` · ${run.pagesAccepted} reviewed` : ''} ·{' '}
+      {new Date(run.updatedAt).toLocaleDateString()}
+    </p>
+  )
+}
+
+function projectActivity(
+  project: ChiefProjectDto,
+  run: TodayResearch | undefined,
+  accountId?: string,
+  scout?: TodayScout,
+): ProjectActivity {
   if (project.status === 'sourceRevoked')
-    return { label: 'Review access', status: 'Source access changed', priority: 0 }
+    return {
+      group: 'Needs you',
+      label: 'Review access',
+      status: 'Source access changed',
+      next: 'Review changed access before continuing.',
+      priority: 0,
+    }
   if (project.decision?.status === 'open')
-    return { label: 'Make decision', status: 'Decision needed', priority: 0 }
-  if (run?.status === 'invalidated' || run?.status === 'failed')
-    return { label: 'Resolve research', status: researchLabel(run), priority: 1 }
+    return {
+      group: 'Needs you',
+      label: 'Make decision',
+      status: 'Decision open',
+      next: project.decision.question,
+      priority: 0,
+    }
+  const mine = accountId
+    ? project.assignments.find((item) => item.ownerAccountId === accountId)
+    : undefined
+  if (mine?.status === 'offered')
+    return {
+      group: 'Needs you',
+      label: 'Review assignment',
+      status: 'Human assignment offered',
+      next: 'Accept or decline the assignment.',
+      priority: 0,
+    }
+  if (mine?.status === 'changesRequested')
+    return {
+      group: 'Needs you',
+      label: 'Review feedback',
+      status: 'Changes requested',
+      next: 'Update your submitted result.',
+      priority: 0,
+    }
   if ((run?.status === 'completed' || run?.status === 'partial') && run.reviewStatus === 'pending')
-    return { label: 'Review result', status: researchLabel(run), priority: 1 }
-  if (project.assignments.some((item) => item.status === 'submitted'))
-    return { label: 'Review human work', status: 'Human result submitted', priority: 1 }
+    return {
+      group: 'Needs you',
+      label: 'Review result',
+      status: researchLabel(run),
+      next: 'Check the cited result and decide what follows.',
+      priority: 1,
+    }
+  if (scout?.status === 'invalidated' || scout?.status === 'failed')
+    return {
+      group: 'Needs you',
+      label: 'Resolve site scout',
+      status: 'Website scout needs attention',
+      next: 'Review the failed or changed website source.',
+      priority: 1,
+    }
+  if (
+    (scout?.status === 'awaitingReview' || scout?.status === 'partial') &&
+    scout.pagesToReview > 0
+  )
+    return {
+      group: 'Needs you',
+      label: 'Review website pages',
+      status: 'Website pages ready for review',
+      next: `${scout.pagesToReview} page${scout.pagesToReview === 1 ? '' : 's'} need your review.`,
+      priority: 1,
+    }
+  if (run?.status === 'invalidated' || run?.status === 'failed')
+    return {
+      group: 'Needs you',
+      label: 'Resolve research',
+      status: researchLabel(run),
+      next: 'Review the failure and choose a current source or retry.',
+      priority: 1,
+    }
+  if (project.canManage && project.assignments.some((item) => item.status === 'submitted'))
+    return {
+      group: 'Needs you',
+      label: 'Review human work',
+      status: 'Human result submitted',
+      next: 'Review the submitted result.',
+      priority: 1,
+    }
+  if (mine?.status === 'submitted')
+    return {
+      group: 'Working',
+      label: 'View assignment',
+      status: 'Human result awaiting review',
+      next: 'Your result has been submitted for review.',
+      priority: 2,
+    }
+  if (mine?.status === 'planned')
+    return {
+      group: 'Needs you',
+      label: 'Start assignment',
+      status: 'Human assignment planned',
+      next: 'Start your first action when ready.',
+      priority: 1,
+    }
   if (run?.status === 'queued' || run?.status === 'running')
-    return { label: 'Check progress', status: researchLabel(run), priority: 2 }
+    return {
+      group: 'Working',
+      label: 'Check progress',
+      status: researchLabel(run),
+      next: 'The Researcher has not returned a result yet.',
+      priority: 2,
+    }
+  if (scout?.status === 'queued' || scout?.status === 'fetching')
+    return {
+      group: 'Working',
+      label: 'Check site scout',
+      status: scout.status === 'queued' ? 'Website scout queued' : 'Reading website pages',
+      next: 'The site scout has not finished reading pages yet.',
+      priority: 2,
+    }
+  if (mine?.status === 'inProgress')
+    return {
+      group: 'Working',
+      label: 'Continue assignment',
+      status: 'Your human assignment is in progress',
+      next: 'Continue the assignment or record a result.',
+      priority: 2,
+    }
   if (project.assignments.some((item) => item.status === 'inProgress'))
-    return { label: 'Open human task', status: 'Human work in progress', priority: 2 }
+    return {
+      group: 'Working',
+      label: 'Open human task',
+      status: 'Human work in progress',
+      next: 'Check the project for its next update.',
+      priority: 2,
+    }
+  if ((run?.status === 'completed' || run?.status === 'partial') && run.reviewStatus === 'accepted')
+    return {
+      group: 'Ready',
+      label: 'View reviewed result',
+      status: 'Research result reviewed',
+      next: 'Choose the next action from this result.',
+      priority: 3,
+    }
+  if (
+    scout &&
+    scout.pagesAccepted > 0 &&
+    (scout.status === 'awaitingReview' || scout.status === 'partial')
+  )
+    return {
+      group: 'Ready',
+      label: 'View site findings',
+      status: 'Website findings reviewed',
+      next: 'Inspect the sourced routes and choose what to research next.',
+      priority: 3,
+    }
   if (project.assignments.some((item) => item.status === 'completed'))
-    return { label: 'Review human result', status: 'Human result recorded', priority: 3 }
+    return {
+      group: 'Ready',
+      label: 'Review human result',
+      status: 'Human assignment completed',
+      next: 'Choose what follows from the recorded result.',
+      priority: 3,
+    }
+  if (run?.status === 'cancelled')
+    return {
+      group: 'Ready',
+      label: 'Restart research',
+      status: 'Research cancelled',
+      next: 'Start a new bounded research run when ready.',
+      priority: 4,
+    }
+  if (scout?.status === 'cancelled')
+    return {
+      group: 'Ready',
+      label: 'Restart site scout',
+      status: 'Website scout stopped',
+      next: 'Choose a site to research when ready.',
+      priority: 4,
+    }
+  if (
+    scout &&
+    (scout.status === 'awaitingReview' || scout.status === 'partial') &&
+    scout.pagesToReview === 0 &&
+    scout.pagesAccepted === 0
+  )
+    return {
+      group: 'Ready',
+      label: 'Scout another site',
+      status: 'No reviewed site findings',
+      next: 'Choose a different site or review the project sources.',
+      priority: 4,
+    }
   return {
+    group: 'Ready',
     label: project.canExecute ? 'Start research' : 'Open project',
     status: 'Ready to start',
+    next: project.canExecute
+      ? 'Choose a source and start the first research task.'
+      : 'Open the project to see its next action.',
     priority: 4,
   }
 }
@@ -247,22 +456,55 @@ function MissionOverview({
           (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
         )
       : undefined
+  const scoutFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.scoutRuns?.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
   const rankedProjects = [...projects].sort(
     (left, right) =>
-      missionAction(left, runFor(left)).priority - missionAction(right, runFor(right)).priority,
+      projectActivity(left, runFor(left), undefined, scoutFor(left)).priority -
+      projectActivity(right, runFor(right), undefined, scoutFor(right)).priority,
   )
   const nextProject = rankedProjects[0]
-  const nextAction = nextProject ? missionAction(nextProject, runFor(nextProject)) : null
+  const nextAction = nextProject
+    ? projectActivity(nextProject, runFor(nextProject), undefined, scoutFor(nextProject))
+    : null
   const resultReady = projects.some((project) => {
     const run = runFor(project)
+    const scout = scoutFor(project)
     return (
-      (run?.status === 'completed' || run?.status === 'partial') && run.reviewStatus === 'accepted'
+      ((run?.status === 'completed' || run?.status === 'partial') &&
+        run.reviewStatus === 'accepted') ||
+      Boolean(scout && scout.pagesAccepted > 0 && scout.pagesToReview === 0)
     )
   })
   const workStarted = projects.some((project) => {
     const run = runFor(project)
-    return Boolean(run) || project.assignments.some((item) => item.status !== 'planned')
+    const scout = scoutFor(project)
+    return Boolean(run || scout) || project.assignments.some((item) => item.status !== 'planned')
   })
+  const workProducedResult = projects.some((project) => {
+    const run = runFor(project)
+    const scout = scoutFor(project)
+    return (
+      run?.status === 'completed' ||
+      run?.status === 'partial' ||
+      Boolean(scout && scout.pagesToReview + scout.pagesAccepted > 0) ||
+      project.assignments.some((item) => item.status === 'submitted' || item.status === 'completed')
+    )
+  })
+  const resultNeedsReview = projects.some((project) => {
+    const run = runFor(project)
+    const scout = scoutFor(project)
+    return (
+      ((run?.status === 'completed' || run?.status === 'partial') &&
+        run.reviewStatus === 'pending') ||
+      Boolean(scout && scout.pagesToReview > 0)
+    )
+  })
+  const workBlocked = nextAction?.group === 'Needs you' && !workProducedResult
   const goal = conversation.turns.find((turn) => turn.role === 'user')?.text ?? 'Saved goal'
   return (
     <section className="chief-mission-overview" aria-label="Current mission">
@@ -284,8 +526,28 @@ function MissionOverview({
       <ol className="chief-mission-path" aria-label="Mission progress">
         <li className="done">Goal saved</li>
         <li className="done">Plan committed</li>
-        <li className={workStarted ? 'done' : projects.length ? 'current' : ''}>Project work</li>
-        <li className={resultReady ? 'done' : ''}>Review results</li>
+        <li
+          className={
+            workProducedResult
+              ? 'done'
+              : workBlocked
+                ? 'blocked'
+                : workStarted || projects.length
+                  ? 'current'
+                  : ''
+          }
+          aria-current={
+            !workProducedResult && (workStarted || projects.length) ? 'step' : undefined
+          }
+        >
+          Project work
+        </li>
+        <li
+          className={resultNeedsReview ? 'current' : resultReady ? 'done' : ''}
+          aria-current={resultNeedsReview ? 'step' : undefined}
+        >
+          Review results
+        </li>
       </ol>
       {createdCount !== null && (
         <p role="status">
@@ -302,42 +564,56 @@ function MissionOverview({
       )}
       {remote.status === 'ready' && projects.length > 0 && (
         <>
-          <div className="chief-mission-projects">
-            {rankedProjects.slice(0, 3).map((project) => (
-              <article key={`${project.workspaceId}:${project.id}`}>
+          {nextProject && nextAction && (
+            <section className="chief-mission-focus" aria-label="Next mission action">
+              <div>
+                <p className="eyebrow">NEXT ACTION</p>
+                <h3>{nextProject.title}</h3>
                 <span className="chief-mission-project-status">
-                  {missionAction(project, runFor(project)).status}
+                  {nextAction.group} · {nextAction.status}
                 </span>
-                <h3>{project.title}</h3>
-                <p>
-                  {project.status === 'sourceRevoked'
-                    ? 'Review changed access before continuing.'
-                    : project.decision?.status === 'open'
-                      ? project.decision.question
-                      : 'Open the project for current work and results.'}
-                </p>
-                <ResearchSnapshot run={runFor(project)} />
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={() => onOpenProject(project.workspaceId, project.id)}
-                >
-                  {missionAction(project, runFor(project)).label}
-                </button>
-              </article>
-            ))}
-          </div>
-          {projects.length > 3 && <p className="subtle">+{projects.length - 3} more in Today</p>}
-          <p className="chief-mission-next">
-            <strong>Next action</strong>
-            <span>
-              {nextAction?.label} · {nextProject?.title}
-            </span>
-          </p>
+                <p>{nextAction.next}</p>
+                <ResearchSnapshot run={runFor(nextProject)} />
+                <ScoutSnapshot run={scoutFor(nextProject)} />
+              </div>
+              <button
+                type="button"
+                className="button primary"
+                onClick={() => onOpenProject(nextProject.workspaceId, nextProject.id)}
+              >
+                {nextAction.label}
+              </button>
+            </section>
+          )}
+          {rankedProjects.length > 1 && (
+            <div className="chief-mission-projects">
+              {rankedProjects.slice(1, 4).map((project) => (
+                <article key={`${project.workspaceId}:${project.id}`}>
+                  <span className="chief-mission-project-status">
+                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).status}
+                  </span>
+                  <h3>{project.title}</h3>
+                  <p>
+                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).next}
+                  </p>
+                  <ResearchSnapshot run={runFor(project)} />
+                  <ScoutSnapshot run={scoutFor(project)} />
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => onOpenProject(project.workspaceId, project.id)}
+                  >
+                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).label}
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
+          {projects.length > 4 && <p className="subtle">+{projects.length - 4} more in Today</p>}
         </>
       )}
       <div className="actions">
-        <button type="button" className="button primary" onClick={onOpenToday}>
+        <button type="button" className="button secondary" onClick={onOpenToday}>
           Open Today
         </button>
         <button
@@ -2132,6 +2408,7 @@ function ProjectCard({
   const [result, setResult] = useState('')
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
   const [websiteOpenRequest, setWebsiteOpenRequest] = useState(0)
+  const [scoutOpenRequest, setScoutOpenRequest] = useState(0)
   const [discoveryUrl, setDiscoveryUrl] = useState('')
   const [researchOpenRequest, setResearchOpenRequest] = useState(0)
   const task = useTask()
@@ -2170,8 +2447,13 @@ function ProjectCard({
         project={project}
         onChooseWebsite={(url) => {
           setDiscoveryUrl(url)
-          setWebsiteOpenRequest((n) => n + 1)
+          setScoutOpenRequest((n) => n + 1)
         }}
+      />
+      <ChiefSiteScout
+        project={project}
+        suggestedUrl={discoveryUrl}
+        requestOpenToken={scoutOpenRequest}
       />
       <ChiefProjectWebsites
         workspaceId={project.workspaceId}
@@ -2400,74 +2682,14 @@ function ProjectCard({
 }
 
 type ProjectSelection = { workspaceId: string; projectId: string }
-type TodayGroup = 'Needs you' | 'Working' | 'Ready'
 
 function todaySummary(
   project: ChiefProjectDto,
   accountId: string,
-): { group: TodayGroup; status: string; next: string } {
-  if (project.status === 'sourceRevoked')
-    return {
-      group: 'Needs you',
-      status: 'Source access changed',
-      next: 'Review the project before continuing.',
-    }
-  if (project.decision?.status === 'open')
-    return { group: 'Needs you', status: 'Decision open', next: project.decision.question }
-  const mine = project.assignments.find((item) => item.ownerAccountId === accountId)
-  if (mine?.status === 'offered')
-    return {
-      group: 'Needs you',
-      status: 'Human assignment offered',
-      next: 'Accept or decline the assignment.',
-    }
-  if (mine?.status === 'submitted' && project.canManage)
-    return {
-      group: 'Needs you',
-      status: 'Human result submitted',
-      next: 'Review the submitted result.',
-    }
-  if (mine?.status === 'changesRequested')
-    return {
-      group: 'Needs you',
-      status: 'Changes requested',
-      next: 'Review the feedback and update your result.',
-    }
-  if (mine?.status === 'planned')
-    return {
-      group: 'Needs you',
-      status: 'Human assignment planned',
-      next: 'Start your first action when ready.',
-    }
-  if (project.assignments.some((item) => item.status === 'submitted') && project.canManage)
-    return {
-      group: 'Needs you',
-      status: 'Human result submitted',
-      next: 'Review the submitted result.',
-    }
-  if (project.assignments.some((item) => item.status === 'completed'))
-    return {
-      group: 'Ready',
-      status: 'Human assignment completed',
-      next: 'Review the recorded result and choose what follows.',
-    }
-  if (mine?.status === 'inProgress')
-    return {
-      group: 'Working',
-      status: 'Your human assignment is in progress',
-      next: 'Continue the assignment or record a result.',
-    }
-  if (project.assignments.some((item) => item.status === 'inProgress'))
-    return {
-      group: 'Working',
-      status: 'A human assignment is in progress',
-      next: 'Check the project for its next update.',
-    }
-  return {
-    group: 'Working',
-    status: 'Project active',
-    next: 'Open the project to review its first action.',
-  }
+  run: TodayResearch | undefined,
+  scout: TodayScout | undefined,
+): ProjectActivity {
+  return projectActivity(project, run, accountId, scout)
 }
 
 function workspaceName(workspaces: WorkspaceDto[], id: string) {
@@ -2488,6 +2710,18 @@ export function TodayPage({
   const load = useCallback((signal: AbortSignal) => api.chiefToday(signal), [])
   const { remote, reload } = useRemote('chief-today', load)
   const groups: TodayGroup[] = ['Needs you', 'Working', 'Ready']
+  const runFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.researchRuns?.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
+  const scoutFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.scoutRuns?.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
   return (
     <div className="stack">
       <header className="page-heading">
@@ -2519,7 +2753,8 @@ export function TodayPage({
       {remote.status === 'ready' &&
         groups.map((group) => {
           const projects = remote.data.projects.filter(
-            (project) => todaySummary(project, accountId).group === group,
+            (project) =>
+              todaySummary(project, accountId, runFor(project), scoutFor(project)).group === group,
           )
           if (projects.length === 0) return null
           return (
@@ -2527,7 +2762,12 @@ export function TodayPage({
               <h2>{group}</h2>
               <div className="chief-today-grid">
                 {projects.map((project) => {
-                  const summary = todaySummary(project, accountId)
+                  const summary = todaySummary(
+                    project,
+                    accountId,
+                    runFor(project),
+                    scoutFor(project),
+                  )
                   return (
                     <article
                       key={`${project.workspaceId}:${project.id}`}
@@ -2538,18 +2778,14 @@ export function TodayPage({
                       {project.outcome && <p className="chief-today-outcome">{project.outcome}</p>}
                       <p className="chief-today-status">{summary.status}</p>
                       <p>{summary.next}</p>
-                      <ResearchSnapshot
-                        run={remote.data.researchRuns?.find(
-                          (run) =>
-                            run.workspaceId === project.workspaceId && run.projectId === project.id,
-                        )}
-                      />
+                      <ResearchSnapshot run={runFor(project)} />
+                      <ScoutSnapshot run={scoutFor(project)} />
                       <button
                         type="button"
                         className="button secondary"
                         onClick={() => onOpenProject(project.workspaceId, project.id)}
                       >
-                        Open project
+                        {summary.label}
                       </button>
                     </article>
                   )
@@ -2560,8 +2796,8 @@ export function TodayPage({
         })}
       {remote.status === 'ready' && (
         <p className="subtle">
-          This view reflects recorded project, decision, human assignment, and latest Researcher
-          status. Open a project for sources, watches, and full activity.
+          This view reflects recorded project, decision, human assignment, Researcher, and website
+          scout status. Open a project for the full activity.
         </p>
       )}
     </div>

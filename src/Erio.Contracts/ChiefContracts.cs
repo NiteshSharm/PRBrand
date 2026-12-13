@@ -47,6 +47,22 @@ public sealed record ChiefDiscoveryRunDto(Guid Id, Guid WorkspaceId, Guid Projec
     string Query, int MaxCandidates, string Status, int Version, int Attempts,
     ChiefDiscoveryCandidateDto[] Candidates, string? ErrorCode,
     DateTimeOffset RequestedAt, DateTimeOffset? FinishedAt);
+public sealed record ChiefScoutStartRequest(int ExpectedProjectVersion, string TargetName,
+    string SeedUrl, int MaxPages, bool FetchConsent);
+public sealed record ChiefScoutVersionRequest(int ExpectedVersion);
+public sealed record ChiefScoutPageReviewRequest(int ExpectedVersion, bool Accept);
+public sealed record ChiefScoutContactDto(string Kind, string Value, string Label,
+    Guid PageId, int PageVersion, string PageSha256, string PageUrl);
+public sealed record ChiefScoutPageDto(Guid Id, string Url, string Title, string Text,
+    string Sha256, string Status, int Version, string? ErrorCode,
+    DateTimeOffset? FetchedAt, ChiefScoutContactDto[] ContactLinks);
+public sealed record ChiefScoutCardDto(string TargetName, string Host,
+    string? ActivityQuote, Guid? ActivityPageId, ChiefScoutContactDto[] Routes,
+    string[] Unknowns);
+public sealed record ChiefScoutRunDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
+    string TargetName, string SeedUrl, string Host, string Status, int Version,
+    int Attempts, int MaxPages, ChiefScoutPageDto[] Pages, ChiefScoutCardDto? Card,
+    string? ErrorCode, DateTimeOffset RequestedAt, DateTimeOffset? FinishedAt);
 public sealed record ChiefWebsiteWatchCreateRequest(int ExpectedProjectVersion, Guid WebsiteId,
     int ExpectedWebsiteVersion, int FrequencyMinutes, DateTimeOffset ExpiresAt, bool FetchConsent);
 public sealed record ChiefWebsiteWatchVersionRequest(int ExpectedVersion);
@@ -145,5 +161,8 @@ public sealed record ChiefAssignmentCompleteRequest(int ExpectedVersion, string 
 public sealed record ChiefTodayResearchDto(Guid WorkspaceId, Guid ProjectId, Guid RunId,
     string Status, string ReviewStatus, int Attempts, DateTimeOffset UpdatedAt,
     string? AnswerPreview);
+public sealed record ChiefTodayScoutDto(Guid WorkspaceId, Guid ProjectId, Guid RunId,
+    string Status, string? TargetName, int PagesFetched, int PagesToReview,
+    int PagesAccepted, int Attempts, DateTimeOffset UpdatedAt, string? ErrorCode);
 public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects,
-    ChiefTodayResearchDto[] ResearchRuns);
+    ChiefTodayResearchDto[] ResearchRuns, ChiefTodayScoutDto[] ScoutRuns);

@@ -490,6 +490,7 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
         Guid accountId, Guid? projectId, CancellationToken ct)
     {
         await ChiefDiscoveryService.InvalidateAccountRunsAsync(db, workspaceId, accountId, projectId, ct);
+        await ChiefScoutService.InvalidateAccountRunsAsync(db, workspaceId, accountId, projectId, ct);
         var runs = await db.ChiefResearchRuns.Where(x => x.WorkspaceId == workspaceId &&
             x.RequestedByAccountId == accountId && (projectId == null || x.ProjectId == projectId) &&
             x.Status != "invalidated").ToArrayAsync(ct);

@@ -9,7 +9,7 @@ async function openProjectFromToday(page: Page, title: string) {
     .locator('.chief-today-card')
     .filter({ has: page.getByRole('heading', { name: title }) })
   await expect(card).toBeVisible()
-  await card.getByRole('button', { name: 'Open project' }).click()
+  await card.locator('button').last().click()
   const detail = page.getByRole('region', { name: 'Selected project detail' })
   const project = detail.locator('.chief-project')
   await expect(project.getByRole('heading', { name: title })).toBeVisible()
@@ -47,9 +47,10 @@ function chiefSpeechFixture() {
   return bytes
 }
 
-test('real API and SQL: a clear fundraising goal reaches review without an upload or follow-up', async ({
+test('real API, SQL, and Worker: a clear fundraising goal reaches reviewed site findings without an upload', async ({
   page,
 }) => {
+  test.setTimeout(150_000)
   const suffix = Date.now().toString(36)
   await page.goto('/')
   await page.getByLabel('Local demo persona').selectOption(adminId)
@@ -76,11 +77,7 @@ test('real API and SQL: a clear fundraising goal reaches review without an uploa
   await page.getByLabel(/Workspace for /).selectOption(seedWorkspaceId)
   await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
   await expect(page.getByText('1 project created.')).toBeVisible()
-  await page
-    .getByRole('region', { name: 'Current mission' })
-    .locator('.chief-mission-projects article .button')
-    .first()
-    .click()
+  await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
   const project = page.getByRole('region', { name: 'Selected project detail' })
   await expect(project).toBeVisible()
   await project.getByText('Find public sources').click()
@@ -91,17 +88,40 @@ test('real API and SQL: a clear fundraising goal reaches review without an uploa
     timeout: 20_000,
   })
   await expect(project.getByText(/Unverified search result/)).toBeVisible()
-  await project.getByRole('button', { name: 'Review website' }).click()
-  await expect(project.getByLabel('Website URL')).toHaveValue(
+  await project.getByRole('button', { name: 'Scout website' }).click()
+  await expect(project.getByLabel('Official website')).toHaveValue(
     'https://fixtures.example.test/founder-site',
   )
-  await project.getByText('Research from reviewed websites').click()
-  await expect(project.getByText('Review one source to begin')).toBeVisible()
-  await project.getByLabel('Fetch this website for this project').check()
-  await project.getByRole('button', { name: 'Fetch for review' }).click()
-  await expect(project.getByText(/This synthetic website describes a venture/)).toBeVisible()
-  await project.getByRole('button', { name: 'Accept as internal context' }).click()
-  await expect(project.locator('.chief-research-sources input[type="checkbox"]')).toHaveCount(1)
+  const scout = project.getByRole('region', { name: 'Website intelligence' })
+  await scout.getByRole('textbox', { name: 'Company or person' }).fill('Synthetic Green Fund')
+  await scout.getByRole('checkbox', { name: /Read up to five public pages/ }).check()
+  await scout.getByRole('button', { name: 'Scout this site' }).click()
+  await expect(scout.getByText('Contact Synthetic Green Fund')).toBeVisible({ timeout: 30_000 })
+  const rootPage = scout
+    .locator('.chief-scout-page')
+    .filter({ hasText: 'Synthetic Green Fund' })
+    .first()
+  await rootPage.getByRole('button', { name: 'Use this page' }).click()
+  const contactPage = scout
+    .locator('.chief-scout-page')
+    .filter({ hasText: 'Contact Synthetic Green Fund' })
+  await contactPage.getByRole('button', { name: 'Use this page' }).click()
+  const targetCard = scout.getByRole('article', {
+    name: 'Reviewed site findings for Synthetic Green Fund',
+  })
+  await expect(targetCard).toContainText('We invest in waste-to-energy infrastructure')
+  await expect(targetCard).toContainText('invest@fixtures.example.test')
+  await expect(targetCard).toContainText('Needs a goal-specific evidence review')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(targetCard).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.reload()
+  await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
+  await expect(
+    page.getByRole('article', { name: 'Reviewed site findings for Synthetic Green Fund' }),
+  ).toContainText('invest@fixtures.example.test')
 })
 
 test('real API and SQL: exact private planning context requires acknowledgement for two project destinations', async ({

@@ -126,6 +126,17 @@ until the person accepts its extracted text. A `discoveryWebSearchUnavailable` o
 `discoveryAuthenticationFailed` points to the Worker identity, and
 `discoveryProviderFailed` needs the provider response and Worker logs checked.
 
+For website intelligence, choose **Scout website** from a search result or
+enter a company's public HTTPS site in the project. Name the target and approve
+one exact host; the Worker reads at most five pages on that host. Review each
+extracted page before its text or published contact link appears on the site
+findings card. The card is a sourced site summary, not a verified investor fit
+or a permission to contact someone. The site's host is checked again for each
+page and redirect, including DNS and private-address checks. A failed page
+stays visible as a failure; Stop and Retry preserve the recorded state. The
+existing `Intelligence__SourceMode` and Worker configuration support this
+flow. No new GitHub variable or secret is required for the scout.
+
 ## Recovery and deletion
 
 - A `503 chiefPlannerFailed` means the conversation was saved but planning
@@ -161,6 +172,10 @@ until the person accepts its extracted text. A `discoveryWebSearchUnavailable` o
   prevents the same request from recreating it; the search still counts toward
   the hourly request limit. This removes local SQL content, not provider copies
   or SQL backups. Provider retention and erasure remain unverified.
+- A project manager can delete a website scout and all of its captured page
+  text and contact links from application SQL. The text-free request tombstone
+  keeps the hourly limit in force and blocks reuse of its idempotency key.
+  This does not erase the external website or SQL backups.
 - Define environment retention for recordings, transcripts, private sources,
   derived artifacts, jobs, connector tokens, logs, Blob versions, provider
   copies, and backups before claiming erasure. Revoke access and invalidate

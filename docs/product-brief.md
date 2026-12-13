@@ -125,11 +125,13 @@ cloud desktop runtime while it is on; cloud model calls remain separate.
    answer, gaps, and an honest partial or failed result. The existing
    accepted-summary scan is a foundation, not this feature. Investor discovery
    requires an authorized discovery source, not a fabricated list from a chat
-   model. The first fundraising result is a short funding landscape brief:
-   evidence-backed routes, possible funders only when their mandate is
-   supported by a reviewed source, exact citations and unknowns, and one next
-   decision. Search results are candidates until the founder reviews the
-   fetched source; outreach never starts from this brief automatically.
+   model. The first fundraising result is a short funding landscape and three
+   to five useful target dossiers when the evidence supports them. Each dossier
+   shows mandate fit, recent public priorities, a contact route, a plausible
+   introduction path, a suggested opening angle, exact citations, unknowns,
+   and one next decision. Show fewer targets when evidence is thin. Search
+   results are candidates until the founder reviews fetched sources; outreach
+   never starts from a research result automatically.
 4. **Mission dashboard.** A visual, server-derived Goal → Plan → Work → Result
    path; one compact card per current project with worker, progress, next
    action, blocker, and last update. Show a cited result preview and one
@@ -139,6 +141,63 @@ cloud desktop runtime while it is on; cloud model calls remain separate.
 5. **Result review and replanning.** The person corrects or approves a specific
    result. Chief can propose a changed priority or next task with reasons and
    source lineage; only explicit acceptance changes the current plan.
+
+#### Target intelligence
+
+Research should answer four practical questions for a specific goal: **Who is
+relevant? Why might they care? How can the person reach them? What should the
+person say first?** It researches companies and people as distinct, linked
+entities. It resolves ambiguous names and affiliations before joining evidence;
+the person can correct a match. Professional interests are evidenced from public
+statements, investments, roles, writing, talks, and recent activity. A model's
+guess about private preferences is not a fact.
+
+The Researcher can discover candidate pages through public search, then scout a
+selected organization's site across a small number of relevant pages: About,
+Team, Portfolio, Investment Criteria, Contact, News, and Events. The person sees
+one compact source manifest and accepts the exact pages or passages to use.
+Useful public sources also include official company registries and filings,
+funding and grant announcements, portfolios, interviews, podcasts, conference
+programs, publications, professional associations, and official offices. A
+selected account can add the person's own contacts, correspondence, calendar,
+Drive, or CRM when the task needs a warm route. A permitted browser task can
+later add selected social or network pages. Each provider and page retains its
+own provenance; a search snippet or profile link alone is not verified evidence.
+
+A **target dossier** is a compact visual card, not a long biography:
+
+| Card element | What it shows |
+| --- | --- |
+| Fit and timing | The target's stated mandate, relevant work, geography or stage, and recent activity, each tied to an exact source passage and capture time. |
+| Route to conversation | A published professional address or form, office or assistant, event, association, portfolio founder, adviser, or an evidenced mutual contact. Show the next step and whether the route is direct, intermediary, or in person. |
+| Opening angle | One or two proposed ways to frame the goal around cited priorities. Label these as suggestions; show what is still unknown. |
+| Evidence and confidence | Source chips open the precise page and passage. A matching quote alone does not establish that the generated claim follows from it. Conflicts, stale pages, missing contact information, and uncertain identity remain visible. |
+| Decision | Review sources, request deeper research, save a route, or approve an exact outreach or introduction draft. A draft is not sent by research. |
+
+For a public figure, the Researcher maps reachable professional paths through
+an official office or team, public events, boards, associations, collaborators,
+and the person's selected network. It does not need to discover a private
+address to produce a useful next step. A relationship graph shows *why* each
+path may work and which links are only hypotheses. The experience favors a
+small number of credible routes over a large list of names.
+
+Research may propose less direct, higher-value routes when the evidence fits:
+an introduction from a portfolio founder or co-investor, a relevant conference
+or accelerator, a professional association, a project partner, a public office,
+an advisory board, or a request through a network intermediary. It can compare
+the route's relevance, required preparation, expected effort, and next human
+step. A relationship or likely interest inferred from shared organizations is
+shown as a hypothesis until a selected source or the person confirms it.
+
+The source record keeps URL, title, captured text, capture time, digest,
+version, review state, and exact evidence spans. A published contact route is
+distinct from an inferred route; neither becomes actionable through an
+unrelated citation. Review must confirm the specific claim-to-passage link
+before it is treated as supported. Claims and communication angles depend on
+those versions. A changed, removed, or revoked source makes dependent cards
+and drafts stale until reviewed again. The UI shows progress
+as pages fetched, sources reviewed, claims supported, and routes found; it
+never presents a search hit or planned task as completed research.
 
 ### P1 — Useful data and repeatable work
 

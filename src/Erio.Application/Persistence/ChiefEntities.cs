@@ -274,6 +274,48 @@ public sealed class ChiefDiscoveryRun
     public DateTimeOffset? FinishedAt { get; set; }
 }
 
+public sealed class ChiefScoutRun
+{
+    public Guid Id { get; set; }
+    public Guid WorkspaceId { get; set; }
+    public Guid ProjectId { get; set; }
+    public Guid RequestedByAccountId { get; set; }
+    public Guid IdempotencyKey { get; set; }
+    public string RequestHash { get; set; } = "";
+    public string TargetName { get; set; } = "";
+    public string SeedUrl { get; set; } = "";
+    public string Host { get; set; } = "";
+    public int MaxPages { get; set; }
+    public string Status { get; set; } = "queued";
+    public int Version { get; set; } = 1;
+    public int Attempts { get; set; }
+    public int MembershipVersion { get; set; }
+    public int GrantVersion { get; set; }
+    public string? ErrorCode { get; set; }
+    public DateTimeOffset RequestedAt { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
+    public DateTimeOffset? FinishedAt { get; set; }
+}
+
+public sealed class ChiefScoutPage
+{
+    public Guid Id { get; set; }
+    public Guid RunId { get; set; }
+    public string Url { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string ContactLinksJson { get; set; } = "[]";
+    public string Status { get; set; } = "pendingReview";
+    public int Version { get; set; } = 1;
+    public string? ErrorCode { get; set; }
+    public DateTimeOffset? FetchedAt { get; set; }
+    public Guid? ReviewedByAccountId { get; set; }
+    public Guid? ReviewKey { get; set; }
+    public bool? ReviewAccepted { get; set; }
+    public DateTimeOffset? ReviewedAt { get; set; }
+}
+
 public sealed class ChiefWebsiteWatch
 {
     public Guid Id { get; set; }
@@ -362,6 +404,8 @@ public sealed partial class EditorialDbContext
     public DbSet<ChiefResearchRun> ChiefResearchRuns => Set<ChiefResearchRun>();
     public DbSet<ChiefResearchRunSource> ChiefResearchRunSources => Set<ChiefResearchRunSource>();
     public DbSet<ChiefDiscoveryRun> ChiefDiscoveryRuns => Set<ChiefDiscoveryRun>();
+    public DbSet<ChiefScoutRun> ChiefScoutRuns => Set<ChiefScoutRun>();
+    public DbSet<ChiefScoutPage> ChiefScoutPages => Set<ChiefScoutPage>();
     public DbSet<ChiefWebsiteWatch> ChiefWebsiteWatches => Set<ChiefWebsiteWatch>();
     public DbSet<ChiefWebsiteWatchCheck> ChiefWebsiteWatchChecks => Set<ChiefWebsiteWatchCheck>();
     public DbSet<ChiefConversationWebsite> ChiefConversationWebsites => Set<ChiefConversationWebsite>();
@@ -525,6 +569,34 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefDiscoveryRun>().Property(x => x.Status).HasMaxLength(24);
         b.Entity<ChiefDiscoveryRun>().Property(x => x.ErrorCode).HasMaxLength(80);
         b.Entity<ChiefDiscoveryRun>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefScoutRun>().HasKey(x => x.Id);
+        b.Entity<ChiefScoutRun>().HasOne<ChiefProject>().WithMany()
+            .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })
+            .HasPrincipalKey(x => new { x.WorkspaceId, x.Id }).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefScoutRun>().HasOne<Account>().WithMany()
+            .HasForeignKey(x => x.RequestedByAccountId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefScoutRun>().HasIndex(x => new { x.RequestedByAccountId, x.IdempotencyKey }).IsUnique();
+        b.Entity<ChiefScoutRun>().HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.RequestedAt });
+        b.Entity<ChiefScoutRun>().HasIndex(x => new { x.Status, x.RequestedAt });
+        b.Entity<ChiefScoutRun>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefScoutRun>().Property(x => x.TargetName).HasMaxLength(200);
+        b.Entity<ChiefScoutRun>().Property(x => x.SeedUrl).HasMaxLength(2000);
+        b.Entity<ChiefScoutRun>().Property(x => x.Host).HasMaxLength(253);
+        b.Entity<ChiefScoutRun>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefScoutRun>().Property(x => x.ErrorCode).HasMaxLength(80);
+        b.Entity<ChiefScoutRun>().Property(x => x.Version).IsConcurrencyToken();
+        b.Entity<ChiefScoutPage>().HasKey(x => x.Id);
+        b.Entity<ChiefScoutPage>().HasOne<ChiefScoutRun>().WithMany()
+            .HasForeignKey(x => x.RunId).OnDelete(DeleteBehavior.NoAction);
+        b.Entity<ChiefScoutPage>().HasIndex(x => new { x.RunId, x.Url }).IsUnique();
+        b.Entity<ChiefScoutPage>().Property(x => x.Url).HasMaxLength(2000);
+        b.Entity<ChiefScoutPage>().Property(x => x.Title).HasMaxLength(300);
+        b.Entity<ChiefScoutPage>().Property(x => x.Text).HasMaxLength(12000);
+        b.Entity<ChiefScoutPage>().Property(x => x.Sha256).HasMaxLength(64).IsFixedLength();
+        b.Entity<ChiefScoutPage>().Property(x => x.ContactLinksJson).HasMaxLength(4000);
+        b.Entity<ChiefScoutPage>().Property(x => x.Status).HasMaxLength(24);
+        b.Entity<ChiefScoutPage>().Property(x => x.ErrorCode).HasMaxLength(80);
+        b.Entity<ChiefScoutPage>().Property(x => x.Version).IsConcurrencyToken();
         b.Entity<ChiefWebsiteWatch>().HasKey(x => x.Id);
         b.Entity<ChiefWebsiteWatch>().HasOne<ChiefProject>().WithMany()
             .HasForeignKey(x => new { x.WorkspaceId, x.ProjectId })

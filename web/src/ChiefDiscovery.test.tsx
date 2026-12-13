@@ -84,7 +84,7 @@ describe('public source discovery', () => {
       searchConsent: true,
       expectedProjectVersion: 3,
     })
-    await user.click(screen.getByRole('button', { name: 'Review website' }))
+    await user.click(screen.getByRole('button', { name: 'Scout website' }))
     expect(onChooseWebsite).toHaveBeenCalledWith(candidateUrl)
     await waitFor(() => expect(requests.filter((x) => x.method === 'POST')).toHaveLength(1))
     await user.click(screen.getByRole('button', { name: 'Delete search history' }))

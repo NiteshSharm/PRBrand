@@ -47,6 +47,7 @@ export function ChiefSources({
             generatedAt: new Date(0).toISOString(),
             projects: [],
             researchRuns: [],
+            scoutRuns: [],
           }),
     [shareOpen],
   )

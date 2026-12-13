@@ -96,6 +96,12 @@ export type ChiefResearchRunDto = Schema<'ChiefResearchRunDto'>
 export type ChiefDiscoveryRunDto = Schema<'ChiefDiscoveryRunDto'>
 export type ChiefDiscoveryRequest = Schema<'ChiefDiscoveryRequest'>
 export type ChiefDiscoveryVersionRequest = Schema<'ChiefDiscoveryVersionRequest'>
+export type ChiefScoutStartRequest = Schema<'ChiefScoutStartRequest'>
+export type ChiefScoutVersionRequest = Schema<'ChiefScoutVersionRequest'>
+export type ChiefScoutPageReviewRequest = Schema<'ChiefScoutPageReviewRequest'>
+export type ChiefScoutRunDto = Schema<'ChiefScoutRunDto'>
+export type ChiefScoutPageDto = Schema<'ChiefScoutPageDto'>
+export type ChiefScoutCardDto = Schema<'ChiefScoutCardDto'>
 export type ChiefResearchFindingDto = Schema<'ChiefResearchFindingDto'>
 export type ChiefResearchRunRequest = Schema<'ChiefResearchRunRequest'>
 export type ChiefResearchReviewRequest = Schema<'ChiefResearchReviewRequest'>
@@ -626,6 +632,76 @@ export class EditorialApi {
   ) {
     return this.request<void>(
       `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs/${encodeURIComponent(runId)}?expectedVersion=${encodeURIComponent(expectedVersion)}`,
+      { method: 'DELETE' },
+      true,
+    )
+  }
+  chiefScoutRuns(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefScoutRunDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs`,
+      { signal },
+    )
+  }
+  chiefScoutRun(workspaceId: string, projectId: string, runId: string, signal?: AbortSignal) {
+    return this.request<ChiefScoutRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs/${encodeURIComponent(runId)}`,
+      { signal },
+    )
+  }
+  startChiefScoutRun(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefScoutStartRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefScoutRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  cancelChiefScoutRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefScoutVersionRequest,
+  ) {
+    return this.request<ChiefScoutRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs/${encodeURIComponent(runId)}/cancel`,
+      { method: 'POST', body },
+    )
+  }
+  retryChiefScoutRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefScoutVersionRequest,
+  ) {
+    return this.request<ChiefScoutRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs/${encodeURIComponent(runId)}/retry`,
+      { method: 'POST', body },
+    )
+  }
+  reviewChiefScoutPage(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    pageId: string,
+    body: ChiefScoutPageReviewRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefScoutRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs/${encodeURIComponent(runId)}/pages/${encodeURIComponent(pageId)}/review`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  deleteChiefScoutRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    expectedVersion: number,
+  ) {
+    return this.request<void>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/scout-runs/${encodeURIComponent(runId)}?expectedVersion=${encodeURIComponent(expectedVersion)}`,
       { method: 'DELETE' },
       true,
     )

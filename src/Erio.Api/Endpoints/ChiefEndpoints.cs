@@ -158,6 +158,37 @@ internal static class ChiefEndpoints
             (Guid workspaceId, Guid projectId, Guid runId, ChiefDiscoveryVersionRequest r,
                 HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
                 Reply(s.RetryAsync(h.Actor(), workspaceId, projectId, runId, r, ct)));
+        p.MapPost("/{projectId:guid}/scout-runs",
+            (Guid workspaceId, Guid projectId, ChiefScoutStartRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.StartAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/scout-runs",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/scout-runs/{runId:guid}",
+            (Guid workspaceId, Guid projectId, Guid runId, HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.GetAsync(h.Actor(), workspaceId, projectId, runId, ct)));
+        p.MapPost("/{projectId:guid}/scout-runs/{runId:guid}/pages/{pageId:guid}/review",
+            (Guid workspaceId, Guid projectId, Guid runId, Guid pageId, ChiefScoutPageReviewRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.ReviewPageAsync(h.Actor(), workspaceId, projectId, runId, pageId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/scout-runs/{runId:guid}/cancel",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefScoutVersionRequest r,
+                HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.CancelAsync(h.Actor(), workspaceId, projectId, runId, r, ct)));
+        p.MapPost("/{projectId:guid}/scout-runs/{runId:guid}/retry",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefScoutVersionRequest r,
+                HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+                Reply(s.RetryAsync(h.Actor(), workspaceId, projectId, runId, r, ct)));
+        p.MapDelete("/{projectId:guid}/scout-runs/{runId:guid}", async
+            (Guid workspaceId, Guid projectId, Guid runId, int expectedVersion,
+                HttpContext h, ChiefScoutService s, CancellationToken ct) =>
+            {
+                await s.DeleteAsync(h.Actor(), workspaceId, projectId, runId, expectedVersion, ct);
+                return TypedResults.NoContent();
+            });
         p.MapGet("/{projectId:guid}/research-runs",
             (Guid workspaceId, Guid projectId, HttpContext h, ChiefResearchService s, CancellationToken ct) =>
                 Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
