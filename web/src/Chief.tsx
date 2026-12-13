@@ -22,6 +22,7 @@ import { ChiefProjectPassages } from './ChiefProjectPassages'
 import { ChiefProjectWebsites } from './ChiefProjectWebsites'
 import { ChiefWebsiteWatches } from './ChiefWebsiteWatches'
 import { ChiefResearch } from './ChiefResearch'
+import { ChiefDiscovery } from './ChiefDiscovery'
 import { ChiefDelegation } from './ChiefDelegation'
 
 const newKey = () => crypto.randomUUID()
@@ -2130,6 +2131,9 @@ function ProjectCard({
 }) {
   const [result, setResult] = useState('')
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({})
+  const [websiteOpenRequest, setWebsiteOpenRequest] = useState(0)
+  const [discoveryUrl, setDiscoveryUrl] = useState('')
+  const [researchOpenRequest, setResearchOpenRequest] = useState(0)
   const task = useTask()
   const claimKeys = useRef(new Map<string, string>())
   if (project.status === 'sourceRevoked')
@@ -2162,9 +2166,26 @@ function ProjectCard({
       </p>
       <p className="subtle">Workspace · {workspaceName}</p>
       <ChiefProjectPassages workspaceId={project.workspaceId} projectId={project.id} />
-      <ChiefProjectWebsites workspaceId={project.workspaceId} projectId={project.id} />
+      <ChiefDiscovery
+        project={project}
+        onChooseWebsite={(url) => {
+          setDiscoveryUrl(url)
+          setWebsiteOpenRequest((n) => n + 1)
+        }}
+      />
+      <ChiefProjectWebsites
+        workspaceId={project.workspaceId}
+        projectId={project.id}
+        requestOpenToken={websiteOpenRequest}
+        suggestedUrl={discoveryUrl}
+        onAccepted={() => setResearchOpenRequest((n) => n + 1)}
+      />
       <ChiefWebsiteWatches project={project} />
-      <ChiefResearch project={project} />
+      <ChiefResearch
+        project={project}
+        onAddWebsite={() => setWebsiteOpenRequest((n) => n + 1)}
+        requestOpenToken={researchOpenRequest}
+      />
       {project.decision && (
         <DecisionAction decision={project.decision} project={project} onUpdated={onUpdated} />
       )}

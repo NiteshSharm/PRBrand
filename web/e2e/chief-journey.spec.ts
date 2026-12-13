@@ -81,7 +81,27 @@ test('real API and SQL: a clear fundraising goal reaches review without an uploa
     .locator('.chief-mission-projects article .button')
     .first()
     .click()
-  await expect(page.getByRole('region', { name: 'Selected project detail' })).toBeVisible()
+  const project = page.getByRole('region', { name: 'Selected project detail' })
+  await expect(project).toBeVisible()
+  await project.getByText('Find public sources').click()
+  await expect(project.getByRole('button', { name: 'Find sources' })).toBeDisabled()
+  await project.getByLabel('Send this query for public web search').check()
+  await project.getByRole('button', { name: 'Find sources' }).click()
+  await expect(project.getByText('Synthetic project website for review')).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(project.getByText(/Unverified search result/)).toBeVisible()
+  await project.getByRole('button', { name: 'Review website' }).click()
+  await expect(project.getByLabel('Website URL')).toHaveValue(
+    'https://fixtures.example.test/founder-site',
+  )
+  await project.getByText('Research from reviewed websites').click()
+  await expect(project.getByText('Review one source to begin')).toBeVisible()
+  await project.getByLabel('Fetch this website for this project').check()
+  await project.getByRole('button', { name: 'Fetch for review' }).click()
+  await expect(project.getByText(/This synthetic website describes a venture/)).toBeVisible()
+  await project.getByRole('button', { name: 'Accept as internal context' }).click()
+  await expect(project.locator('.chief-research-sources input[type="checkbox"]')).toHaveCount(1)
 })
 
 test('real API and SQL: exact private planning context requires acknowledgement for two project destinations', async ({

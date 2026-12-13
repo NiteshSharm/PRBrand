@@ -28,6 +28,7 @@ builder.Services.AddDbContext<EditorialDbContext>(o => o.UseSqlServer(
     sql => sql.CommandTimeout(15)).EnableSensitiveDataLogging(false).EnableDetailedErrors(false));
 builder.Services.AddScoped<WorkspaceGate>();
 builder.Services.AddScoped<ChiefResearchService>();
+builder.Services.AddScoped<ChiefDiscoveryService>();
 builder.Services.AddScoped<ChiefWatchService>();
 builder.Services.AddScoped<EditorialService>();
 builder.Services.AddSingleton<IDraftGenerator, DeterministicDraftGenerator>();
@@ -128,6 +129,8 @@ try
             }
             if (!found) found = await processor.ProcessOneAsync(ct: stopping);
             if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefResearchService>()
+                .ProcessOneAsync(stopping);
+            if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefDiscoveryService>()
                 .ProcessOneAsync(stopping);
             if (!found) found = await scope.ServiceProvider.GetRequiredService<ChiefWatchService>()
                 .ProcessOneAsync(stopping);

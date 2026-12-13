@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api, type ChiefProjectDto, type ChiefResearchRunDto } from './api'
 import { ChiefResearch } from './ChiefResearch'
 import { ownerSession } from './test/fixtures'
@@ -87,6 +87,29 @@ const run: ChiefResearchRunDto = {
 }
 
 describe('project research', () => {
+  it('names the next source needed at the task and opens website review', async () => {
+    const user = userEvent.setup({ delay: null })
+    const onAddWebsite = vi.fn()
+    mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === `${base}/research-runs` || request.url === `${base}/websites`)
+        return json([])
+      return unexpected(request)
+    })
+    await api.session()
+    render(
+      <ChiefResearch
+        project={{ ...project, goal: 'Find investors for our venture' }}
+        onAddWebsite={onAddWebsite}
+      />,
+    )
+    await user.click(screen.getByText('Research from reviewed websites'))
+    expect(await screen.findByText('Review one source to begin')).toBeVisible()
+    expect(screen.getByText(/official funder mandate/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Add website for review' }))
+    expect(onAddWebsite).toHaveBeenCalledOnce()
+  })
+
   it('does not offer research execution without the separate execution permission', async () => {
     const user = userEvent.setup({ delay: null })
     const requests = mockApi((request) => {

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { useRemote, useTask } from './hooks'
 import { ErrorNotice, Field, Loading, SafeSourceLink, TaskFeedback } from './ui'
@@ -6,12 +6,27 @@ import { ErrorNotice, Field, Loading, SafeSourceLink, TaskFeedback } from './ui'
 export function ChiefProjectWebsites({
   workspaceId,
   projectId,
+  requestOpenToken = 0,
+  suggestedUrl,
+  onAccepted,
 }: {
   workspaceId: string
   projectId: string
+  requestOpenToken?: number
+  suggestedUrl?: string
+  onAccepted?: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const detailsRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (requestOpenToken < 1 || !detailsRef.current) return
+    detailsRef.current.open = true
+    detailsRef.current.querySelector('summary')?.focus()
+  }, [requestOpenToken])
   const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (requestOpenToken > 0 && suggestedUrl) setUrl(suggestedUrl)
+  }, [requestOpenToken, suggestedUrl])
   const [consent, setConsent] = useState(false)
   const fetchKey = useRef<string | null>(null)
   const task = useTask()
@@ -23,14 +38,13 @@ export function ChiefProjectWebsites({
   const { remote, reload } = useRemote(`chief-project-websites-${workspaceId}-${projectId}`, load)
   return (
     <details
+      ref={detailsRef}
       className="chief-project-websites"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>Project website knowledge</summary>
       <p className="field-hint">
-        A URL mentioned in intake is only a reference. Fetch it for this project, review the
-        extracted text, then accept it as internal project context. Website claims still need
-        verification.
+        Fetch a website, inspect its text, then decide whether this project may use it.
       </p>
       <form
         className="stack"
@@ -55,7 +69,10 @@ export function ChiefProjectWebsites({
           )
         }}
       >
-        <Field label="Website URL" hint="The host must be on the operator-approved source list.">
+        <Field
+          label="Website URL"
+          hint="Choose a public HTTPS page; its text is reviewed before use."
+        >
           {(id) => (
             <input
               id={id}
@@ -135,7 +152,10 @@ export function ChiefProjectWebsites({
                               { expectedVersion: website.version, accept },
                               crypto.randomUUID(),
                             ),
-                          reload,
+                          () => {
+                            reload()
+                            if (accept) onAccepted?.()
+                          },
                         )
                       }
                     >

@@ -28,6 +28,6 @@
   "proxyTrustedNetwork": "100.100.0.0/16",
   "apiMinReplicas": 1,
   "apiMaxReplicas": 2,
-  "workerSchedule": "*/5 * * * *",
+  "workerSchedule": "* * * * *",
   "curatedHosts": ["www.haritikagroup.com", "tejomay.haritikagroup.com"]
 }

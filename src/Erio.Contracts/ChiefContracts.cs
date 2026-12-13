@@ -38,6 +38,15 @@ public sealed record ChiefResearchRunDto(Guid Id, Guid WorkspaceId, Guid Project
     ChiefResearchFindingDto[] Findings, DateTimeOffset RequestedAt,
     DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt,
     DateTimeOffset? ReviewedAt, string? ErrorCode, ChiefResearchArtifactDto? Artifact);
+public sealed record ChiefDiscoveryRequest(int ExpectedProjectVersion, string Query,
+    int MaxCandidates, bool SearchConsent);
+public sealed record ChiefDiscoveryVersionRequest(int ExpectedVersion);
+public sealed record ChiefDiscoveryCandidateDto(string Url, string Title, DateTimeOffset FoundAt,
+    bool FetchAvailable);
+public sealed record ChiefDiscoveryRunDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
+    string Query, int MaxCandidates, string Status, int Version, int Attempts,
+    ChiefDiscoveryCandidateDto[] Candidates, string? ErrorCode,
+    DateTimeOffset RequestedAt, DateTimeOffset? FinishedAt);
 public sealed record ChiefWebsiteWatchCreateRequest(int ExpectedProjectVersion, Guid WebsiteId,
     int ExpectedWebsiteVersion, int FrequencyMinutes, DateTimeOffset ExpiresAt, bool FetchConsent);
 public sealed record ChiefWebsiteWatchVersionRequest(int ExpectedVersion);

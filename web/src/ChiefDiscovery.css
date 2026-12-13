@@ -1,0 +1,82 @@
+.chief-discovery {
+  margin-block: 1rem;
+}
+.chief-discovery > summary {
+  cursor: pointer;
+}
+.chief-discovery-intro {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.8rem;
+}
+.chief-discovery-intro > span {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--green);
+  color: white;
+  font-size: 1.4rem;
+}
+.chief-discovery-intro p {
+  margin: 0;
+}
+.chief-discovery-form {
+  display: grid;
+  gap: 0.6rem;
+}
+.chief-discovery-query {
+  display: flex;
+  gap: 0.5rem;
+}
+.chief-discovery-query input {
+  flex: 1;
+  min-width: 0;
+}
+.chief-discovery-run {
+  border-top: 1px solid var(--border, #b9c8b7);
+  padding-block: 1rem;
+}
+.chief-discovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.chief-discovery-run-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.chief-discovery-state {
+  color: #4b6258;
+  text-transform: capitalize;
+}
+.chief-discovery-candidates {
+  list-style: none;
+  padding: 0;
+}
+.chief-discovery-candidates li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--border, #b9c8b7);
+}
+.chief-discovery-candidates p {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.chief-discovery-candidates small {
+  color: #4b6258;
+}
+@media (max-width: 650px) {
+  .chief-discovery-query,
+  .chief-discovery-candidates li {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

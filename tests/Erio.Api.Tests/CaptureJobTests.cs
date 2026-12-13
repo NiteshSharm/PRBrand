@@ -811,6 +811,7 @@ public sealed class CaptureTestOptions
     public IInterviewAssistant? Interview { get; set; }
     public IChiefPlanner? ChiefPlanner { get; set; }
     public ICuratedFeedReader? FeedReader { get; set; }
+    public ISelectedWebsiteReader? SelectedWebsiteReader { get; set; }
     public HttpMessageHandler? GoogleHandler { get; set; }
     public CaptureBodyProbe BodyProbe { get; } = new();
     public static string ProjectRoot

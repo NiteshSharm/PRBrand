@@ -132,6 +132,32 @@ internal static class ChiefEndpoints
                 [FromHeader(Name = "Idempotency-Key")] string key,
                 HttpContext h, ChiefResearchService s, CancellationToken ct) =>
                 Reply(s.StartAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapPost("/{projectId:guid}/discovery-runs",
+            (Guid workspaceId, Guid projectId, ChiefDiscoveryRequest r,
+                [FromHeader(Name = "Idempotency-Key")] string key,
+                HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.StartAsync(h.Actor(), workspaceId, projectId, r, Key(key), ct)));
+        p.MapGet("/{projectId:guid}/discovery-runs",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/discovery-runs/{runId:guid}",
+            (Guid workspaceId, Guid projectId, Guid runId, HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.GetAsync(h.Actor(), workspaceId, projectId, runId, ct)));
+        p.MapDelete("/{projectId:guid}/discovery-runs/{runId:guid}", async
+            (Guid workspaceId, Guid projectId, Guid runId, int expectedVersion,
+                HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+            {
+                await s.DeleteAsync(h.Actor(), workspaceId, projectId, runId, expectedVersion, ct);
+                return TypedResults.NoContent();
+            });
+        p.MapPost("/{projectId:guid}/discovery-runs/{runId:guid}/cancel",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefDiscoveryVersionRequest r,
+                HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.CancelAsync(h.Actor(), workspaceId, projectId, runId, r, ct)));
+        p.MapPost("/{projectId:guid}/discovery-runs/{runId:guid}/retry",
+            (Guid workspaceId, Guid projectId, Guid runId, ChiefDiscoveryVersionRequest r,
+                HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.RetryAsync(h.Actor(), workspaceId, projectId, runId, r, ct)));
         p.MapGet("/{projectId:guid}/research-runs",
             (Guid workspaceId, Guid projectId, HttpContext h, ChiefResearchService s, CancellationToken ct) =>
                 Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));

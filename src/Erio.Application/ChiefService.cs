@@ -1153,7 +1153,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             site.Id == source.WebsiteId && site.Status == "accepted" &&
             site.Version == source.WebsiteVersion && site.Url == source.SnapshotUrl &&
             site.Title == source.SnapshotTitle && site.Publisher == source.SnapshotPublisher &&
-            Validation.Hash(site.Summary) == source.SnapshotHash && intelligence.Approved(site.Url)));
+            Validation.Hash(site.Summary) == source.SnapshotHash && intelligence.ApprovedWebsite(site.Url)));
     }
 
     private async Task<ChiefProjectDto> ProjectDtoAsync(Guid workspaceId, Guid id, CancellationToken ct)

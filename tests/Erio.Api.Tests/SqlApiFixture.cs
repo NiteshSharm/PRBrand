@@ -252,6 +252,11 @@ public sealed class SqlApiFactory : WebApplicationFactory<Program>
                 services.RemoveAll<ICuratedFeedReader>();
                 services.AddSingleton(feedReader);
             }
+            if (capture.SelectedWebsiteReader is { } selectedWebsiteReader)
+            {
+                services.RemoveAll<ISelectedWebsiteReader>();
+                services.AddSingleton(selectedWebsiteReader);
+            }
             if (capture.GoogleHandler is { } googleHandler)
                 services.AddHttpClient("chief-google").ConfigurePrimaryHttpMessageHandler(() => googleHandler);
             // Invitation-expiry time travel must not expire authentication.

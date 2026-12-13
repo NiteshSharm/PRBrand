@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ApiError,
   api,
@@ -312,8 +312,22 @@ function ResearchRun({
 }
 
 /** A deliberately started Researcher task using selected project websites. */
-export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
+export function ChiefResearch({
+  project,
+  onAddWebsite,
+  requestOpenToken = 0,
+}: {
+  project: ChiefProjectDto
+  onAddWebsite?: () => void
+  requestOpenToken?: number
+}) {
   const [open, setOpen] = useState(false)
+  const detailsRef = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (requestOpenToken < 1 || !detailsRef.current) return
+    detailsRef.current.open = true
+    detailsRef.current.querySelector('summary')?.focus()
+  }, [requestOpenToken])
   const [expandedRunId, setExpandedRunId] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [question, setQuestion] = useState('')
@@ -340,7 +354,7 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
     loadRuns,
   )
   const { remote: websites, reload: reloadWebsites } = useRemote(
-    `chief-research-websites-${workspaceId}-${projectId}`,
+    `chief-research-websites-${workspaceId}-${projectId}-${requestOpenToken}`,
     loadWebsites,
   )
   const acceptedWebsites =
@@ -357,12 +371,15 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
     !task.busy
 
   return (
-    <details className="chief-research" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details
+      ref={detailsRef}
+      className="chief-research"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>Research from reviewed websites</summary>
       <p className="field-hint">
-        Ask the Researcher a question using only the currently accepted project websites you select,
-        within the chosen time limit. Results and external claims need review. Reviewing a run
-        records your decision; it does not change the plan or authorize public use.
+        Select reviewed websites, ask a question, then review the cited result. Research never
+        publishes or changes the plan.
       </p>
       {project.canManage && project.canExecute && (
         <form
@@ -404,9 +421,27 @@ export function ChiefResearch({ project }: { project: ChiefProjectDto }) {
               <ErrorNotice error={websites.error} retry={reloadWebsites} />
             )}
             {websites.status === 'ready' && acceptedWebsites.length === 0 && (
-              <p className="subtle">
-                Accept a project website first, then return to start research.
-              </p>
+              <div className="chief-research-onramp">
+                <span aria-hidden="true">01</span>
+                <div>
+                  <strong>Review one source to begin</strong>
+                  <p>
+                    {/fundrais|investor|investment|funding|raise (money|capital)|\bcapital\b/i.test(
+                      project.goal,
+                    )
+                      ? 'Start with your company website or an official funder mandate.'
+                      : 'Choose a website that can support this research question.'}
+                  </p>
+                  {onAddWebsite && (
+                    <button type="button" className="button secondary" onClick={onAddWebsite}>
+                      Add website for review
+                    </button>
+                  )}
+                  <button type="button" className="button secondary" onClick={reloadWebsites}>
+                    Refresh reviewed sources
+                  </button>
+                </div>
+              </div>
             )}
             {acceptedWebsites.map((website) => (
               <label className="checkbox-row" key={website.id}>

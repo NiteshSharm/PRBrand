@@ -93,6 +93,9 @@ export type ChiefProjectWebsiteDto = Schema<'ChiefProjectWebsiteDto'>
 export type ChiefProjectWebsiteRequest = Schema<'ChiefProjectWebsiteRequest'>
 export type ChiefProjectWebsiteReviewRequest = Schema<'ChiefProjectWebsiteReviewRequest'>
 export type ChiefResearchRunDto = Schema<'ChiefResearchRunDto'>
+export type ChiefDiscoveryRunDto = Schema<'ChiefDiscoveryRunDto'>
+export type ChiefDiscoveryRequest = Schema<'ChiefDiscoveryRequest'>
+export type ChiefDiscoveryVersionRequest = Schema<'ChiefDiscoveryVersionRequest'>
 export type ChiefResearchFindingDto = Schema<'ChiefResearchFindingDto'>
 export type ChiefResearchRunRequest = Schema<'ChiefResearchRunRequest'>
 export type ChiefResearchReviewRequest = Schema<'ChiefResearchReviewRequest'>
@@ -574,6 +577,57 @@ export class EditorialApi {
     return this.request<ChiefResearchRunDto[]>(
       `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/research-runs`,
       { signal },
+    )
+  }
+  chiefDiscoveryRuns(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<ChiefDiscoveryRunDto[]>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs`,
+      { signal },
+    )
+  }
+  startChiefDiscoveryRun(
+    workspaceId: string,
+    projectId: string,
+    body: ChiefDiscoveryRequest,
+    idempotencyKey: string,
+  ) {
+    return this.request<ChiefDiscoveryRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs`,
+      { method: 'POST', body, idempotencyKey },
+    )
+  }
+  cancelChiefDiscoveryRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefDiscoveryVersionRequest,
+  ) {
+    return this.request<ChiefDiscoveryRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs/${encodeURIComponent(runId)}/cancel`,
+      { method: 'POST', body },
+    )
+  }
+  retryChiefDiscoveryRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    body: ChiefDiscoveryVersionRequest,
+  ) {
+    return this.request<ChiefDiscoveryRunDto>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs/${encodeURIComponent(runId)}/retry`,
+      { method: 'POST', body },
+    )
+  }
+  deleteChiefDiscoveryRun(
+    workspaceId: string,
+    projectId: string,
+    runId: string,
+    expectedVersion: number,
+  ) {
+    return this.request<void>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/discovery-runs/${encodeURIComponent(runId)}?expectedVersion=${encodeURIComponent(expectedVersion)}`,
+      { method: 'DELETE' },
+      true,
     )
   }
   chiefResearchRun(workspaceId: string, projectId: string, runId: string, signal?: AbortSignal) {

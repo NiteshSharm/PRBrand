@@ -36,6 +36,23 @@ public sealed record IntelligenceRuntime(
         catch (ArgumentException) { return false; }
     }
 
+    public bool ApprovedWebsite(string url)
+    {
+        if (Approved(url)) return true;
+        if (!Configured || Mode != "http" || !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
+            uri.Fragment.Length != 0 || url.Length > 2000 || HasCredentials(uri)) return false;
+        try
+        {
+            var host = new IdnMapping().GetAscii(uri.IdnHost.TrimEnd('.')).ToLowerInvariant();
+            return host.Contains('.') && Uri.CheckHostName(host) == UriHostNameType.Dns &&
+                !host.EndsWith(".local", StringComparison.Ordinal) &&
+                !host.EndsWith(".internal", StringComparison.Ordinal) &&
+                !host.EndsWith(".localhost", StringComparison.Ordinal);
+        }
+        catch (ArgumentException) { return false; }
+    }
+
     public void Require()
     {
         if (!Configured) throw new EditorialException(503, "sourcesNotConfigured",

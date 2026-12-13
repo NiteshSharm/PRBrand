@@ -9,7 +9,7 @@ namespace Erio.Application;
 
 public sealed class ChiefWebsiteService(
     EditorialDbContext db, WorkspaceGate gate, IntelligenceRuntime runtime,
-    ICuratedFeedReader reader, TimeProvider clock)
+    ICuratedFeedReader reader, ISelectedWebsiteReader selectedReader, TimeProvider clock)
 {
     public async Task<ChiefProjectWebsiteDto> FetchAsync(EditorialActor actor, Guid workspaceId,
         Guid projectId, ChiefProjectWebsiteRequest request, Guid key, CancellationToken ct)
@@ -28,8 +28,8 @@ public sealed class ChiefWebsiteService(
             if (!request.FetchConsent)
                 throw EditorialException.Invalid("Confirm this project's website fetch before continuing.");
             runtime.Require();
-            if (!runtime.Approved(url))
-                throw EditorialException.Invalid("Enter an HTTPS website on the operator-approved host list, without credentials or a fragment.");
+            if (!runtime.ApprovedWebsite(url))
+                throw EditorialException.Invalid("Enter a public HTTPS website without credentials or a fragment.");
             var prior = await db.ChiefProjectWebsites.SingleOrDefaultAsync(x =>
                 x.CreatedByAccountId == actor.AccountId && x.IdempotencyKey == key, ct);
             if (prior is not null)
@@ -60,7 +60,9 @@ public sealed class ChiefWebsiteService(
         string? failure = null;
         try
         {
-            result = await reader.ReadAsync(uri, uri.Host, ct);
+            result = runtime.Approved(url)
+                ? await reader.ReadAsync(uri, uri.Host, ct)
+                : await selectedReader.ReadAsync(uri, ct);
             if (result?.Articles is not { Count: 1 } || result.Warnings is null ||
                 result.Articles[0] is not { } article ||
                 string.IsNullOrWhiteSpace(article.Title) || article.Title.Length > 300 ||
@@ -70,7 +72,10 @@ public sealed class ChiefWebsiteService(
                 article.CanonicalUrl.Length > 2000 ||
                 JsonSerializer.Serialize(result.Warnings).Length > 1000 ||
                 !result.Warnings.Contains("websitePageRequiresReview", StringComparer.Ordinal) ||
-                !runtime.Approved(article.CanonicalUrl))
+                !runtime.ApprovedWebsite(article.CanonicalUrl) ||
+                (!runtime.Approved(url) &&
+                    (!Uri.TryCreate(article.CanonicalUrl, UriKind.Absolute, out var canonical) ||
+                     !string.Equals(canonical.IdnHost, uri.IdnHost, StringComparison.OrdinalIgnoreCase))))
                 failure = "websitePageRequired";
         }
         catch (ProviderFailureException ex) { failure = ex.Code; }
@@ -194,8 +199,8 @@ public sealed class ChiefWebsiteService(
             if (request.Accept)
             {
                 runtime.Require();
-                if (!runtime.Approved(website.Url))
-                    throw EditorialException.Conflict("websiteNotApproved", "The website host is no longer approved; fetch a current source.");
+                if (!runtime.ApprovedWebsite(website.Url))
+                    throw EditorialException.Conflict("websiteNotApproved", "The website URL is no longer eligible; fetch a current source.");
             }
             website.Status = request.Accept ? "accepted" : "dismissed";
             website.ReviewKey = key;

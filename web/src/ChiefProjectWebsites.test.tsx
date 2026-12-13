@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { api } from './api'
 import { ChiefProjectWebsites } from './ChiefProjectWebsites'
 import { ownerSession } from './test/fixtures'
@@ -11,8 +11,47 @@ const projectId = '90000000-0000-0000-0000-000000000004'
 const base = `/api/workspaces/${workspaceId}/projects/${projectId}/websites`
 
 describe('project website knowledge', () => {
+  it('opens the review control when Researcher requests a source', async () => {
+    mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === base && request.method === 'GET') return json([])
+      return unexpected(request)
+    })
+    await api.session()
+    const view = render(
+      <ChiefProjectWebsites workspaceId={workspaceId} projectId={projectId} requestOpenToken={0} />,
+    )
+    expect(screen.getByLabelText('Website URL')).not.toBeVisible()
+    view.rerender(
+      <ChiefProjectWebsites workspaceId={workspaceId} projectId={projectId} requestOpenToken={1} />,
+    )
+    expect(await screen.findByLabelText('Website URL')).toBeVisible()
+  })
+
+  it('prefills a chosen discovery URL without fetching it', async () => {
+    const requests = mockApi((request) => {
+      if (request.url === '/api/session') return json(ownerSession)
+      if (request.url === base && request.method === 'GET') return json([])
+      return unexpected(request)
+    })
+    await api.session()
+    render(
+      <ChiefProjectWebsites
+        workspaceId={workspaceId}
+        projectId={projectId}
+        requestOpenToken={1}
+        suggestedUrl="https://fixtures.example.test/founder-site"
+      />,
+    )
+    expect(await screen.findByLabelText('Website URL')).toHaveValue(
+      'https://fixtures.example.test/founder-site',
+    )
+    expect(requests.filter((item) => item.method === 'POST')).toHaveLength(0)
+  })
+
   it('fetches only after consent and accepts reviewed text as internal context', async () => {
     const user = userEvent.setup({ delay: null })
+    const onAccepted = vi.fn()
     let status = 'pendingReview'
     let created = false
     const requests = mockApi((request) => {
@@ -51,7 +90,13 @@ describe('project website knowledge', () => {
       }
     }
     await api.session()
-    render(<ChiefProjectWebsites workspaceId={workspaceId} projectId={projectId} />)
+    render(
+      <ChiefProjectWebsites
+        workspaceId={workspaceId}
+        projectId={projectId}
+        onAccepted={onAccepted}
+      />,
+    )
     await user.click(screen.getByText('Project website knowledge'))
     const fetchButton = screen.getByRole('button', { name: 'Fetch for review' })
     expect(fetchButton).toBeDisabled()
@@ -65,6 +110,7 @@ describe('project website knowledge', () => {
     expect(fetch?.body).toMatchObject({ url: website().url, fetchConsent: true })
     await user.click(screen.getByRole('button', { name: 'Accept as internal context' }))
     await waitFor(() => expect(screen.getByText(/accepted/)).toBeVisible())
+    expect(onAccepted).toHaveBeenCalledOnce()
     const review = requests.find((item) => item.url.endsWith('/review'))
     expect(review?.body).toMatchObject({ expectedVersion: 2, accept: true })
     await user.click(screen.getByRole('button', { name: 'Remove project website' }))

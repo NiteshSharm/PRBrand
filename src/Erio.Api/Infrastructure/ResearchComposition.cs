@@ -10,6 +10,24 @@ public static class ResearchComposition
 {
     public static IServiceCollection AddProjectResearcher(this IServiceCollection services)
     {
+        services.AddSingleton<IPublicDiscovery>(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var local = CaptureComposition.IsLocal(sp.GetRequiredService<IHostEnvironment>()) &&
+                !string.Equals(config["ErioHosted"], "true", StringComparison.OrdinalIgnoreCase);
+            var mode = (config["Discovery:Provider"] ?? (local ? "deterministic" : "azurefoundry")).ToLowerInvariant();
+            if (mode == "deterministic" && local) return new DeterministicPublicDiscovery();
+            if (mode != "azurefoundry" ||
+                !Uri.TryCreate(config["Capture:Foundry:Endpoint"], UriKind.Absolute, out var endpoint) ||
+                string.IsNullOrWhiteSpace(config["Capture:Foundry:Deployment"]))
+                return new UnavailableDiscovery();
+            try
+            {
+                return new AzureFoundryPublicDiscovery(endpoint, config["Capture:Foundry:Deployment"]!,
+                    ProviderCredentials.Create(local, config["Capture:ManagedIdentityClientId"]));
+            }
+            catch (ProviderFailureException) { return new UnavailableDiscovery(); }
+        });
         services.AddSingleton<IProjectResearcher>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
@@ -35,5 +53,12 @@ public static class ResearchComposition
     {
         public Task<ProjectResearchResult> ResearchAsync(ProjectResearchInput input, CancellationToken cancellationToken) =>
             throw new ProviderFailureException("researchNotConfigured");
+    }
+
+    private sealed class UnavailableDiscovery : IPublicDiscovery
+    {
+        public Task<PublicDiscoveryCandidate[]> SearchAsync(string query, int maximum,
+            CancellationToken cancellationToken) =>
+            throw new ProviderFailureException("discoveryNotConfigured");
     }
 }

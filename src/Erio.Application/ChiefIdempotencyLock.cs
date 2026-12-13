@@ -10,6 +10,9 @@ internal static class ChiefIdempotencyLock
     public static Task AcquireResearchAsync(EditorialDbContext db, Guid ownerId, Guid key,
         CancellationToken ct) => AcquireAsync(db, "ChiefResearchRun", ownerId, key, ct);
 
+    public static Task AcquireDiscoveryAsync(EditorialDbContext db, Guid ownerId, Guid key,
+        CancellationToken ct) => AcquireAsync(db, "ChiefDiscoveryRun", ownerId, key, ct);
+
     public static Task AcquireWatchAsync(EditorialDbContext db, Guid ownerId, Guid key,
         CancellationToken ct) => AcquireAsync(db, "ChiefWebsiteWatch", ownerId, key, ct);
 

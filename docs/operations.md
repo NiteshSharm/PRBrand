@@ -112,6 +112,20 @@ and Foundry calls. Health endpoints alone are not this acceptance. Report
 local, hosted dev, and live-provider results separately. Production is not
 in the current deployment scope.
 
+For public source discovery, the hosted Worker uses the existing Foundry
+endpoint, deployment, and managed identity; no new GitHub variable is required.
+The dev Worker schedule is one minute. Check that the selected deployment
+supports the [Foundry Responses web-search tool](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/web-search)
+and that the Worker identity can call it. Start one project search with explicit
+consent, wait for URL candidates, choose one public HTTPS page, review its
+extracted text, then start Researcher using that accepted website. Search
+titles and URLs are unverified pointers. A selected page is fetched through
+the per-host DNS, redirect, size, and time guard; the source is not evidence
+until the person accepts its extracted text. A `discoveryWebSearchUnavailable` or
+`discoverySearchNotPerformed` run needs model/tool capability checks;
+`discoveryAuthenticationFailed` points to the Worker identity, and
+`discoveryProviderFailed` needs the provider response and Worker logs checked.
+
 ## Recovery and deletion
 
 - A `503 chiefPlannerFailed` means the conversation was saved but planning
@@ -142,6 +156,11 @@ in the current deployment scope.
   and findings. Current project manage permission and exact version are
   required; a content-free audit remains. Neither action deletes the
   accepted website or SQL backups.
+- A project manager can delete a public discovery run and its saved query and
+  URL candidates at the exact current version. A content-free key tombstone
+  prevents the same request from recreating it; the search still counts toward
+  the hourly request limit. This removes local SQL content, not provider copies
+  or SQL backups. Provider retention and erasure remain unverified.
 - Define environment retention for recordings, transcripts, private sources,
   derived artifacts, jobs, connector tokens, logs, Blob versions, provider
   copies, and backups before claiming erasure. Revoke access and invalidate

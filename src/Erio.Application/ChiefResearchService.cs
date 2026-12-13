@@ -83,7 +83,7 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
                 .ToArrayAsync(ct);
             if (websites.Length != sourceIds.Length || request.Sources.Any(source =>
                 !websites.Any(site => site.Id == source.Id && site.Version == source.Version &&
-                    site.Status == "accepted" && runtime.Approved(site.Url))))
+                    site.Status == "accepted" && runtime.ApprovedWebsite(site.Url))))
                 throw EditorialException.Conflict("researchSourceChanged", "Choose current accepted project websites.");
             var run = new ChiefResearchRun
             {
@@ -456,7 +456,7 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
             x.ProjectId == run.ProjectId && ids.Contains(x.Id)).ToArrayAsync(ct);
         return sources.All(s => sites.Any(w => w.Id == s.WebsiteId && w.Status == "accepted" &&
             w.Version == s.WebsiteVersion && w.Url == s.SnapshotUrl && w.Title == s.SnapshotTitle &&
-            w.Publisher == s.SnapshotPublisher && Validation.Hash(w.Summary) == s.SnapshotHash && runtime.Approved(w.Url)));
+            w.Publisher == s.SnapshotPublisher && Validation.Hash(w.Summary) == s.SnapshotHash && runtime.ApprovedWebsite(w.Url)));
     }
 
     private void Fail(ChiefResearchRun run, string code, bool retryable)
@@ -489,6 +489,7 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
     internal static async Task InvalidateAccountRunsAsync(EditorialDbContext db, Guid workspaceId,
         Guid accountId, Guid? projectId, CancellationToken ct)
     {
+        await ChiefDiscoveryService.InvalidateAccountRunsAsync(db, workspaceId, accountId, projectId, ct);
         var runs = await db.ChiefResearchRuns.Where(x => x.WorkspaceId == workspaceId &&
             x.RequestedByAccountId == accountId && (projectId == null || x.ProjectId == projectId) &&
             x.Status != "invalidated").ToArrayAsync(ct);
@@ -545,7 +546,7 @@ public sealed class ChiefResearchService(EditorialDbContext db, WorkspaceGate ga
             websites.TryGetValue(source.WebsiteId, out var website);
             var current = run.Status != "invalidated" && website is not null &&
                 website.Status == "accepted" && website.Version == source.WebsiteVersion &&
-                runtime.Approved(website.Url) && (source.SnapshotHash is null ||
+                runtime.ApprovedWebsite(website.Url) && (source.SnapshotHash is null ||
                     (source.SnapshotSummary is not null && source.SnapshotHash == Validation.Hash(source.SnapshotSummary) &&
                      source.SnapshotHash == Validation.Hash(website.Summary) &&
                      source.SnapshotUrl == website.Url && source.SnapshotTitle == website.Title &&

@@ -12,7 +12,7 @@ status, unresolved requirements, and the next checks.
   first actions. The goal and follow-up forms show the speech option directly;
   a clear synthetic goal can reach plan review without a second turn or source.
 - Workspaces, project grants, human delegation, decisions, selected sources,
-  website review, bounded project Researcher runs, and recurring website
+  website review, bounded public website discovery, bounded project Researcher runs, and recurring website
   watches have local implementations.
 - Chief resumes the newest account-owned conversation, exposes New goal, and
   shows a compact mission overview for a committed plan. Today has compact
@@ -48,12 +48,20 @@ status, unresolved requirements, and the next checks.
    switcher. The committed view uses freshly authorized Today projects and
    has an access-recovery state. Verify sign-out, reload, multiple ventures,
    stale selection, and wrong-account access in the browser and hosted dev.
-3. **One useful fundraising run:** Chief names the next needed reference at
+3. **One useful fundraising run — local discovery and review path implemented:** Chief names the next needed reference at
    the task, if any. The founder approves a bounded Researcher task using
    public search and explicitly selected sources, sees durable progress, and
    reviews a cited artifact or honest partial/failed result. The current
-   accepted-website summary scan is not investor discovery. Test unsupported
-   claims, source revocation, cancellation, retry, and late results.
+   Researcher now points to website review when no accepted source exists and
+   returns to the task after the founder accepts a source;
+   its accepted-website summary scan is not investor discovery. Public discovery
+   now saves bounded, unverified URL candidates in SQL; the founder selects a
+   public HTTPS page for guarded DNS/redirect-checked fetch, reviews its text,
+   then selects it for Researcher. Local direct API tests cover access,
+   idempotency, cancellation, revocation, retry and late output; a synthetic browser journey covers
+   discovery through review. Verify live Foundry web-search support, actual
+   investor-source quality, hosted dev timing and results, retry, and source
+   revocation before calling the fundraising run complete.
 4. **Truthful mission dashboard — partly implemented:** the current compact
    mission view and Today show latest selected-source Researcher status and a
    bounded preview, label human assignments as human, and link each mission
@@ -95,7 +103,7 @@ read or do, what the person selected, and the current task result.
 
 | Candidate | Next task | Current boundary |
 | --- | --- | --- |
-| Public web and official funder sites | Build reviewed discovery for investor mandates and contact routes. | Current Researcher only reads already accepted websites. |
+| Public web and official funder sites | Verify hosted discovery, investor mandates and contact routes; then produce a reviewed shortlist. | Discovery returns unverified URL candidates; Researcher reads only accepted website text. Live search is unverified. |
 | Google files, mail, calendar | Finish optional live OAuth acceptance and task-scoped selection. | Configuration and live account flow remain unverified. |
 | User-controlled browser session | Pilot a paired PC session that the person can view and control from mobile, including manual scrolling; show connection and pause state. Let the person explicitly select any material for review. | No remote session or paired device exists yet. Do not silently capture or import viewed content. |
 | Permitted agent browser tasks | Pilot one bounded read-only task on a paired user computer; record selected site, operation, and source snapshot. | No browser executor exists yet; supported access and login challenges are destination-specific. |
@@ -146,10 +154,11 @@ read or do, what the person selected, and the current task result.
   dev acceptance. The API must report a failed plan honestly and preserve the
   founder's words without requiring re-entry.
 - The Researcher can use selected accepted website summaries in local
-  deterministic runs. Public source discovery, investor evidence review, and
-  a complete live Foundry and hosted research run remain open. Provider search
-  capability must be checked before promising it. Cancellation fences late
-  output but does not interrupt an in-flight provider request.
+  deterministic runs. Public discovery and its website-review handoff pass a
+  local synthetic browser journey; investor evidence review and a complete live
+  Foundry and hosted research run remain open. The configured model's web-search
+  capability must be checked in dev. Cancellation fences late output but does
+  not interrupt an in-flight provider request.
 - Voice currently yields editable transcription, not a real-time call. Google
   read-only connections need operator OAuth setup and live account acceptance;
   both remain optional to goal intake.
