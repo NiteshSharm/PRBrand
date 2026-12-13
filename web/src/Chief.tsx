@@ -30,6 +30,7 @@ const newKey = () => crypto.randomUUID()
 
 type TodayResearch = ChiefTodayDto['researchRuns'][number]
 type TodayScout = ChiefTodayDto['scoutRuns'][number]
+type TodayDiscovery = ChiefTodayDto['discoveryRuns'][number]
 type TodayGroup = 'Needs you' | 'Working' | 'Ready'
 
 type ProjectActivity = {
@@ -90,6 +91,7 @@ function projectActivity(
   run: TodayResearch | undefined,
   accountId?: string,
   scout?: TodayScout,
+  discovery?: TodayDiscovery,
 ): ProjectActivity {
   if (project.status === 'sourceRevoked')
     return {
@@ -99,7 +101,35 @@ function projectActivity(
       next: 'Review changed access before continuing.',
       priority: 0,
     }
-  if (project.decision?.status === 'open')
+  if (discovery?.status === 'queued' || discovery?.status === 'running')
+    return {
+      group: 'Working',
+      label: 'View Researcher',
+      status: discovery.status === 'queued' ? 'Research queued' : 'Researching options',
+      next: 'Researcher is looking for options and their sources.',
+      priority: 2,
+    }
+  if (
+    discovery?.status === 'completed' &&
+    discovery.optionsFound > 0 &&
+    (!scout || scout.status === 'cancelled')
+  )
+    return {
+      group: 'Needs you',
+      label: 'Review research options',
+      status: `${discovery.optionsFound} research option${discovery.optionsFound === 1 ? '' : 's'} found`,
+      next: 'Choose an option to investigate.',
+      priority: 1,
+    }
+  if (discovery?.status === 'failed' || discovery?.status === 'invalidated')
+    return {
+      group: 'Needs you',
+      label: 'Check Researcher',
+      status: 'Research needs attention',
+      next: 'Open the project to see what happened.',
+      priority: 1,
+    }
+  if (project.decision?.status === 'open' && !discovery)
     return {
       group: 'Needs you',
       label: 'Make decision',
@@ -319,23 +349,20 @@ function ChiefReferenceGuide({ goal }: { goal: string }) {
     /fundrais|investor|investment|funding|raise (money|capital)|\bcapital\b/i.test(goal)
   return (
     <aside className="chief-reference-guide" aria-label="Helpful references">
-      <strong>Start now. References are optional.</strong>
-      <p>Chief will ask for a missing fact only if it blocks a useful first plan.</p>
+      <strong>Add what you already have</strong>
       <ul>
         {fundraising ? (
           <>
-            <li>Company or project website</li>
             <li>Pitch deck or project brief</li>
-            <li>Target raise and use of funds — you can simply tell Chief</li>
+            <li>Detailed project report (DPR) or feasibility study</li>
           </>
         ) : (
           <>
-            <li>A relevant website or short brief</li>
-            <li>Any deadline or decision you already know — you can simply tell Chief</li>
+            <li>A project brief, research paper, or thesis</li>
           </>
         )}
       </ul>
-      <small>A pasted URL stays a reference until you choose to fetch and review it.</small>
+      <small>Optional. You can add files and context after saving your goal.</small>
     </aside>
   )
 }
@@ -462,15 +489,28 @@ function MissionOverview({
           (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
         )
       : undefined
+  const discoveryFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.discoveryRuns?.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
+  const activityFor = (project: ChiefProjectDto) =>
+    projectActivity(project, runFor(project), undefined, scoutFor(project), discoveryFor(project))
+  const searching = projects.some((project) => {
+    const status = discoveryFor(project)?.status
+    return status === 'queued' || status === 'running'
+  })
+  useEffect(() => {
+    if (!searching) return
+    const timer = window.setTimeout(reload, 5000)
+    return () => window.clearTimeout(timer)
+  }, [searching, remote, reload])
   const rankedProjects = [...projects].sort(
-    (left, right) =>
-      projectActivity(left, runFor(left), undefined, scoutFor(left)).priority -
-      projectActivity(right, runFor(right), undefined, scoutFor(right)).priority,
+    (left, right) => activityFor(left).priority - activityFor(right).priority,
   )
   const nextProject = rankedProjects[0]
-  const nextAction = nextProject
-    ? projectActivity(nextProject, runFor(nextProject), undefined, scoutFor(nextProject))
-    : null
+  const nextAction = nextProject ? activityFor(nextProject) : null
   const resultReady = projects.some((project) => {
     const run = runFor(project)
     const scout = scoutFor(project)
@@ -483,7 +523,10 @@ function MissionOverview({
   const workStarted = projects.some((project) => {
     const run = runFor(project)
     const scout = scoutFor(project)
-    return Boolean(run || scout) || project.assignments.some((item) => item.status !== 'planned')
+    return (
+      Boolean(run || scout || discoveryFor(project)) ||
+      project.assignments.some((item) => item.status !== 'planned')
+    )
   })
   const workProducedResult = projects.some((project) => {
     const run = runFor(project)
@@ -492,6 +535,7 @@ function MissionOverview({
       run?.status === 'completed' ||
       run?.status === 'partial' ||
       Boolean(scout && scout.pagesToReview + scout.pagesAccepted > 0) ||
+      Boolean(discoveryFor(project)?.optionsFound) ||
       project.assignments.some((item) => item.status === 'submitted' || item.status === 'completed')
     )
   })
@@ -501,7 +545,8 @@ function MissionOverview({
     return (
       ((run?.status === 'completed' || run?.status === 'partial') &&
         run.reviewStatus === 'pending') ||
-      Boolean(scout && scout.pagesToReview > 0)
+      Boolean(scout && scout.pagesToReview > 0) ||
+      Boolean(discoveryFor(project)?.optionsFound && (!scout || scout.status === 'cancelled'))
     )
   })
   const workBlocked = nextAction?.group === 'Needs you' && !workProducedResult
@@ -590,12 +635,10 @@ function MissionOverview({
               {rankedProjects.slice(1, 4).map((project) => (
                 <article key={`${project.workspaceId}:${project.id}`}>
                   <span className="chief-mission-project-status">
-                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).status}
+                    {activityFor(project).status}
                   </span>
                   <h3>{project.title}</h3>
-                  <p>
-                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).next}
-                  </p>
+                  <p>{activityFor(project).next}</p>
                   <ResearchSnapshot run={runFor(project)} />
                   <ScoutSnapshot run={scoutFor(project)} />
                   <button
@@ -603,7 +646,7 @@ function MissionOverview({
                     className="button secondary"
                     onClick={() => onOpenProject(project.workspaceId, project.id)}
                   >
-                    {projectActivity(project, runFor(project), undefined, scoutFor(project)).label}
+                    {activityFor(project).label}
                   </button>
                 </article>
               ))}
@@ -866,6 +909,7 @@ export function ChiefPage({
   const [initialText, setInitialText] = useState('')
   const [consent, setConsent] = useState(false)
   const [startKey, setStartKey] = useState(newKey)
+  const [referenceStartKey, setReferenceStartKey] = useState(newKey)
   const [turnText, setTurnText] = useState('')
   const [turnKey, setTurnKey] = useState(newKey)
   const [draft, setDraft] = useState<ChiefProposalDto | null>(null)
@@ -883,6 +927,8 @@ export function ChiefPage({
   const [contextError, setContextError] = useState<unknown>(null)
   const [availabilityRevision, setAvailabilityRevision] = useState(0)
   const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({})
+  const [excluded, setExcluded] = useState<Record<string, boolean>>({})
+  const [approvedQueries, setApprovedQueries] = useState<Record<string, string>>({})
   const startTask = useTask()
   const turnTask = useTask()
   const planTask = useTask()
@@ -905,6 +951,8 @@ export function ChiefPage({
     setGoogleCallbackNotice('')
     setContextError(null)
     setAcknowledged({})
+    setExcluded({})
+    setApprovedQueries({})
     setConversation(null)
     setSelectedId(id)
     try {
@@ -991,11 +1039,13 @@ export function ChiefPage({
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!initialText.trim()) return
+    const addReference =
+      (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'reference'
     await startTask.run(
       () =>
         api.startChiefConversation(
-          { text: initialText.trim(), aiProcessingConsent: consent },
-          startKey,
+          { text: initialText.trim(), aiProcessingConsent: !addReference && consent },
+          addReference ? referenceStartKey : startKey,
         ),
       (current) => {
         openSequence.current += 1
@@ -1003,10 +1053,13 @@ export function ChiefPage({
         setInitialText('')
         setConsent(false)
         setStartKey(newKey())
+        setReferenceStartKey(newKey())
         setSelectedId(current.id)
         setConversation(current)
         setDraft(activeProposal(current))
-        setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
+        setActiveStage(
+          addReference ? 'context' : current.status === 'proposed' ? 'review' : 'conversation',
+        )
         reload()
       },
     )
@@ -1069,18 +1122,20 @@ export function ChiefPage({
   async function commit() {
     if (!conversation || !draft || !conversation.proposal || conversation.status !== 'proposed')
       return
+    if (proposalDirty || selectedCandidates.length === 0) return
     const requiredPassages = conversation.proposal.inputManifest?.passageIds ?? []
     const requiredAvailability = conversation.proposal.inputManifest?.availabilitySelectionIds ?? []
     if (
       (requiredPassages.length > 0 || requiredAvailability.length > 0) &&
-      (!manifestContextReady || draft.candidates.some((candidate) => !acknowledged[candidate.id]))
+      (!manifestContextReady || selectedCandidates.some((candidate) => !acknowledged[candidate.id]))
     )
       return
-    const projects = draft.candidates.map((candidate) => ({
+    const projects = selectedCandidates.map((candidate) => ({
       candidateId: candidate.id,
-      workspaceId: mapping[candidate.id] ?? '',
+      workspaceId: workspaceFor(candidate),
       acknowledgedPlanningPassageIds: acknowledged[candidate.id] ? requiredPassages : [],
       acknowledgedAvailabilitySelectionIds: acknowledged[candidate.id] ? requiredAvailability : [],
+      ...(isSearchApproved(candidate) ? { publicSearchQuery: candidate.publicSearchQuery } : {}),
     }))
     if (projects.some((project) => !project.workspaceId)) return
     await commitTask.run(
@@ -1091,6 +1146,7 @@ export function ChiefPage({
             expectedVersion: conversation.version,
             proposalRevision: conversation.proposal!.revision,
             projects,
+            ...(projects.length < draft.candidates.length ? { allowPartialSelection: true } : {}),
           },
           commitKey,
         ),
@@ -1132,6 +1188,14 @@ export function ChiefPage({
       ? planningAvailability.data.find((item) => item.id === id)
       : undefined
   const adminWorkspaces = workspaces.filter((item) => item.roles.includes('admin'))
+  const selectedCandidates = draft?.candidates.filter((candidate) => !excluded[candidate.id]) ?? []
+  const workspaceFor = (candidate: ChiefCandidateDto) =>
+    mapping[candidate.id] ?? (adminWorkspaces.length === 1 ? adminWorkspaces[0]!.id : '')
+  const isSearchApproved = (candidate: ChiefCandidateDto) =>
+    Boolean(
+      candidate.publicSearchQuery &&
+      approvedQueries[candidate.id] === `${conversation?.version}:${candidate.publicSearchQuery}`,
+    )
   const interruptedPlanning = Boolean(
     conversation?.status === 'planning' &&
     Date.now() - Date.parse(conversation.updatedAt) >= 2 * 60 * 1000,
@@ -1209,6 +1273,7 @@ export function ChiefPage({
                   onChange={(event) => {
                     setInitialText(event.target.value)
                     setStartKey(newKey())
+                    setReferenceStartKey(newKey())
                   }}
                   required
                   maxLength={4000}
@@ -1236,6 +1301,7 @@ export function ChiefPage({
                 onTranscript={(text) => {
                   setInitialText((current) => (current ? `${current}\n${text}` : text))
                   setStartKey(newKey())
+                  setReferenceStartKey(newKey())
                 }}
               />
             </div>
@@ -1246,6 +1312,14 @@ export function ChiefPage({
               </button>
             )}
             <ChiefReferenceGuide goal={initialText} />
+            <button
+              type="submit"
+              value="reference"
+              className="button secondary"
+              disabled={startTask.busy || !initialText.trim()}
+            >
+              Save goal and add a reference
+            </button>
           </form>
         </>
       )}
@@ -1367,11 +1441,20 @@ export function ChiefPage({
               <button
                 type="button"
                 className="button primary"
-                onClick={() =>
-                  conversation.status === 'committed'
-                    ? onProjectsCreated()
-                    : setActiveStage(planReady ? 'review' : 'conversation')
-                }
+                disabled={planTask.busy}
+                onClick={() => {
+                  if (conversation.status === 'committed') onProjectsCreated()
+                  else if (conversation.status === 'plannerFailed') {
+                    void planTask.run(
+                      () => api.retryChiefPlan(conversation.id, { aiProcessingConsent: true }),
+                      (current) => {
+                        setConversation(current)
+                        setDraft(activeProposal(current))
+                        setActiveStage(current.status === 'proposed' ? 'review' : 'conversation')
+                      },
+                    )
+                  } else setActiveStage(planReady ? 'review' : 'conversation')
+                }}
               >
                 {conversation.status === 'committed'
                   ? 'Open Today'
@@ -1379,8 +1462,11 @@ export function ChiefPage({
                     ? 'Review proposed plan'
                     : conversation.status === 'question'
                       ? 'Answer Chief’s question'
-                      : 'Continue with Chief'}
+                      : conversation.status === 'plannerFailed'
+                        ? 'Update plan with Chief'
+                        : 'Continue with Chief'}
               </button>
+              <TaskFeedback {...planTask} />
             </div>
             <ChiefReferenceGuide goal={conversation.turns[0]?.text ?? ''} />
             <details className="chief-context-group">
@@ -1570,7 +1656,7 @@ export function ChiefPage({
                 )}
                 <Field
                   label="Add an answer or correction"
-                  hint="A website URL in your answer is a reference; it is not opened automatically."
+                  hint="You can speak your answer or add a document below."
                 >
                   {(id) => (
                     <textarea
@@ -1642,7 +1728,7 @@ export function ChiefPage({
                 className="button secondary"
                 onClick={() => setActiveStage('context')}
               >
-                Add optional context
+                Add a DPR, research paper, or other reference
               </button>
               {draft && conversation.status === 'proposed' && (
                 <button
@@ -1696,16 +1782,15 @@ export function ChiefPage({
               >
                 <div className="section-topline">
                   <h2>Proposed first-day plan</h2>
-                  <span>Revision {conversation.proposal?.revision ?? draft.revision}</span>
                 </div>
-                <Notice tone="warning">
-                  This is a proposal. No project or assignment starts until you choose workspaces
-                  and confirm below.
-                </Notice>
-                <p className="subtle">
-                  Review the plan and project summaries. Edit only what needs correcting, then
-                  choose where each project belongs.
-                </p>
+                <p className="subtle">Choose the work you want Chief to coordinate.</p>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setActiveStage('context')}
+                >
+                  Add a document or connect a source
+                </button>
                 {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) && (
                   <Notice>
                     This proposal used {manifestPassageIds.length} selected private passage
@@ -1741,21 +1826,51 @@ export function ChiefPage({
                 </details>
                 {draft.candidates.map((candidate, index) => (
                   <fieldset className="chief-candidate" key={candidate.id}>
-                    <legend>Proposed project {index + 1}</legend>
+                    <legend>
+                      {candidate.publicSearchQuery
+                        ? 'Chief of Staff + Researcher'
+                        : 'Chief of Staff + you'}
+                    </legend>
                     <div className="chief-candidate-summary">
                       <h3>{candidate.title || `Untitled project ${index + 1}`}</h3>
-                      <p>{candidate.goal || 'Add a project goal before saving.'}</p>
+                      {draft.candidates.length > 1 && (
+                        <label className="check-label">
+                          <input
+                            type="checkbox"
+                            checked={!excluded[candidate.id]}
+                            onChange={(event) => {
+                              setExcluded((current) => ({
+                                ...current,
+                                [candidate.id]: !event.target.checked,
+                              }))
+                              setApprovedQueries((current) => ({ ...current, [candidate.id]: '' }))
+                            }}
+                          />
+                          Start {candidate.title}
+                        </label>
+                      )}
                       <dl>
                         <div>
                           <dt>Outcome</dt>
                           <dd>{candidate.outcome || 'Not set'}</dd>
                         </div>
+                        {!candidate.publicSearchQuery && (
+                          <div>
+                            <dt>First day</dt>
+                            <dd>{candidate.firstDayPlan || 'Not set'}</dd>
+                          </div>
+                        )}
+                        {candidate.publicSearchQuery && (
+                          <div>
+                            <dt>Researcher</dt>
+                            <dd>
+                              Find options, explain why each may fit, and link to sources for your
+                              review.
+                            </dd>
+                          </div>
+                        )}
                         <div>
-                          <dt>First day</dt>
-                          <dd>{candidate.firstDayPlan || 'Not set'}</dd>
-                        </div>
-                        <div>
-                          <dt>First action</dt>
+                          <dt>Your action</dt>
                           <dd>{candidate.firstAssignment || 'Not set'}</dd>
                         </div>
                         <div>
@@ -1793,6 +1908,27 @@ export function ChiefPage({
                           </dd>
                         </div>
                       </dl>
+                      {candidate.publicSearchQuery && !excluded[candidate.id] && (
+                        <div className="chief-search-approval">
+                          <label className="check-label">
+                            <input
+                              type="checkbox"
+                              checked={isSearchApproved(candidate)}
+                              aria-describedby={`public-search-${candidate.id}`}
+                              onChange={(event) =>
+                                setApprovedQueries((current) => ({
+                                  ...current,
+                                  [candidate.id]: event.target.checked
+                                    ? `${conversation.version}:${candidate.publicSearchQuery}`
+                                    : '',
+                                }))
+                              }
+                            />
+                            Let Researcher search the public web for {candidate.title}
+                          </label>
+                          <p id={`public-search-${candidate.id}`}>{candidate.publicSearchQuery}</p>
+                        </div>
+                      )}
                     </div>
                     <details
                       className="chief-candidate-editor"
@@ -2175,7 +2311,7 @@ export function ChiefPage({
                   </Notice>
                 )}
                 {adminWorkspaces.length > 0 &&
-                  draft.candidates.map((candidate) => (
+                  selectedCandidates.map((candidate) => (
                     <Field
                       key={candidate.id}
                       label={`Workspace for ${candidate.title}`}
@@ -2188,7 +2324,7 @@ export function ChiefPage({
                       {(id) => (
                         <select
                           id={id}
-                          value={mapping[candidate.id] ?? ''}
+                          value={workspaceFor(candidate)}
                           onChange={(event) => {
                             setMapping({ ...mapping, [candidate.id]: event.target.value })
                             setAcknowledged((current) => ({
@@ -2226,8 +2362,10 @@ export function ChiefPage({
                 )}
                 {(manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
                   manifestContextReady &&
-                  draft.candidates.map((candidate) => {
-                    const destination = workspaces.find((item) => item.id === mapping[candidate.id])
+                  selectedCandidates.map((candidate) => {
+                    const destination = workspaces.find(
+                      (item) => item.id === workspaceFor(candidate),
+                    )
                     if (!destination) return null
                     return (
                       <div className="stack" key={`ack-${candidate.id}`}>
@@ -2292,14 +2430,17 @@ export function ChiefPage({
                     disabled={
                       commitTask.busy ||
                       proposalDirty ||
-                      draft.candidates.some((item) => !mapping[item.id]) ||
+                      selectedCandidates.length === 0 ||
+                      selectedCandidates.some((item) => !workspaceFor(item)) ||
                       ((manifestPassageIds.length > 0 || manifestAvailabilityIds.length > 0) &&
                         (!manifestContextReady ||
-                          draft.candidates.some((item) => !acknowledged[item.id])))
+                          selectedCandidates.some((item) => !acknowledged[item.id])))
                     }
                     onClick={() => void commit()}
                   >
-                    Create projects and first assignments
+                    {selectedCandidates.some(isSearchApproved)
+                      ? 'Start selected team'
+                      : 'Create projects and first assignments'}
                   </button>
                 )}
                 {proposalDirty && (
@@ -2410,6 +2551,8 @@ function ProjectCard({
   const [websiteOpenRequest, setWebsiteOpenRequest] = useState(0)
   const [scoutOpenRequest, setScoutOpenRequest] = useState(0)
   const [discoveryUrl, setDiscoveryUrl] = useState('')
+  const [discoveryTitle, setDiscoveryTitle] = useState('')
+  const scoutDetails = useRef<HTMLDetailsElement>(null)
   const [researchOpenRequest, setResearchOpenRequest] = useState(0)
   const task = useTask()
   const claimKeys = useRef(new Map<string, string>())
@@ -2428,6 +2571,28 @@ function ProjectCard({
       <p className="eyebrow">PROJECT · {project.status}</p>
       <h2>{project.title}</h2>
       <p>{project.outcome}</p>
+      <ChiefDiscovery
+        project={project}
+        onChooseWebsite={(url, title) => {
+          if (scoutDetails.current) scoutDetails.current.open = true
+          setDiscoveryUrl(url)
+          setDiscoveryTitle(title)
+          setScoutOpenRequest((n) => n + 1)
+        }}
+      />
+      <details
+        ref={scoutDetails}
+        className="chief-context-group"
+        open={scoutOpenRequest > 0 || undefined}
+      >
+        <summary>Website evidence and saved investigations</summary>
+        <ChiefSiteScout
+          project={project}
+          suggestedUrl={discoveryUrl}
+          suggestedTargetName={discoveryTitle}
+          requestOpenToken={scoutOpenRequest}
+        />
+      </details>
       <p>
         <strong>First-day plan:</strong> {project.firstDayPlan}
       </p>
@@ -2443,18 +2608,6 @@ function ProjectCard({
       </p>
       <p className="subtle">Workspace · {workspaceName}</p>
       <ChiefProjectPassages workspaceId={project.workspaceId} projectId={project.id} />
-      <ChiefDiscovery
-        project={project}
-        onChooseWebsite={(url) => {
-          setDiscoveryUrl(url)
-          setScoutOpenRequest((n) => n + 1)
-        }}
-      />
-      <ChiefSiteScout
-        project={project}
-        suggestedUrl={discoveryUrl}
-        requestOpenToken={scoutOpenRequest}
-      />
       <ChiefProjectWebsites
         workspaceId={project.workspaceId}
         projectId={project.id}
@@ -2688,8 +2841,9 @@ function todaySummary(
   accountId: string,
   run: TodayResearch | undefined,
   scout: TodayScout | undefined,
+  discovery: TodayDiscovery | undefined,
 ): ProjectActivity {
-  return projectActivity(project, run, accountId, scout)
+  return projectActivity(project, run, accountId, scout, discovery)
 }
 
 function workspaceName(workspaces: WorkspaceDto[], id: string) {
@@ -2710,6 +2864,12 @@ export function TodayPage({
   const load = useCallback((signal: AbortSignal) => api.chiefToday(signal), [])
   const { remote, reload } = useRemote('chief-today', load)
   const groups: TodayGroup[] = ['Needs you', 'Working', 'Ready']
+  const discoveryFor = (project: ChiefProjectDto) =>
+    remote.status === 'ready'
+      ? remote.data.discoveryRuns?.find(
+          (run) => run.workspaceId === project.workspaceId && run.projectId === project.id,
+        )
+      : undefined
   const runFor = (project: ChiefProjectDto) =>
     remote.status === 'ready'
       ? remote.data.researchRuns?.find(
@@ -2754,7 +2914,13 @@ export function TodayPage({
         groups.map((group) => {
           const projects = remote.data.projects.filter(
             (project) =>
-              todaySummary(project, accountId, runFor(project), scoutFor(project)).group === group,
+              todaySummary(
+                project,
+                accountId,
+                runFor(project),
+                scoutFor(project),
+                discoveryFor(project),
+              ).group === group,
           )
           if (projects.length === 0) return null
           return (
@@ -2767,6 +2933,7 @@ export function TodayPage({
                     accountId,
                     runFor(project),
                     scoutFor(project),
+                    discoveryFor(project),
                   )
                   return (
                     <article

@@ -72,7 +72,8 @@ describe('public source discovery', () => {
     })
     await api.session()
     render(<ChiefDiscovery project={project} onChooseWebsite={onChooseWebsite} />)
-    await user.click(screen.getByText('Find public sources'))
+    await user.click(screen.getByText('Run another public search'))
+    await user.type(screen.getByLabelText('What should we find?'), project.goal)
     const start = screen.getByRole('button', { name: 'Find sources' })
     expect(start).toBeDisabled()
     await user.click(screen.getByLabelText('Send this query for public web search'))
@@ -84,13 +85,13 @@ describe('public source discovery', () => {
       searchConsent: true,
       expectedProjectVersion: 3,
     })
-    await user.click(screen.getByRole('button', { name: 'Scout website' }))
-    expect(onChooseWebsite).toHaveBeenCalledWith(candidateUrl)
+    await user.click(screen.getByRole('button', { name: 'Investigate this option' }))
+    expect(onChooseWebsite).toHaveBeenCalledWith(candidateUrl, 'Official mandate')
     await waitFor(() => expect(requests.filter((x) => x.method === 'POST')).toHaveLength(1))
     await user.click(screen.getByRole('button', { name: 'Delete search history' }))
     await user.click(screen.getByRole('button', { name: 'Confirm delete search history' }))
     expect(
-      await screen.findByText('No search yet. Describe the sources you want to find.'),
+      await screen.findByText('No public research has started for this project.'),
     ).toBeVisible()
     expect(requests.filter((x) => x.method === 'DELETE')).toHaveLength(1)
   })

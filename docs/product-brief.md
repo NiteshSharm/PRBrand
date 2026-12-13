@@ -18,8 +18,10 @@ recent currently authorized mission and can start a new one at any time.
 Chief proposes a reviewable first plan as soon as it can identify a safe,
 bounded first action. It asks one focused question when the outcome is unclear;
 missing references, deadlines, budgets, or team details can remain unknown.
-Reference guidance names useful examples for the goal, but an upload is not a
-condition for reviewing the first plan.
+After saving a goal, the founder can add material they already have, such as a
+detailed project report, thesis, feasibility study, or deck. Chief can use
+selected passages and ask about a gap. The founder can skip references and
+review the plan with the information already provided.
 An initial goal is account-private until the person explicitly selects each
 destination workspace and project. Several ventures can coexist without
 mixing their records or permissions.
@@ -27,8 +29,9 @@ mixing their records or permissions.
 ## Experience principles
 
 - Lead with the next useful action. Show one question or decision at a time.
-- Make the team visible through compact task cards and a progress ledger. Do not
-  ask a user to choose agent roles or build an org chart before starting.
+- Make the team visible through compact task cards and a progress ledger.
+  Chief proposes workstreams with an owner, a deliverable, and a first action.
+  The founder chooses which to start.
 - Show a result, its source, its uncertainty, and what the person can do next.
   A plan, queued task, or model response is not completed work.
 - Ask for context when needed. A pasted URL stays inert until an authorized,
@@ -152,10 +155,11 @@ the person can correct a match. Professional interests are evidenced from public
 statements, investments, roles, writing, talks, and recent activity. A model's
 guess about private preferences is not a fact.
 
-The Researcher can discover candidate pages through public search, then scout a
-selected organization's site across a small number of relevant pages: About,
-Team, Portfolio, Investment Criteria, Contact, News, and Events. The person sees
-one compact source manifest and accepts the exact pages or passages to use.
+Chief proposes a public research query in the team plan. Starting an approved
+search gives the founder named options and source links without asking for a
+website. Choosing an option opens a bounded investigation with its cited site
+already selected. The founder sees the pages behind the finding and chooses
+which evidence the project can use.
 Useful public sources also include official company registries and filings,
 funding and grant announcements, portfolios, interviews, podcasts, conference
 programs, publications, professional associations, and official offices. A

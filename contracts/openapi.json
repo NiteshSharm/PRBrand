@@ -54686,6 +54686,10 @@
                 "$ref": "#/components/schemas/ChiefDecisionSuggestionDto"
               }
             ]
+          },
+          "publicSearchQuery": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -54731,6 +54735,10 @@
             "items": {
               "$ref": "#/components/schemas/ChiefProjectMappingDto"
             }
+          },
+          "allowPartialSelection": {
+            "type": "boolean",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -55105,6 +55113,10 @@
           },
           "fetchAvailable": {
             "type": "boolean"
+          },
+          "researchNote": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -55710,6 +55722,10 @@
               "type": "string",
               "format": "uuid"
             },
+            "nullable": true
+          },
+          "publicSearchQuery": {
+            "type": "string",
             "nullable": true
           }
         },
@@ -56709,12 +56725,40 @@
         },
         "additionalProperties": false
       },
+      "ChiefTodayDiscoveryDto": {
+        "required": [
+          "workspaceId",
+          "projectId",
+          "status",
+          "optionsFound"
+        ],
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "optionsFound": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "ChiefTodayDto": {
         "required": [
           "generatedAt",
           "projects",
           "researchRuns",
-          "scoutRuns"
+          "scoutRuns",
+          "discoveryRuns"
         ],
         "type": "object",
         "properties": {
@@ -56738,6 +56782,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ChiefTodayScoutDto"
+            }
+          },
+          "discoveryRuns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefTodayDiscoveryDto"
             }
           }
         },

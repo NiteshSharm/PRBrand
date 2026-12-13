@@ -25564,6 +25564,7 @@ export interface components {
             /** @default founder */
             firstActionOwner: string;
             decision?: (null) | components["schemas"]["ChiefDecisionSuggestionDto"];
+            publicSearchQuery?: string | null;
         };
         ChiefCommitDto: {
             /** Format: uuid */
@@ -25576,6 +25577,7 @@ export interface components {
             /** Format: int32 */
             proposalRevision: number;
             projects: components["schemas"]["ChiefProjectMappingDto"][];
+            allowPartialSelection?: boolean | null;
         };
         ChiefContextDto: {
             text: string;
@@ -25679,6 +25681,7 @@ export interface components {
             /** Format: date-time */
             foundAt: string;
             fetchAvailable: boolean;
+            researchNote?: string | null;
         };
         ChiefDiscoveryRequest: {
             /** Format: int32 */
@@ -25850,6 +25853,7 @@ export interface components {
             workspaceId: string;
             acknowledgedPlanningPassageIds?: string[] | null;
             acknowledgedAvailabilitySelectionIds?: string[] | null;
+            publicSearchQuery?: string | null;
         };
         ChiefProjectSourcePassageDto: {
             /** Format: uuid */
@@ -26138,12 +26142,22 @@ export interface components {
             text: string;
             aiProcessingConsent: boolean;
         };
+        ChiefTodayDiscoveryDto: {
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            projectId: string;
+            status: string;
+            /** Format: int32 */
+            optionsFound: number;
+        };
         ChiefTodayDto: {
             /** Format: date-time */
             generatedAt: string;
             projects: components["schemas"]["ChiefProjectDto"][];
             researchRuns: components["schemas"]["ChiefTodayResearchDto"][];
             scoutRuns: components["schemas"]["ChiefTodayScoutDto"][];
+            discoveryRuns: components["schemas"]["ChiefTodayDiscoveryDto"][];
         };
         ChiefTodayResearchDto: {
             /** Format: uuid */

@@ -50,24 +50,15 @@ status, unresolved requirements, and the next checks.
    switcher. The committed view uses freshly authorized Today projects and
    has an access-recovery state. Verify sign-out, reload, multiple ventures,
    stale selection, and wrong-account access in the browser and hosted dev.
-3. **One useful fundraising run — local discovery and review path implemented:** Chief names the next needed reference at
-   the task, if any. The founder approves a bounded Researcher task using
-   public search and explicitly selected sources, sees durable progress, and
-   reviews a cited artifact or honest partial/failed result. The current
-   Researcher now points to website review when no accepted source exists and
-   returns to the task after the founder accepts a source;
-   its accepted-website summary scan is not investor discovery. Public discovery
-   now saves bounded, unverified URL candidates in SQL; the founder selects a
-   public HTTPS page for guarded DNS/redirect-checked fetch, reviews its text,
-   then selects it for Researcher. Local direct API tests cover access,
-   idempotency, cancellation, revocation, retry and late output; a synthetic browser journey covers
-   discovery through review. Verify live Foundry web-search support, actual
-   investor-source quality, hosted dev timing and results, retry, and source
-   revocation before calling the fundraising run complete. The result still
-   now has a reviewed, multi-page site card with published contact routes for
-   one selected host. It still lacks goal-specific target fit, recent signals,
-   person matching, multi-target ranking, and a path to an introduction. Build
-   these in the source-intelligence sequence below.
+3. **Fundraising research and team launch:** Chief proposes workstreams and
+   an exact public search query where Researcher can help. The founder chooses
+   which workstreams to start and which queries to approve. Plan approval queues
+   those jobs in SQL. Researcher presents cited options and preliminary notes
+   from public search. The founder can choose one to investigate with its name
+   and URL already filled in. The website review can surface a published contact
+   route. Next, combine reviewed evidence across sources to establish fit,
+   recent signals, identity, ranking, and introduction paths. Verify live
+   search capability and results from the deployed Foundry model.
 4. **Truthful mission dashboard — partly implemented:** the current compact
    mission view and Today show latest selected-source Researcher and website
    scout status and a
@@ -77,9 +68,10 @@ status, unresolved requirements, and the next checks.
    blocker, last update, and cited artifact from server-owned mission data.
    Keep source and tool forms in detail views. Verify desktop, mobile,
    keyboard, screen reader, and returning-user workflows.
-5. **Connector execution layer:** present task-relevant direct APIs, user-
-   controlled remote browsing, permitted agent browser tasks, files, and later
-   tools. The same task contract records read/search/action capability,
+5. **Connector execution layer:** present task-relevant direct APIs, files,
+   permitted browser tasks, and later tools. Define the first useful read task
+   for Microsoft 365 mail, LinkedIn, Facebook, and Instagram before introducing
+   a connection control. The same task contract records read/search/action capability,
    executor location, credential owner,
    project scope, source version, revocation, and exact action approval. A
    person may manually scroll a signed-in LinkedIn session. Build an agent
@@ -92,9 +84,10 @@ status, unresolved requirements, and the next checks.
    constituent information needs an explicit separate scope.
 6. **Result-driven replanning:** Chief proposes a priority or next-task change
    from a reviewed result; the founder corrects, accepts, or dismisses it.
-7. **Additional capabilities:** selected document/spreadsheet analysis,
-   bounded operations checks, scoped software work, and project
-   Communications with its existing clearance and approval rules.
+7. **Additional agents:** execute selected document and spreadsheet analysis,
+   bounded operations checks, scoped software work, and project Communications
+   with its existing clearance and approval rules. Make each role selectable
+   after it has a real executor and a user reviewable output.
 8. **Scenario acceptance and release:** exercise fundraising, operations,
    software, and civic scenarios; then verify migrations, recovery,
    permissions, dev deployment, and live integrations with authorization.

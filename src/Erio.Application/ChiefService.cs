@@ -378,6 +378,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         await LockAccountAsync(actor.AccountId, ct);
         var c = await LockConversationAsync(actor.AccountId, id, ct);
         // Locks are taken in stable order for the full cross-workspace transaction.
+        var membershipVersions = new Dictionary<Guid, int>();
         foreach (var workspaceId in request.Projects.Select(x => x.WorkspaceId).Distinct().Order())
         {
             var workspace = await db.Workspaces.FromSqlInterpolated(
@@ -388,6 +389,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 x => x.WorkspaceId == workspaceId && x.AccountId == actor.AccountId && x.Active, ct);
             if (member is null) throw EditorialException.Missing();
             if (!member.Admin) throw EditorialException.Denied();
+            membershipVersions.Add(workspaceId, member.Version);
         }
         var receipt = await db.ChiefCommitReceipts.AsNoTracking().SingleOrDefaultAsync(x => x.ConversationId == id, ct);
         if (receipt is not null)
@@ -444,11 +446,15 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         ValidateProposal(proposal, sourceTurns,
             activePassages.Select(x => new ChiefPlannerPassage(x.Id, x.SourceId, x.Text,
                 x.SourceSha256, "selectedPrivateSource", x.SelectedAt)).ToArray(), allowConfirmedDue: true);
-        if (request.Projects.Length != proposal.Candidates.Length ||
+        if ((request.AllowPartialSelection != true && request.Projects.Length != proposal.Candidates.Length) ||
             request.Projects.Any(x => proposal.Candidates.All(y => y.Id != x.CandidateId)))
-            throw EditorialException.Invalid("Every current candidate needs one workspace mapping.");
+            throw EditorialException.Invalid("Choose current proposed work and map it to workspaces.");
         foreach (var mapping in request.Projects)
         {
+            var candidate = proposal.Candidates.Single(x => x.Id == mapping.CandidateId);
+            if (mapping.PublicSearchQuery is { } query &&
+                !string.Equals(query, candidate.PublicSearchQuery, StringComparison.Ordinal))
+                throw EditorialException.Invalid("Approve the exact public research query shown in the current proposal.");
             var acknowledged = mapping.AcknowledgedPlanningPassageIds ?? [];
             if (acknowledged.Length != manifest.PassageIds.Length ||
                 !acknowledged.Order().SequenceEqual(manifest.PassageIds.Order()))
@@ -561,7 +567,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 db.ChiefDecisions.Add(decision);
                 decisionDto = DecisionDto(decision);
             }
-            db.ChiefProjectGrants.Add(new ChiefProjectGrant
+            var grant = new ChiefProjectGrant
             {
                 WorkspaceId = mapping.WorkspaceId,
                 ProjectId = project.Id,
@@ -569,7 +575,44 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
                 CanRead = true,
                 CanManage = true,
                 CanExecute = true
-            });
+            };
+            db.ChiefProjectGrants.Add(grant);
+            if (mapping.PublicSearchQuery is { } approvedQuery)
+            {
+                var discovery = new ChiefDiscoveryRun
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = project.WorkspaceId,
+                    ProjectId = project.Id,
+                    RequestedByAccountId = actor.AccountId,
+                    IdempotencyKey = project.Id,
+                    RequestHash = Validation.Hash(JsonSerializer.Serialize(new
+                    {
+                        workspaceId = project.WorkspaceId,
+                        projectId = project.Id,
+                        ExpectedProjectVersion = project.Version,
+                        query = approvedQuery,
+                        MaxCandidates = 5
+                    })),
+                    Query = approvedQuery,
+                    MaxCandidates = 5,
+                    MembershipVersion = membershipVersions[project.WorkspaceId],
+                    GrantVersion = grant.Version,
+                    RequestedAt = Now
+                };
+                db.ChiefDiscoveryRuns.Add(discovery);
+                db.AuditEvents.Add(new AuditEvent
+                {
+                    Id = Guid.NewGuid(),
+                    WorkspaceId = project.WorkspaceId,
+                    ActorId = actor.AccountId,
+                    ResourceType = "chiefDiscoveryRun",
+                    ResourceId = discovery.Id,
+                    Action = "chief.discovery.requested",
+                    At = Now,
+                    CorrelationId = actor.CorrelationId
+                });
+            }
             db.AuditEvents.Add(new AuditEvent
             {
                 Id = Guid.NewGuid(),
@@ -1077,6 +1120,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
         var result = new List<ChiefProjectDto>();
         var research = new List<ChiefTodayResearchDto>();
         var scouts = new List<ChiefTodayScoutDto>();
+        var discovery = new List<ChiefTodayDiscoveryDto>();
         foreach (var id in ids)
         {
             var project = (await ProjectDtoAsync(id.WorkspaceId, id.Id, ct)) with
@@ -1086,12 +1130,33 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             if (latestRun is not null) research.Add(latestRun);
             var latestScout = await TodayScoutAsync(project, ct);
             if (latestScout is not null) scouts.Add(latestScout);
+            if (project.Status != "active") continue;
+            var search = await db.ChiefDiscoveryRuns.AsNoTracking().Where(x =>
+                x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id)
+                .OrderByDescending(x => x.RequestedAt).ThenByDescending(x => x.Id)
+                .Select(x => new
+                {
+                    x.Status,
+                    x.CandidatesJson,
+                    Current = db.Memberships.Any(m => m.WorkspaceId == x.WorkspaceId &&
+                        m.AccountId == x.RequestedByAccountId && m.Active && m.Version == x.MembershipVersion) &&
+                        db.ChiefProjectGrants.Any(g => g.WorkspaceId == x.WorkspaceId && g.ProjectId == x.ProjectId &&
+                            g.AccountId == x.RequestedByAccountId && g.CanRead && g.CanExecute && g.CanManage &&
+                            !g.Revoked && g.Version == x.GrantVersion && (g.ExpiresAt == null || g.ExpiresAt > Now))
+                }).FirstOrDefaultAsync(ct);
+            if (search is not null)
+            {
+                var status = search.Current ? search.Status : "invalidated";
+                var options = status == "completed"
+                    ? JsonSerializer.Deserialize<JsonElement[]>(search.CandidatesJson)?.Length ?? 0 : 0;
+                discovery.Add(new(project.WorkspaceId, project.Id, status, options));
+            }
         }
         await tx.CommitAsync(ct);
         return new(Now, result
             .OrderBy(x => x.DueBasis == "founderConfirmed" ? 0 : x.DueBasis == "suggested" ? 1 : 2)
             .ThenBy(x => x.DueAtUtc ?? DateTimeOffset.MaxValue)
-            .ThenBy(x => x.Id).ToArray(), research.ToArray(), scouts.ToArray());
+            .ThenBy(x => x.Id).ToArray(), research.ToArray(), scouts.ToArray(), discovery.ToArray());
     }
 
     private async Task<ChiefTodayScoutDto?> TodayScoutAsync(ChiefProjectDto project,
@@ -1322,6 +1387,10 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             Validation.Text(c.WorkspaceSuggestion, "workspaceSuggestion", 200);
             Validation.Text(c.FirstAssignment, "firstAssignment", 200);
             Validation.Text(c.FirstAssignmentOutcome, "firstAssignmentOutcome", 1000);
+            if (c.PublicSearchQuery is { } query &&
+                (query.Length is < 10 or > 300 || query != query.Trim() || query.Any(char.IsControl) ||
+                 !Validation.ValidUtf16(query)))
+                throw EditorialException.Invalid("A proposed public research query must contain 10 to 300 characters on one line.");
             if (c.DueBasis is not ("unset" or "suggested" or "founderConfirmed") ||
                 c.DueBasis == "founderConfirmed" && !allowConfirmedDue ||
                 c.DueBasis == "unset" && c.DueAtUtc is not null ||

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Erio.Contracts;
 
 public sealed record ChiefStartRequest(string Text, bool AiProcessingConsent);
@@ -42,7 +44,7 @@ public sealed record ChiefDiscoveryRequest(int ExpectedProjectVersion, string Qu
     int MaxCandidates, bool SearchConsent);
 public sealed record ChiefDiscoveryVersionRequest(int ExpectedVersion);
 public sealed record ChiefDiscoveryCandidateDto(string Url, string Title, DateTimeOffset FoundAt,
-    bool FetchAvailable);
+    bool FetchAvailable, string? ResearchNote = null);
 public sealed record ChiefDiscoveryRunDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
     string Query, int MaxCandidates, string Status, int Version, int Attempts,
     ChiefDiscoveryCandidateDto[] Candidates, string? ErrorCode,
@@ -123,7 +125,7 @@ public sealed record ChiefCandidateDto(Guid Id, string Title, string Goal, strin
     string WorkspaceSuggestion, string FirstAssignment, string FirstAssignmentOutcome,
     int TimeLimitMinutes, ChiefContextDto[] Context, DateTimeOffset? DueAtUtc = null,
     string DueBasis = "unset", string PriorityReason = "", string FirstActionOwner = "founder",
-    ChiefDecisionSuggestionDto? Decision = null);
+    ChiefDecisionSuggestionDto? Decision = null, string? PublicSearchQuery = null);
 public sealed record ChiefDecisionOptionDto(string Id, string Label);
 public sealed record ChiefDecisionSuggestionDto(string Question, ChiefDecisionOptionDto[] Options);
 public sealed record ChiefProposalDto(int Revision, string FirstDayPlan, ChiefCandidateDto[] Candidates,
@@ -135,8 +137,10 @@ public sealed record ChiefProposalCorrectionRequest(int ExpectedVersion, int Exp
     ChiefProposalDto Proposal);
 public sealed record ChiefProjectMappingDto(Guid CandidateId, Guid WorkspaceId,
     Guid[]? AcknowledgedPlanningPassageIds = null,
-    Guid[]? AcknowledgedAvailabilitySelectionIds = null);
-public sealed record ChiefCommitRequest(int ExpectedVersion, int ProposalRevision, ChiefProjectMappingDto[] Projects);
+    Guid[]? AcknowledgedAvailabilitySelectionIds = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? PublicSearchQuery = null);
+public sealed record ChiefCommitRequest(int ExpectedVersion, int ProposalRevision, ChiefProjectMappingDto[] Projects,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? AllowPartialSelection = null);
 public sealed record ChiefGoalDto(Guid Id, Guid WorkspaceId, Guid ProjectId, string Text);
 public sealed record ChiefAssignmentDto(Guid Id, Guid WorkspaceId, Guid ProjectId, string Title,
     string ExpectedOutcome, Guid? OwnerAccountId, string Status, int TimeLimitMinutes,
@@ -164,5 +168,7 @@ public sealed record ChiefTodayResearchDto(Guid WorkspaceId, Guid ProjectId, Gui
 public sealed record ChiefTodayScoutDto(Guid WorkspaceId, Guid ProjectId, Guid RunId,
     string Status, string? TargetName, int PagesFetched, int PagesToReview,
     int PagesAccepted, int Attempts, DateTimeOffset UpdatedAt, string? ErrorCode);
+public sealed record ChiefTodayDiscoveryDto(Guid WorkspaceId, Guid ProjectId, string Status, int OptionsFound);
 public sealed record ChiefTodayDto(DateTimeOffset GeneratedAt, ChiefProjectDto[] Projects,
-    ChiefTodayResearchDto[] ResearchRuns, ChiefTodayScoutDto[] ScoutRuns);
+    ChiefTodayResearchDto[] ResearchRuns, ChiefTodayScoutDto[] ScoutRuns,
+    ChiefTodayDiscoveryDto[] DiscoveryRuns);

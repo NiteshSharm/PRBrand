@@ -47,7 +47,7 @@ function chiefSpeechFixture() {
   return bytes
 }
 
-test('real API, SQL, and Worker: a clear fundraising goal reaches reviewed site findings without an upload', async ({
+test('real API, SQL, and Worker: approve a team and choose a researched option without supplying a website', async ({
   page,
 }) => {
   test.setTimeout(150_000)
@@ -75,25 +75,33 @@ test('real API, SQL, and Worker: a clear fundraising goal reaches reviewed site 
   await expect(page.getByRole('button', { name: /03 Review & start/ })).toContainText('Plan ready')
   await expect(page.getByText('Chief of Staff asks')).toHaveCount(0)
   await page.getByLabel(/Workspace for /).selectOption(seedWorkspaceId)
-  await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
+  await page.getByRole('checkbox', { name: /Let Researcher search the public web/ }).check()
+  await page.getByRole('button', { name: 'Start selected team' }).click()
   await expect(page.getByText('1 project created.')).toBeVisible()
   await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
   const project = page.getByRole('region', { name: 'Selected project detail' })
   await expect(project).toBeVisible()
-  await project.getByText('Find public sources').click()
-  await expect(project.getByRole('button', { name: 'Find sources' })).toBeDisabled()
-  await project.getByLabel('Send this query for public web search').check()
-  await project.getByRole('button', { name: 'Find sources' }).click()
-  await expect(project.getByText('Synthetic project website for review')).toBeVisible({
-    timeout: 20_000,
+  const options = project.getByRole('region', { name: 'Researcher options' })
+  await expect(options.getByText('Synthetic Green Fund', { exact: true })).toBeVisible({
+    timeout: 30_000,
   })
-  await expect(project.getByText(/Unverified search result/)).toBeVisible()
-  await project.getByRole('button', { name: 'Scout website' }).click()
+  await expect(options.getByText(/investment mandate mentions waste-to-energy/)).toBeVisible()
+  await expect(
+    options.getByRole('link', { name: /fixtures.example.test\/founder-site/ }),
+  ).toBeVisible()
+  await expect(project.getByLabel('Official website')).toBeHidden()
+  await options
+    .getByRole('listitem')
+    .filter({ hasText: 'Synthetic Green Fund' })
+    .getByRole('button', { name: 'Investigate this option' })
+    .click()
   await expect(project.getByLabel('Official website')).toHaveValue(
     'https://fixtures.example.test/founder-site',
   )
   const scout = project.getByRole('region', { name: 'Website intelligence' })
-  await scout.getByRole('textbox', { name: 'Company or person' }).fill('Synthetic Green Fund')
+  await expect(scout.getByRole('textbox', { name: 'Company or person' })).toHaveValue(
+    'Synthetic Green Fund',
+  )
   await scout.getByRole('checkbox', { name: /Read up to five public pages/ }).check()
   await scout.getByRole('button', { name: 'Scout this site' }).click()
   await expect(scout.getByText('Contact Synthetic Green Fund')).toBeVisible({ timeout: 30_000 })
@@ -119,6 +127,12 @@ test('real API, SQL, and Worker: a clear fundraising goal reaches reviewed site 
   )
   await page.reload()
   await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
+  await expect(
+    page
+      .getByRole('region', { name: 'Researcher options' })
+      .getByText('Synthetic Green Fund', { exact: true }),
+  ).toBeVisible()
+  await page.getByText('Website evidence and saved investigations').click()
   await expect(
     page.getByRole('article', { name: 'Reviewed site findings for Synthetic Green Fund' }),
   ).toContainText('invest@fixtures.example.test')
@@ -301,7 +315,7 @@ test('real API and SQL: one named venture creates one corrected project that per
     .fill('Which customer step should we approve?')
   await page.getByLabel('Project 1 decision option 1').fill('Review customer criteria')
   await page.getByRole('button', { name: 'Save corrected plan' }).click()
-  await expect(page.getByText('Revision 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save corrected plan' })).toBeDisabled()
   await page.getByLabel(`Workspace for ${title}`).selectOption(seedWorkspaceId)
   await page.getByRole('button', { name: 'Create projects and first assignments' }).click()
   await expect(page.getByText('1 project created.')).toBeVisible()
@@ -573,7 +587,7 @@ test('real API and SQL: founder corrects two project plans, starts manual work, 
   await page.getByLabel('Project 1 first-day plan').fill(investorPlan)
   await page.getByLabel('Project 2 first-day plan').fill(operationsPlan)
   await page.getByRole('button', { name: 'Save corrected plan' }).click()
-  await expect(page.getByText('Revision 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save corrected plan' })).toBeDisabled()
   await page.getByLabel(`Workspace for ${investorTitle}`).selectOption(seedWorkspaceId)
   await page.getByLabel(`Workspace for ${operationsTitle}`).selectOption(secondWorkspaceId)
   await page.getByRole('button', { name: 'Create projects and first assignments' }).click()

@@ -48,6 +48,7 @@ export function ChiefSources({
             projects: [],
             researchRuns: [],
             scoutRuns: [],
+            discoveryRuns: [],
           }),
     [shareOpen],
   )

@@ -202,10 +202,12 @@ function ScoutCard({ run }: { run: ChiefScoutRunDto }) {
 export function ChiefSiteScout({
   project,
   suggestedUrl,
+  suggestedTargetName,
   requestOpenToken = 0,
 }: {
   project: ChiefProjectDto
   suggestedUrl?: string
+  suggestedTargetName?: string
   requestOpenToken?: number
 }) {
   const [targetName, setTargetName] = useState('')
@@ -221,9 +223,12 @@ export function ChiefSiteScout({
   useEffect(() => {
     if (!suggestedUrl) return
     setSeedUrl(suggestedUrl)
+    if (suggestedTargetName) setTargetName(suggestedTargetName)
+    setConsent(false)
+    startKey.current = null
     section.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' })
     urlInput.current?.focus()
-  }, [suggestedUrl, requestOpenToken])
+  }, [suggestedUrl, suggestedTargetName, requestOpenToken])
   const load = useCallback(
     (signal: AbortSignal) => api.chiefScoutRuns(project.workspaceId, project.id, signal),
     [project.workspaceId, project.id],

@@ -116,10 +116,11 @@ For public source discovery, the hosted Worker uses the existing Foundry
 endpoint, deployment, and managed identity; no new GitHub variable is required.
 The dev Worker schedule is one minute. Check that the selected deployment
 supports the [Foundry Responses web-search tool](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/web-search)
-and that the Worker identity can call it. Start one project search with explicit
-consent, wait for URL candidates, choose one public HTTPS page, review its
-extracted text, then start Researcher using that accepted website. Search
-titles and URLs are unverified pointers. A selected page is fetched through
+and that the Worker identity can call it. Submit a synthetic goal without a URL,
+approve the exact public search from Chief's team proposal, and start the team.
+Confirm the job moves from queued to research options. Choose one option,
+check that the investigation fills in its name and URL, then review the fetched
+pages. Read model notes as preliminary and inspect the linked source. A selected page is fetched through
 the per-host DNS, redirect, size, and time guard; the source is not evidence
 until the person accepts its extracted text. A `discoveryWebSearchUnavailable` or
 `discoverySearchNotPerformed` run needs model/tool capability checks;

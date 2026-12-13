@@ -29,7 +29,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             {
                 if (prior.RequestHash != fingerprint)
                     throw EditorialException.Conflict("idempotencyConflict", "The key was used for a different search.");
-                return Dto(prior);
+                return await ReadDtoAsync(prior, ct);
             }
             if (await db.AuditEvents.AsNoTracking().AnyAsync(x =>
                 (x.SubjectAccountId == actor.AccountId || x.SubjectAccountId == null) &&
@@ -84,7 +84,10 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             var runs = await db.ChiefDiscoveryRuns.AsNoTracking().Where(x =>
                 x.WorkspaceId == workspaceId && x.ProjectId == projectId)
                 .OrderByDescending(x => x.RequestedAt).Take(10).ToArrayAsync(ct);
-            return runs.Select(Dto).ToArray();
+            var results = new List<ChiefDiscoveryRunDto>(runs.Length);
+            foreach (var run in runs)
+                results.Add(await ReadDtoAsync(run, ct));
+            return results.ToArray();
         }, ct);
 
     public Task<ChiefDiscoveryRunDto> GetAsync(EditorialActor actor, Guid workspaceId,
@@ -92,7 +95,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         gate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
         {
             await RequireProjectAsync(actor.AccountId, workspaceId, projectId, false, ct);
-            return Dto(await FindAsync(workspaceId, projectId, runId, ct));
+            return await ReadDtoAsync(await FindAsync(workspaceId, projectId, runId, ct), ct);
         }, ct);
 
     public Task<bool> DeleteAsync(EditorialActor actor, Guid workspaceId, Guid projectId,
@@ -146,7 +149,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             run.FinishedAt = clock.GetUtcNow();
             run.Version++;
             Audit(actor.AccountId, run, "chief.discovery.cancelled", actor.CorrelationId);
-            return Dto(run);
+            return await ReadDtoAsync(run, ct);
         }, ct);
 
     public Task<ChiefDiscoveryRunDto> RetryAsync(EditorialActor actor, Guid workspaceId,
@@ -186,7 +189,8 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                     var run = await FindAsync(candidate.WorkspaceId, candidate.ProjectId, candidate.Id, ct);
                     if (run.Status == "running")
                     {
-                        Fail(run, "discoveryOutcomeUncertain");
+                        if (run.StartedAt < old)
+                            Fail(run, "discoveryOutcomeUncertain");
                         return null;
                     }
                     if (run.Status != "queued") return null;
@@ -240,7 +244,9 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                     else
                     {
                         run.CandidatesJson = JsonSerializer.Serialize(hits!.Select(x =>
-                            new StoredCandidate(x.Url, x.Title, clock.GetUtcNow())).ToArray());
+                            new StoredCandidate(x.Url, x.Title, clock.GetUtcNow(),
+                                x.ResearchNote is { Length: > 0 and <= 400 } note &&
+                                Validation.ValidUtf16(note) && !note.Any(char.IsControl) ? note : null)).ToArray());
                         run.Status = "completed";
                         run.FinishedAt = clock.GetUtcNow();
                         run.Version++;
@@ -307,7 +313,14 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         return new(run.Id, run.WorkspaceId, run.ProjectId, run.Query, run.MaxCandidates,
             run.Status, run.Version, run.Attempts,
             candidates.Select(x => new ChiefDiscoveryCandidateDto(x.Url, x.Title, x.FoundAt,
-                runtime.ApprovedWebsite(x.Url))).ToArray(), run.ErrorCode, run.RequestedAt, run.FinishedAt);
+                runtime.ApprovedWebsite(x.Url), x.ResearchNote)).ToArray(), run.ErrorCode, run.RequestedAt, run.FinishedAt);
+    }
+
+    private async Task<ChiefDiscoveryRunDto> ReadDtoAsync(ChiefDiscoveryRun run, CancellationToken ct)
+    {
+        if (run.Status != "invalidated" && await AuthorityCurrentAsync(run, ct)) return Dto(run);
+        return new(run.Id, run.WorkspaceId, run.ProjectId, "", run.MaxCandidates, "invalidated",
+            run.Version, run.Attempts, [], "authorizationOrProjectChanged", run.RequestedAt, run.FinishedAt);
     }
 
     private void Fail(ChiefDiscoveryRun run, string code)
@@ -366,5 +379,5 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         });
 
     private sealed record Claim(Guid Id, int Version, int Attempt, string Query, int MaxCandidates);
-    private sealed record StoredCandidate(string Url, string Title, DateTimeOffset FoundAt);
+    private sealed record StoredCandidate(string Url, string Title, DateTimeOffset FoundAt, string? ResearchNote);
 }

@@ -11,6 +11,75 @@ namespace Erio.Api.Tests;
 public sealed class ChiefDiscoveryTests
 {
     [Fact]
+    public async Task Starting_selected_team_queues_only_the_exact_approved_research()
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync(configureCapture: x =>
+            x.Configuration["Intelligence:SourceMode"] = "deterministic");
+        using var founder = await fixture.LoginAsync(DemoIds.Admin);
+        const string goal = "I want to find investors for a waste-to-energy and compressed biogas plant. Bring me a shortlist with sources and do not contact anyone.";
+        var proposed = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest(goal, true), Guid.NewGuid());
+        var plan = Assert.IsType<ChiefProposalDto>(proposed.Proposal);
+        var candidate = Assert.Single(plan.Candidates);
+        var query = Assert.IsType<string>(candidate.PublicSearchQuery);
+        Assert.DoesNotContain("do not contact", query);
+        var other = candidate with { Id = Guid.NewGuid(), Title = "Deferred research" };
+        var revised = await founder.PutAsync<ChiefConversationDto>(
+            $"/api/chief/conversations/{proposed.Id}/proposal",
+            new ChiefProposalCorrectionRequest(proposed.Version, plan.Revision,
+                plan with { Candidates = [candidate, other] }));
+        var path = $"/api/chief/conversations/{proposed.Id}/commit";
+        var mapping = new ChiefProjectMappingDto(candidate.Id, DemoIds.Workspace, PublicSearchQuery: query);
+        var request = new ChiefCommitRequest(revised.Version, revised.Proposal!.Revision, [mapping],
+            AllowPartialSelection: true);
+        var key = Guid.NewGuid();
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,
+            request with { Projects = [mapping with { PublicSearchQuery = "A different query with private details" }] }, key),
+            HttpStatusCode.BadRequest);
+
+        var project = Assert.Single((await founder.PostAsync<ChiefCommitDto>(path, request, key)).Projects);
+        Assert.Equal(project.Id,
+            Assert.Single((await founder.PostAsync<ChiefCommitDto>(path, request, key)).Projects).Id);
+        var runs = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/discovery-runs";
+        var queued = Assert.Single(await founder.GetAsync<ChiefDiscoveryRunDto[]>(runs));
+        Assert.Equal(query, queued.Query);
+        Assert.Equal("queued", queued.Status);
+        var queuedToday = Assert.Single((await founder.GetAsync<ChiefTodayDto>("/api/today")).DiscoveryRuns);
+        Assert.Equal("queued", queuedToday.Status);
+        Assert.Equal(0, queuedToday.OptionsFound);
+
+        await using (var db = fixture.Db())
+        {
+            var worker = new ChiefDiscoveryService(db, new WorkspaceGate(db),
+                IntelligenceRuntime.Select("deterministic", [], true), new DeterministicDiscovery(), fixture.Clock);
+            Assert.True(await worker.ProcessOneAsync(CancellationToken.None));
+        }
+        var done = Assert.Single((await founder.GetAsync<ChiefTodayDto>("/api/today")).DiscoveryRuns);
+        Assert.Equal("completed", done.Status);
+        Assert.Equal(1, done.OptionsFound);
+    }
+
+    [Fact]
+    public async Task Committing_a_proposed_research_project_without_approval_does_not_dispatch()
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync();
+        using var founder = await fixture.LoginAsync(DemoIds.Admin);
+        var proposed = await founder.PostAsync<ChiefConversationDto>("/api/chief/conversations",
+            new ChiefStartRequest("I want to find investors for a large compressed biogas project. Give me a sourced shortlist of suitable funding options before any further work.", true),
+            Guid.NewGuid());
+        var plan = Assert.IsType<ChiefProposalDto>(proposed.Proposal);
+        var candidate = Assert.Single(plan.Candidates);
+        Assert.NotNull(candidate.PublicSearchQuery);
+        var project = Assert.Single((await founder.PostAsync<ChiefCommitDto>(
+            $"/api/chief/conversations/{proposed.Id}/commit",
+            new ChiefCommitRequest(proposed.Version, plan.Revision,
+                [new ChiefProjectMappingDto(candidate.Id, DemoIds.Workspace)]),
+            Guid.NewGuid())).Projects);
+        Assert.Empty(await founder.GetAsync<ChiefDiscoveryRunDto[]>(
+            $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/discovery-runs"));
+    }
+
+    [Fact]
     public async Task Founder_selected_public_host_can_be_reviewed_with_network_guard()
     {
         var reader = new FakeSelectedWebsiteReader();
@@ -48,6 +117,7 @@ public sealed class ChiefDiscoveryTests
         using var editor = await fixture.LoginAsync(DemoIds.Editor);
         var project = await CreateProjectAsync(founder);
         var path = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/discovery-runs";
+        Assert.Empty(await founder.GetAsync<ChiefDiscoveryRunDto[]>(path));
         var request = new ChiefDiscoveryRequest(project.Version,
             "Find synthetic investors in clean energy infrastructure", 5, true);
         await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Get, path), HttpStatusCode.NotFound);

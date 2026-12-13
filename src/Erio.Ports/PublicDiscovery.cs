@@ -1,7 +1,7 @@
 namespace Erio.Ports;
 
 // Search hits are unverified pointers. They are never project evidence by themselves.
-public sealed record PublicDiscoveryCandidate(string Url, string Title);
+public sealed record PublicDiscoveryCandidate(string Url, string Title, string? ResearchNote = null);
 
 public interface IPublicDiscovery
 {

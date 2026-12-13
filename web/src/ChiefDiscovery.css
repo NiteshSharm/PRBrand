@@ -1,27 +1,14 @@
 .chief-discovery {
   margin-block: 1rem;
+  padding: clamp(0.85rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
 }
-.chief-discovery > summary {
+.chief-discovery details summary {
   cursor: pointer;
-}
-.chief-discovery-intro {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
   margin-block: 0.8rem;
-}
-.chief-discovery-intro > span {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--green);
-  color: white;
-  font-size: 1.4rem;
-}
-.chief-discovery-intro p {
-  margin: 0;
+  min-height: 44px;
+  align-content: center;
 }
 .chief-discovery-form {
   display: grid;
@@ -49,12 +36,15 @@
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
+  overflow-wrap: anywhere;
 }
 .chief-discovery-state {
   color: #4b6258;
   text-transform: capitalize;
 }
 .chief-discovery-candidates {
+  display: grid;
+  gap: 0.75rem;
   list-style: none;
   padding: 0;
 }
@@ -63,8 +53,21 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.8rem 0;
-  border-top: 1px solid var(--border, #b9c8b7);
+  padding: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.chief-discovery-candidates .button {
+  min-height: 44px;
+}
+.chief-search-approval {
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+.chief-search-approval p {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .chief-discovery-candidates p {
   margin: 0.25rem 0;

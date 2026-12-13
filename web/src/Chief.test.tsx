@@ -955,7 +955,7 @@ describe('founder first-day journey', () => {
     ).toBe(false)
   })
 
-  it('saves an account conversation before a workspace and permits later planning', async () => {
+  it('lets a founder save the goal and add references before running the planner', async () => {
     const user = userEvent.setup({ delay: null })
     let saved = false
     const requests = mockApi((request) => {
@@ -989,7 +989,10 @@ describe('founder first-day journey', () => {
     expect(screen.getByRole('complementary', { name: 'Helpful references' })).toHaveTextContent(
       'Pitch deck or project brief',
     )
-    await user.click(screen.getByRole('button', { name: 'Save private conversation' }))
+    await user.click(screen.getByRole('button', { name: 'Save goal and add a reference' }))
+    expect(await screen.findByRole('heading', { name: 'Add context if it helps' })).toBeVisible()
+    expect(requests.some((item) => item.url.endsWith('/plan'))).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Continue with Chief' }))
     expect(await screen.findByText(/planning did not finish/i)).toBeVisible()
     expect(requests.find((item) => item.method === 'POST')?.body).toMatchObject({
       aiProcessingConsent: false,
@@ -1176,7 +1179,9 @@ describe('founder first-day journey', () => {
     )
     expect(screen.getByText('Due date basis: Confirmed by you')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Save corrected plan' }))
-    await waitFor(() => expect(screen.getByText('Revision 2')).toBeVisible())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save corrected plan' })).toBeDisabled(),
+    )
     expect(requests.find((item) => item.url.endsWith('/proposal'))?.body).toMatchObject({
       proposal: {
         firstDayPlan: 'Review funding priorities first.',
