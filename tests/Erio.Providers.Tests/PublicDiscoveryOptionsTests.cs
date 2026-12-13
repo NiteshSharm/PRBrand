@@ -9,12 +9,13 @@ public sealed class PublicDiscoveryOptionsTests
     [Fact]
     public void Financing_only_includes_recognized_lines_with_inline_citations()
     {
-        const string eligibility = "ELIGIBILITY | The scheme requires an active permit.";
-        const string uncited = "DOCUMENTS | A report would be useful.";
+        const string eligibility = "ELIGIBILITY: The scheme requires an active permit.";
+        const string uncited = "DOCUMENTS: A report would be useful.";
         const string investor = "EQUITY | Green Fund invests in clean energy assets.";
         const string terms = "https://lender.example.org/terms.pdf";
+        const string termsCitation = terms + "%3Bjsessionid%3D743A88778A3438570E81CB6583291478";
         const string mandate = "https://green.example.org/mandate";
-        var firstLine = eligibility + $" ([Lender]({terms}))";
+        var firstLine = eligibility + $" ([Lender]({termsCitation}))";
         var prefix = firstLine + "\n" + uncited + "\n";
         var output = prefix + investor + $" ([Green Fund]({mandate}))";
         using var document = JsonSerializer.SerializeToDocument(new
@@ -37,7 +38,7 @@ public sealed class PublicDiscoveryOptionsTests
                             text = output,
                             annotations = new[]
                             {
-                                new { type = "url_citation", url = terms, title = "Lender terms",
+                                new { type = "url_citation", url = termsCitation, title = "Lender terms",
                                     start_index = eligibility.Length + 1, end_index = firstLine.Length },
                                 new { type = "url_citation", url = mandate, title = "Green Fund",
                                     start_index = prefix.Length + investor.Length + 1, end_index = output.Length }
