@@ -8,7 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Erio.Application;
 
 public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate gate,
-    IntelligenceRuntime runtime, IPublicDiscovery provider, TimeProvider clock)
+    IntelligenceRuntime runtime, IPublicDiscovery provider, TimeProvider clock,
+    IPublicFundingPdfReader? fundingPdf = null)
 {
     public Task<ChiefDiscoveryRunDto> StartAsync(EditorialActor actor, Guid workspaceId,
         Guid projectId, ChiefDiscoveryRequest request, Guid key, CancellationToken ct) =>
@@ -126,6 +127,27 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         {
             await RequireProjectAsync(actor.AccountId, workspaceId, projectId, false, ct);
             return await ReadDtoAsync(await FindAsync(workspaceId, projectId, runId, ct), ct);
+        }, ct);
+
+    public Task<ChiefFundingReadinessDto> FundingReadinessAsync(EditorialActor actor, Guid workspaceId,
+        Guid projectId, CancellationToken ct) =>
+        gate.RunAsync(actor.AccountId, workspaceId, null, Capability.Scope, async _ =>
+        {
+            await RequireProjectAsync(actor.AccountId, workspaceId, projectId, false, ct);
+            var runs = await db.ChiefDiscoveryRuns.AsNoTracking().Where(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.FundingSourceRunId != null && x.Status == "completed")
+                .OrderByDescending(x => x.FinishedAt).Take(10).ToArrayAsync(ct);
+            FundingChecklistSnapshot? checklist = null;
+            foreach (var run in runs)
+            {
+                if (ReadFundingResult(run)?.Checklist is not { } found || !await AuthorityCurrentAsync(run, ct))
+                    continue;
+                checklist = found;
+                break;
+            }
+            return new ChiefFundingReadinessDto(
+                await ChiefFundingChecklist.CompareAsync(db, workspaceId, projectId, checklist, ct),
+                ChiefFundingChecklist.InvestorRoutes());
         }, ct);
 
     public Task<bool> DeleteAsync(EditorialActor actor, Guid workspaceId, Guid projectId,
@@ -248,6 +270,10 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         if (claim is null) return true;
         PublicDiscoveryCandidate[]? hits = null;
         FundingResearchFinding[]? findings = null;
+        var checklistTask = fundingPdf is not null && claim.Funding is { } selectedFunding &&
+            ChiefFundingChecklist.AppliesTo(selectedFunding)
+            ? ChiefFundingChecklist.ReadAsync(fundingPdf, clock, ct)
+            : Task.FromResult<FundingChecklistSnapshot?>(null);
         string? failure = null;
         try
         {
@@ -277,6 +303,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         catch (OperationCanceledException) when (!ct.IsCancellationRequested) { failure = "discoveryTimedOut"; }
         catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException and not StackOverflowException)
         { failure = "discoveryProviderFailed"; }
+        var checklist = await checklistTask;
         try
         {
             await gate.RunAsync(candidate.RequestedByAccountId, candidate.WorkspaceId,
@@ -288,7 +315,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                     if (run.Status != "running" || run.Version != claim.Version || run.Attempts != claim.Attempt)
                         return false;
                     if (!await AuthorityCurrentAsync(run, ct)) Invalidate(run);
-                    else if (failure is not null) Fail(run, failure);
+                    else if (failure is not null && checklist is null) Fail(run, failure);
                     else
                     {
                         if (hits is not null)
@@ -296,8 +323,11 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                                 new StoredCandidate(x.Url, x.Title, clock.GetUtcNow(),
                                     x.ResearchNote is { Length: > 0 and <= 400 } note &&
                                     Validation.ValidUtf16(note) && !note.Any(char.IsControl) ? note : null)).ToArray());
-                        if (findings is not null)
-                            run.FundingFindingsJson = JsonSerializer.Serialize(findings);
+                        if (claim.Funding is not null)
+                        {
+                            run.FundingFindingsJson = JsonSerializer.Serialize(new FundingResult(findings ?? [], checklist));
+                            run.ErrorCode = failure;
+                        }
                         run.Status = "completed";
                         run.FinishedAt = clock.GetUtcNow();
                         run.Version++;
@@ -393,14 +423,16 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             x.WorkspaceId == workspaceId && x.ProjectId == projectId, ct)
         ?? throw EditorialException.Missing();
 
-    private ChiefDiscoveryRunDto Dto(ChiefDiscoveryRun run)
+    private ChiefDiscoveryRunDto Dto(ChiefDiscoveryRun run, ChiefFundingChecklistDto? checklist = null,
+        FundingResult? result = null)
     {
         var candidates = run.Status == "completed" ? ReadCandidates(run) : [];
-        var findings = run.Status == "completed" && run.FundingFindingsJson is { } json
-            ? JsonSerializer.Deserialize<FundingResearchFinding[]>(json) ?? [] : [];
+        var findings = result?.Findings ?? [];
         var input = FundingInput(run);
         var funding = input is null ? null : new ChiefFundingDiligenceDto(input.OptionName, input.OptionUrl,
-            findings.Select(x => new ChiefFundingFindingDto(x.Section, x.Text, x.SourceUrl, x.SourceTitle)).ToArray());
+            findings.Select(x => new ChiefFundingFindingDto(x.Section, x.Text, x.SourceUrl, x.SourceTitle)).ToArray(),
+            checklist, run.Status == "completed" && ChiefFundingChecklist.AppliesTo(input)
+                ? ChiefFundingChecklist.InvestorRoutes() : []);
         return new(run.Id, run.WorkspaceId, run.ProjectId, run.Query, run.MaxCandidates,
             run.Status, run.Version, run.Attempts,
             candidates.Select(x => new ChiefDiscoveryCandidateDto(x.Url, x.Title, x.FoundAt,
@@ -413,9 +445,24 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
     private static FundingResearchInput? FundingInput(ChiefDiscoveryRun run) =>
         run.FundingInputJson is { } json ? JsonSerializer.Deserialize<FundingResearchInput>(json) : null;
 
+    private static FundingResult? ReadFundingResult(ChiefDiscoveryRun run)
+    {
+        if (run.Status != "completed" || run.FundingFindingsJson is not { } json) return null;
+        return json.StartsWith('[')
+            ? new(JsonSerializer.Deserialize<FundingResearchFinding[]>(json) ?? [], null)
+            : JsonSerializer.Deserialize<FundingResult>(json);
+    }
+
     private async Task<ChiefDiscoveryRunDto> ReadDtoAsync(ChiefDiscoveryRun run, CancellationToken ct)
     {
-        if (run.Status != "invalidated" && await AuthorityCurrentAsync(run, ct)) return Dto(run);
+        if (run.Status != "invalidated" && await AuthorityCurrentAsync(run, ct))
+        {
+            var result = ReadFundingResult(run);
+            var input = FundingInput(run);
+            var checklist = input is not null && run.Status == "completed" && ChiefFundingChecklist.AppliesTo(input)
+                ? await ChiefFundingChecklist.CompareAsync(db, run.WorkspaceId, run.ProjectId, result?.Checklist, ct) : null;
+            return Dto(run, checklist, result);
+        }
         return new(run.Id, run.WorkspaceId, run.ProjectId, "", run.MaxCandidates, "invalidated",
             run.Version, run.Attempts, [], "authorizationOrProjectChanged", run.RequestedAt, run.FinishedAt);
     }
@@ -479,4 +526,5 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
 
     private sealed record Claim(int Version, int Attempt, string Query, int MaxCandidates, FundingResearchInput? Funding);
     private sealed record StoredCandidate(string Url, string Title, DateTimeOffset FoundAt, string? ResearchNote);
+    private sealed record FundingResult(FundingResearchFinding[] Findings, FundingChecklistSnapshot? Checklist);
 }

@@ -100,6 +100,22 @@
 .chief-financing-findings li p {
   margin: 0 0 0.35rem;
 }
+.chief-funding-detail {
+  margin-block: 0.75rem;
+  padding-inline: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.chief-funding-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.chief-funding-checklist {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.6rem;
+}
 @media (max-width: 650px) {
   .chief-discovery-query {
     align-items: stretch;

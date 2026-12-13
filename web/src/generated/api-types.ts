@@ -11376,6 +11376,156 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workspaces/{workspaceId}/projects/{projectId}/funding-readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    workspaceId: string;
+                    projectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiResponseOfChiefFundingReadinessDto"];
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+                /** @description RFC ProblemDetails with code and traceId. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": {
+                            type?: string;
+                            status: number;
+                            title: string;
+                            detail: string;
+                            code: string;
+                            traceId: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workspaces/{workspaceId}/projects/{projectId}/discovery-runs/{runId}": {
         parameters: {
             query?: never;
@@ -25212,6 +25362,9 @@ export interface components {
         "ApiResponseOfChiefDiscoveryRunDto[]": {
             data: components["schemas"]["ChiefDiscoveryRunDto"][] | null;
         };
+        ApiResponseOfChiefFundingReadinessDto: {
+            data: (null) | components["schemas"]["ChiefFundingReadinessDto"];
+        };
         ApiResponseOfChiefGmailPreviewDto: {
             data: (null) | components["schemas"]["ChiefGmailPreviewDto"];
         };
@@ -25719,16 +25872,51 @@ export interface components {
             /** Format: int32 */
             expectedVersion: number;
         };
+        ChiefFundingChecklistDto: {
+            sourceUrl: string;
+            publisherPageUrl: string;
+            status: string;
+            /** Format: date-time */
+            retrievedAt: string | null;
+            sourceSha256: string | null;
+            /** Format: int32 */
+            passagesChecked: number;
+            items: components["schemas"]["ChiefFundingChecklistItemDto"][];
+        };
+        ChiefFundingChecklistItemDto: {
+            /** Format: int32 */
+            number: number;
+            requirement: string;
+            conditional: boolean;
+            status: string;
+            /** Format: uuid */
+            passageId: string | null;
+            evidencePreview: string | null;
+        };
         ChiefFundingDiligenceDto: {
             targetName: string;
             targetUrl: string;
             findings: components["schemas"]["ChiefFundingFindingDto"][];
+            checklist?: (null) | components["schemas"]["ChiefFundingChecklistDto"];
+            investorRoutes?: components["schemas"]["ChiefFundingInvestorRouteDto"][] | null;
         };
         ChiefFundingFindingDto: {
             section: string;
             text: string;
             sourceUrl: string;
             sourceTitle: string;
+        };
+        ChiefFundingInvestorRouteDto: {
+            investor: string;
+            askFor: string;
+            role: string;
+            roleUrl: string;
+            officialInbox: string;
+            contactUrl: string;
+        };
+        ChiefFundingReadinessDto: {
+            checklist: components["schemas"]["ChiefFundingChecklistDto"];
+            investorRoutes: components["schemas"]["ChiefFundingInvestorRouteDto"][];
         };
         ChiefFundingSelectionRequest: {
             /** Format: uuid */

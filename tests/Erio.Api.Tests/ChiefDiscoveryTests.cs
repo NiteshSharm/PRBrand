@@ -1,9 +1,15 @@
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
 using Erio.Application;
 using Erio.Application.Intelligence;
 using Erio.Contracts;
 using Erio.Ports;
 using Microsoft.EntityFrameworkCore;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Writer;
 using Xunit;
 
 namespace Erio.Api.Tests;
@@ -174,14 +180,21 @@ public sealed class ChiefDiscoveryTests
         using var editor = await fixture.LoginAsync(DemoIds.Editor);
         var project = await CreateProjectAsync(founder);
         var path = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/discovery-runs";
+        var readinessPath = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/funding-readiness";
         var provider = new FundingDiscovery();
+        var pdf = new FundingChecklistPdf();
         async Task ProcessAsync()
         {
             await using var db = fixture.Db();
             Assert.True(await new ChiefDiscoveryService(db, new WorkspaceGate(db),
-                IntelligenceRuntime.Select("deterministic", [], true), provider, fixture.Clock)
+                IntelligenceRuntime.Select("deterministic", [], true), provider, fixture.Clock, pdf)
                 .ProcessOneAsync(CancellationToken.None));
         }
+        await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Get, readinessPath), HttpStatusCode.NotFound);
+        var initial = await founder.GetAsync<ChiefFundingReadinessDto>(readinessPath);
+        Assert.Equal("publishedSummary", initial.Checklist.Status);
+        Assert.Equal(18, initial.Checklist.Items.Length);
+        Assert.All(initial.Checklist.Items, x => Assert.Equal("noEvidence", x.Status));
 
         var search = await founder.PostAsync<ChiefDiscoveryRunDto>(path, new ChiefDiscoveryRequest(
             project.Version, "Find clean energy project financing", 5, true), Guid.NewGuid());
@@ -224,6 +237,44 @@ public sealed class ChiefDiscoveryTests
         Assert.Equal(FundingDiscovery.Lender + "#page=89", report.Findings[0].SourceUrl);
         Assert.Contains(report.Findings, x => x.Section == "equity" &&
             x.SourceUrl == "https://investor.example.test/strategy");
+        var checklist = Assert.IsType<ChiefFundingChecklistDto>(report.Checklist);
+        Assert.Equal("retrieved", checklist.Status);
+        Assert.Equal(0, checklist.PassagesChecked);
+        Assert.Equal(Enumerable.Range(1, 18), checklist.Items.Select(x => x.Number));
+        Assert.All(checklist.Items, x => Assert.Equal("noEvidence", x.Status));
+        Assert.Equal(2, report.InvestorRoutes?.Length);
+        Assert.Equal(1, pdf.Calls);
+
+        const string privateText = "The feedstock agreement was signed for the synthetic site.";
+        var sourcePath = $"/api/chief/conversations/{project.SourceConversationId}/sources";
+        using var upload = new HttpRequestMessage(HttpMethod.Post, sourcePath);
+        upload.Headers.Add("X-CSRF-TOKEN", founder.Csrf);
+        upload.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+        using var form = new MultipartFormDataContent();
+        var content = new ByteArrayContent(Encoding.UTF8.GetBytes(privateText));
+        content.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        form.Add(content, "file", "feedstock.txt");
+        upload.Content = form;
+        var reference = await ApiClient.ReadAsync<ChiefSourceDto>(await founder.Http.SendAsync(upload));
+        var selectionRequest = new ChiefProjectSourcePassageRequest(project.SourceConversationId,
+            reference.Id, 0, privateText.Length, reference.Sha256);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            $"/api/workspaces/{other.WorkspaceId}/projects/{other.Id}/source-passages", selectionRequest, Guid.NewGuid()),
+            HttpStatusCode.NotFound);
+        var beforeSharing = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{queued.Id}");
+        Assert.Equal(0, beforeSharing.Funding?.Checklist?.PassagesChecked);
+        var passage = await founder.PostAsync<ChiefProjectSourcePassageDto>(
+            $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/source-passages", selectionRequest, Guid.NewGuid());
+        var afterSharing = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{queued.Id}");
+        var match = Assert.Single(afterSharing.Funding!.Checklist!.Items, x => x.Status == "possibleEvidence");
+        Assert.Equal(3, match.Number);
+        Assert.Equal(passage.Id, match.PassageId);
+        Assert.Equal(privateText, match.EvidencePreview);
+        var projectReadiness = await founder.GetAsync<ChiefFundingReadinessDto>(readinessPath);
+        Assert.Equal(match, Assert.Single(projectReadiness.Checklist.Items, x => x.Status == "possibleEvidence"));
+        await ApiClient.ReadAsync<object>(await founder.SendAsync(HttpMethod.Delete, $"{sourcePath}/{reference.Id}"));
+        var afterRemoval = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{queued.Id}");
+        Assert.All(afterRemoval.Funding!.Checklist!.Items, x => Assert.Null(x.EvidencePreview));
 
         using var deleted = await founder.SendAsync(HttpMethod.Delete,
             $"{path}/{source.Id}?expectedVersion={source.Version}");
@@ -383,7 +434,7 @@ public sealed class ChiefDiscoveryTests
 
     private sealed class FundingDiscovery : IPublicDiscovery
     {
-        public const string Lender = "https://lender.example.test/terms.pdf";
+        public const string Lender = "https://www.ireda.in/IredaWebPortal/documents/loan-products/schemes/scheme-20.pdf";
         public FundingResearchInput? Input { get; private set; }
 
         public Task<PublicDiscoveryCandidate[]> SearchAsync(string query, int maximum, CancellationToken ct) =>
@@ -395,13 +446,31 @@ public sealed class ChiefDiscoveryTests
             return Task.FromResult<FundingResearchFinding[]>(
             [
                 new("eligibility", "Confirm the operating permit status.", Lender + "#page=89", "Program rules"),
-                new("application", "Submit an enquiry through the program office.", "https://www.lender.example.test/apply", "Program application"),
+                new("application", "Submit an enquiry through the program office.", "https://ireda.in/apply", "Program application"),
                 new("documents", "Provide a full project report.", Lender, "Program rules"),
                 new("equity", "Synthetic Investor invests in renewable projects.", "https://investor.example.test/strategy", "Investor strategy"),
                 new("debt", "Synthetic Credit provides debt for renewable projects.", "https://credit.example.test/loans", "Credit terms"),
                 new("application", "A different site claims to process applications.", "https://other.example.test/form", "Unverified application"),
                 new("equity", "The primary lender is not an alternative.", Lender, "Program rules")
             ]);
+        }
+    }
+
+    private sealed class FundingChecklistPdf : IPublicFundingPdfReader
+    {
+        public int Calls { get; private set; }
+
+        public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken)
+        {
+            Assert.Equal("https://www.ireda.in/IredaWebPortal/documents/loan-products/forms/checklist-cbg.pdf", url.AbsoluteUri);
+            Calls++;
+            var pdf = new PdfDocumentBuilder();
+            var page = pdf.AddPage(PageSize.A4);
+            var font = pdf.AddStandard14Font(Standard14Font.Helvetica);
+            page.AddText("Checklist - CBG", 12, new PdfPoint(25, 730), font);
+            for (var n = 1; n <= 18; n++)
+                page.AddText($"{n}. Synthetic appraisal requirement {n}.", 12, new PdfPoint(25, 730 - n * 24), font);
+            return Task.FromResult(pdf.Build());
         }
     }
 

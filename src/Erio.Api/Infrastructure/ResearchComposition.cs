@@ -10,6 +10,11 @@ public static class ResearchComposition
 {
     public static IServiceCollection AddProjectResearcher(this IServiceCollection services)
     {
+        services.AddSingleton<IPublicFundingPdfReader>(sp =>
+            CaptureComposition.IsLocal(sp.GetRequiredService<IHostEnvironment>()) &&
+                !string.Equals(sp.GetRequiredService<IConfiguration>()["ErioHosted"], "true", StringComparison.OrdinalIgnoreCase)
+                ? new UnavailableFundingPdfReader()
+                : new PublicFundingPdfReader());
         services.AddSingleton<IPublicDiscovery>(sp =>
         {
             var config = sp.GetRequiredService<IConfiguration>();
@@ -60,5 +65,11 @@ public static class ResearchComposition
         public Task<PublicDiscoveryCandidate[]> SearchAsync(string query, int maximum,
             CancellationToken cancellationToken) =>
             throw new ProviderFailureException("discoveryNotConfigured");
+    }
+
+    private sealed class UnavailableFundingPdfReader : IPublicFundingPdfReader
+    {
+        public Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken) =>
+            throw new ProviderFailureException("fundingChecklistUnavailable");
     }
 }

@@ -140,6 +140,9 @@ internal static class ChiefEndpoints
         p.MapGet("/{projectId:guid}/discovery-runs",
             (Guid workspaceId, Guid projectId, HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
                 Reply(s.ListAsync(h.Actor(), workspaceId, projectId, ct)));
+        p.MapGet("/{projectId:guid}/funding-readiness",
+            (Guid workspaceId, Guid projectId, HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
+                Reply(s.FundingReadinessAsync(h.Actor(), workspaceId, projectId, ct)));
         p.MapGet("/{projectId:guid}/discovery-runs/{runId:guid}",
             (Guid workspaceId, Guid projectId, Guid runId, HttpContext h, ChiefDiscoveryService s, CancellationToken ct) =>
                 Reply(s.GetAsync(h.Actor(), workspaceId, projectId, runId, ct)));

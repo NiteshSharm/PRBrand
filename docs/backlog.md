@@ -57,10 +57,13 @@ status, unresolved requirements, and the next checks.
    from public search. The founder can select an option and approve a financing
    check with optional public project facts. The saved brief separates cited
    eligibility criteria, application or contact routes, document requirements,
-   debt and equity terms, and alternative funders. Website scouting remains
-   available for closer review of a selected site. Verify financing briefs on
-   hosted dev with real Foundry citations, including a lender page or PDF and
-   an investor mandate. Then build cross-source fit ranking and introduction paths.
+   debt and equity terms, and alternative funders. The IREDA CBG brief completed
+   on hosted dev with Foundry and persisted after reload. Website scouting
+   remains available for closer review of a selected site. CBG funding readiness
+   shows IREDA’s 18-item checklist, suggests evidence from current project
+   passages, and links the official Neev II and Eversource enquiry routes.
+   Verify direct publisher retrieval and the readiness screen on hosted dev.
+   Next, extend checklist coverage, cross-source fit ranking and introduction paths.
 4. **Truthful mission dashboard — partly implemented:** the current compact
    mission view and Today show latest selected-source Researcher and website
    scout status and a
@@ -105,7 +108,7 @@ read or do, what the person selected, and the current task result.
 
 | Candidate | Next task | Current boundary |
 | --- | --- | --- |
-| Public web and official funder sites | Verify live financing briefs, deepen mandate and contact verification, and rank funders by fit. | Public discovery has run on hosted dev. Financing briefs use provider citations and need hosted acceptance. Selected-source Researcher uses accepted project material. |
+| Public web and official funder sites | Verify hosted CBG readiness and add checklist coverage for other lenders. | Public discovery and the saved IREDA financing brief ran on hosted dev with Foundry. The readiness check compares authorized project passages without sending them to public search. |
 | Official records and public activity | Start with relevant [SEC EDGAR APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) and [Companies House API](https://developer.company-information.service.gov.uk/overview/), then grant and investment announcements, portfolios, conference programs, interviews, publications, and public offices. Match the entity and cite the exact record or passage. | Candidate sources; none is connected to the dossier workflow yet. |
 | User-selected relationship sources | Add task-scoped contacts and correspondence from [Google People](https://developers.google.com/people/api/rest) or supported Microsoft 365 APIs, then CRM, to find evidenced warm introductions. Show the relationship path without silently importing or sending. | Existing Google read-only flow needs live acceptance; no relationship graph exists. |
 | Google files, mail, calendar | Finish optional live OAuth acceptance and task-scoped selection. | Configuration and live account flow remain unverified. |

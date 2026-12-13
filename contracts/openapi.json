@@ -23638,6 +23638,309 @@
         ]
       }
     },
+    "/api/workspaces/{workspaceId}/projects/{projectId}/funding-readiness": {
+      "get": {
+        "tags": [
+          "Erio.Api"
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponseOfChiefFundingReadinessDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC ProblemDetails with code and traceId.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "required": [
+                    "status",
+                    "title",
+                    "detail",
+                    "code",
+                    "traceId"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "traceId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": [ ]
+          }
+        ]
+      }
+    },
     "/api/workspaces/{workspaceId}/projects/{projectId}/discovery-runs/{runId}": {
       "get": {
         "tags": [
@@ -52873,6 +53176,28 @@
         },
         "additionalProperties": false
       },
+      "ApiResponseOfChiefFundingReadinessDto": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/ChiefFundingReadinessDto"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "ApiResponseOfChiefGmailPreviewDto": {
         "required": [
           "data"
@@ -55255,6 +55580,85 @@
         },
         "additionalProperties": false
       },
+      "ChiefFundingChecklistDto": {
+        "required": [
+          "sourceUrl",
+          "publisherPageUrl",
+          "status",
+          "retrievedAt",
+          "sourceSha256",
+          "passagesChecked",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceUrl": {
+            "type": "string"
+          },
+          "publisherPageUrl": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "retrievedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "sourceSha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "passagesChecked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefFundingChecklistItemDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingChecklistItemDto": {
+        "required": [
+          "number",
+          "requirement",
+          "conditional",
+          "status",
+          "passageId",
+          "evidencePreview"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requirement": {
+            "type": "string"
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "passageId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "evidencePreview": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "ChiefFundingDiligenceDto": {
         "required": [
           "targetName",
@@ -55274,6 +55678,26 @@
             "items": {
               "$ref": "#/components/schemas/ChiefFundingFindingDto"
             }
+          },
+          "checklist": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/ChiefFundingChecklistDto"
+              }
+            ]
+          },
+          "investorRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefFundingInvestorRouteDto"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -55298,6 +55722,57 @@
           },
           "sourceTitle": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingInvestorRouteDto": {
+        "required": [
+          "investor",
+          "askFor",
+          "role",
+          "roleUrl",
+          "officialInbox",
+          "contactUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "investor": {
+            "type": "string"
+          },
+          "askFor": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "roleUrl": {
+            "type": "string"
+          },
+          "officialInbox": {
+            "type": "string"
+          },
+          "contactUrl": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingReadinessDto": {
+        "required": [
+          "checklist",
+          "investorRoutes"
+        ],
+        "type": "object",
+        "properties": {
+          "checklist": {
+            "$ref": "#/components/schemas/ChiefFundingChecklistDto"
+          },
+          "investorRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefFundingInvestorRouteDto"
+            }
           }
         },
         "additionalProperties": false

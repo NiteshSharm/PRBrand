@@ -45,8 +45,17 @@ public sealed record ChiefDiscoveryRequest(int ExpectedProjectVersion, string Qu
 public sealed record ChiefFundingSelectionRequest(Guid SourceRunId, int ExpectedSourceRunVersion,
     string Url, string? PublicProjectFacts = null);
 public sealed record ChiefFundingFindingDto(string Section, string Text, string SourceUrl, string SourceTitle);
+public sealed record ChiefFundingChecklistItemDto(int Number, string Requirement, bool Conditional,
+    string Status, Guid? PassageId, string? EvidencePreview);
+public sealed record ChiefFundingChecklistDto(string SourceUrl, string PublisherPageUrl, string Status,
+    DateTimeOffset? RetrievedAt, string? SourceSha256, int PassagesChecked,
+    ChiefFundingChecklistItemDto[] Items);
+public sealed record ChiefFundingInvestorRouteDto(string Investor, string AskFor, string Role, string RoleUrl,
+    string OfficialInbox, string ContactUrl);
+public sealed record ChiefFundingReadinessDto(ChiefFundingChecklistDto Checklist, ChiefFundingInvestorRouteDto[] InvestorRoutes);
 public sealed record ChiefFundingDiligenceDto(string TargetName, string TargetUrl,
-    ChiefFundingFindingDto[] Findings);
+    ChiefFundingFindingDto[] Findings, ChiefFundingChecklistDto? Checklist = null,
+    ChiefFundingInvestorRouteDto[]? InvestorRoutes = null);
 public sealed record ChiefDiscoveryVersionRequest(int ExpectedVersion);
 public sealed record ChiefDiscoveryCandidateDto(string Url, string Title, DateTimeOffset FoundAt,
     bool FetchAvailable, string? ResearchNote = null);

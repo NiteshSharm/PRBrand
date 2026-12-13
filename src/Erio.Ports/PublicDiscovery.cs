@@ -34,3 +34,8 @@ public interface ISelectedWebsiteReader
 {
     Task<FeedResult> ReadAsync(Uri url, CancellationToken cancellationToken);
 }
+
+public interface IPublicFundingPdfReader
+{
+    Task<byte[]> ReadAsync(Uri url, CancellationToken cancellationToken);
+}

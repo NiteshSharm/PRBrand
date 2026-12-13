@@ -23,6 +23,7 @@ import { ChiefProjectWebsites } from './ChiefProjectWebsites'
 import { ChiefWebsiteWatches } from './ChiefWebsiteWatches'
 import { ChiefResearch } from './ChiefResearch'
 import { ChiefDiscovery } from './ChiefDiscovery'
+import { ChiefProjectFundingReadiness } from './ChiefFundingChecklist'
 import { ChiefSiteScout } from './ChiefSiteScout'
 import { ChiefDelegation } from './ChiefDelegation'
 
@@ -2571,6 +2572,9 @@ function ProjectCard({
       <p className="eyebrow">PROJECT · {project.status}</p>
       <h2>{project.title}</h2>
       <p>{project.outcome}</p>
+      {/\b(?:CBG|compressed[\s-]+bio[\s-]*gas)\b/i.test(
+        `${project.title} ${project.goal} ${project.outcome}`,
+      ) && <ChiefProjectFundingReadiness project={project} />}
       <ChiefDiscovery
         project={project}
         onChooseWebsite={(url, title) => {

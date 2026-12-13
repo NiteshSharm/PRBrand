@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type ChiefDiscoveryRunDto, type ChiefProjectDto } from './api'
 import { useRemote, useTask } from './hooks'
 import { ErrorNotice, Loading, SafeSourceLink, TaskFeedback } from './ui'
+import { ChiefFundingChecklist, ChiefFundingInvestorRoutes } from './ChiefFundingChecklist'
 import './ChiefDiscovery.css'
 
 function researchFailure(code: string | null) {
@@ -64,6 +65,9 @@ function FinancingBrief({ funding }: { funding: NonNullable<ChiefDiscoveryRunDto
         ))}
       </div>
       <section className="chief-financing-findings" aria-label={section[1]}>
+        {selectedSection === 'documents' && funding.checklist && (
+          <ChiefFundingChecklist checklist={funding.checklist} />
+        )}
         {findings.length ? (
           <ul>
             {findings.map((finding) => (
@@ -74,7 +78,12 @@ function FinancingBrief({ funding }: { funding: NonNullable<ChiefDiscoveryRunDto
             ))}
           </ul>
         ) : (
-          <p className="subtle">{section[2]}</p>
+          !(selectedSection === 'documents' && funding.checklist) && (
+            <p className="subtle">{section[2]}</p>
+          )
+        )}
+        {selectedSection === 'equity' && !!funding.investorRoutes?.length && (
+          <ChiefFundingInvestorRoutes routes={funding.investorRoutes} />
         )}
       </section>
     </div>

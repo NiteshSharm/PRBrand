@@ -591,6 +591,12 @@ export class EditorialApi {
       { signal },
     )
   }
+  chiefFundingReadiness(workspaceId: string, projectId: string, signal?: AbortSignal) {
+    return this.request<Schema<'ChiefFundingReadinessDto'>>(
+      `${workspacePath(workspaceId)}/projects/${encodeURIComponent(projectId)}/funding-readiness`,
+      { signal },
+    )
+  }
   startChiefDiscoveryRun(
     workspaceId: string,
     projectId: string,

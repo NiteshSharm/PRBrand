@@ -81,6 +81,18 @@ test('real API, SQL, and Worker: approve a team and choose a researched option w
   await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
   const project = page.getByRole('region', { name: 'Selected project detail' })
   await expect(project).toBeVisible()
+  await project.getByText('CBG funding readiness', { exact: true }).click()
+  await project.getByText('IREDA CBG appraisal checklist', { exact: true }).click()
+  await expect(project.getByText('18 without matching evidence')).toBeVisible()
+  await expect(project.getByRole('link', { name: /Official checklist PDF/ })).toHaveAttribute(
+    'href',
+    'https://www.ireda.in/IredaWebPortal/documents/loan-products/forms/checklist-cbg.pdf',
+  )
+  await expect(project.getByText(/Suken Shah or the Neev II investment team/)).toBeVisible()
+  await expect(
+    project.getByText(/Khushboo Shahani or the resource efficiency investment team/),
+  ).toBeVisible()
+  await project.getByText('CBG funding readiness', { exact: true }).click()
   const options = project.getByRole('region', { name: 'Researcher options' })
   await expect(options.getByText('Synthetic Green Fund', { exact: true })).toBeVisible({
     timeout: 30_000,
