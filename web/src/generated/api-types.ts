@@ -25690,6 +25690,7 @@ export interface components {
             /** Format: int32 */
             maxCandidates: number;
             searchConsent: boolean;
+            funding?: (null) | components["schemas"]["ChiefFundingSelectionRequest"];
         };
         ChiefDiscoveryRunDto: {
             /** Format: uuid */
@@ -25712,10 +25713,30 @@ export interface components {
             requestedAt: string;
             /** Format: date-time */
             finishedAt: string | null;
+            funding?: (null) | components["schemas"]["ChiefFundingDiligenceDto"];
         };
         ChiefDiscoveryVersionRequest: {
             /** Format: int32 */
             expectedVersion: number;
+        };
+        ChiefFundingDiligenceDto: {
+            targetName: string;
+            targetUrl: string;
+            findings: components["schemas"]["ChiefFundingFindingDto"][];
+        };
+        ChiefFundingFindingDto: {
+            section: string;
+            text: string;
+            sourceUrl: string;
+            sourceTitle: string;
+        };
+        ChiefFundingSelectionRequest: {
+            /** Format: uuid */
+            sourceRunId: string;
+            /** Format: int32 */
+            expectedSourceRunVersion: number;
+            url: string;
+            publicProjectFacts?: string | null;
         };
         ChiefGmailImportRequest: {
             messageId: string;

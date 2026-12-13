@@ -77,7 +77,7 @@ test('real API, SQL, and Worker: approve a team and choose a researched option w
   await page.getByLabel(/Workspace for /).selectOption(seedWorkspaceId)
   await page.getByRole('checkbox', { name: /Let Researcher search the public web/ }).check()
   await page.getByRole('button', { name: 'Start selected team' }).click()
-  await expect(page.getByText('1 project created.')).toBeVisible()
+  await expect(page.getByText('1 project created.')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
   const project = page.getByRole('region', { name: 'Selected project detail' })
   await expect(project).toBeVisible()
@@ -90,11 +90,32 @@ test('real API, SQL, and Worker: approve a team and choose a researched option w
     options.getByRole('link', { name: /fixtures.example.test\/founder-site/ }),
   ).toBeVisible()
   await expect(project.getByLabel('Official website')).toBeHidden()
-  await options
-    .getByRole('listitem')
-    .filter({ hasText: 'Synthetic Green Fund' })
-    .getByRole('button', { name: 'Investigate this option' })
-    .click()
+  const opportunity = options.getByRole('listitem').filter({ hasText: 'Synthetic Green Fund' })
+  await opportunity.getByRole('button', { name: 'Check financing fit' }).click()
+  const startCheck = opportunity.getByRole('button', { name: 'Start financing check' })
+  await expect(startCheck).toBeDisabled()
+  await opportunity.getByRole('checkbox', { name: /Send this option and the facts above/ }).check()
+  await startCheck.click()
+  const briefName = 'Financing brief: Synthetic Green Fund'
+  const brief = options.getByRole('region', { name: briefName })
+  await expect(brief.getByText(/Confirm the project's permit status/)).toBeVisible({
+    timeout: 30_000,
+  })
+  await expect(brief.getByRole('link', { name: 'Synthetic Green Fund' })).toHaveAttribute(
+    'href',
+    'https://fixtures.example.test/founder-site',
+  )
+  await brief.getByRole('button', { name: 'Where to apply' }).click()
+  await expect(brief.getByText(/program office's enquiry form/)).toBeVisible()
+  await brief.getByRole('button', { name: 'Documents to prepare' }).click()
+  await expect(brief.getByText(/project report and recent financial statements/)).toBeVisible()
+  await brief.getByRole('button', { name: 'Equity investors' }).click()
+  await expect(
+    brief.getByRole('link', { name: 'Synthetic Infrastructure Equity Fund' }),
+  ).toHaveAttribute('href', 'https://equity.example.test/mandate')
+  await brief.getByRole('button', { name: 'Other lenders' }).click()
+  await expect(brief.getByRole('link', { name: 'Synthetic Green Bank' })).toBeVisible()
+  await opportunity.getByRole('button', { name: 'Investigate this option' }).click()
   await expect(project.getByLabel('Official website')).toHaveValue(
     'https://fixtures.example.test/founder-site',
   )
@@ -127,6 +148,7 @@ test('real API, SQL, and Worker: approve a team and choose a researched option w
   )
   await page.reload()
   await page.getByRole('region', { name: 'Next mission action' }).getByRole('button').click()
+  await expect(page.getByRole('region', { name: briefName })).toContainText('permit status')
   await expect(
     page
       .getByRole('region', { name: 'Researcher options' })

@@ -48,10 +48,10 @@
   list-style: none;
   padding: 0;
 }
-.chief-discovery-candidates li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.chief-discovery-candidate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 1rem;
   padding: 0.8rem;
   border: 1px solid var(--line);
@@ -76,10 +76,36 @@
 .chief-discovery-candidates small {
   color: #4b6258;
 }
+.chief-financing-form {
+  grid-column: 1 / -1;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+.chief-financing-sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chief-financing-findings ul {
+  display: grid;
+  gap: 0.65rem;
+  list-style: none;
+  padding: 0;
+}
+.chief-financing-findings li {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+}
+.chief-financing-findings li p {
+  margin: 0 0 0.35rem;
+}
 @media (max-width: 650px) {
-  .chief-discovery-query,
-  .chief-discovery-candidates li {
+  .chief-discovery-query {
     align-items: stretch;
     flex-direction: column;
+  }
+  .chief-discovery-candidate {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

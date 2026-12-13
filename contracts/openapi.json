@@ -55143,6 +55143,19 @@
           },
           "searchConsent": {
             "type": "boolean"
+          },
+          "funding": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/ChiefFundingSelectionRequest"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -55212,6 +55225,19 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "funding": {
+            "oneOf": [
+              {
+                "enum": [
+                  null
+                ],
+                "nullable": true
+              },
+              {
+                "$ref": "#/components/schemas/ChiefFundingDiligenceDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -55225,6 +55251,79 @@
           "expectedVersion": {
             "type": "integer",
             "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingDiligenceDto": {
+        "required": [
+          "targetName",
+          "targetUrl",
+          "findings"
+        ],
+        "type": "object",
+        "properties": {
+          "targetName": {
+            "type": "string"
+          },
+          "targetUrl": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChiefFundingFindingDto"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingFindingDto": {
+        "required": [
+          "section",
+          "text",
+          "sourceUrl",
+          "sourceTitle"
+        ],
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "sourceTitle": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChiefFundingSelectionRequest": {
+        "required": [
+          "sourceRunId",
+          "expectedSourceRunVersion",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "sourceRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedSourceRunVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publicProjectFacts": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

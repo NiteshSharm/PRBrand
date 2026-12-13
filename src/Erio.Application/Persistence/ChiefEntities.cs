@@ -268,6 +268,10 @@ public sealed class ChiefDiscoveryRun
     public int MembershipVersion { get; set; }
     public int GrantVersion { get; set; }
     public string CandidatesJson { get; set; } = "[]";
+    public Guid? FundingSourceRunId { get; set; }
+    public int? FundingSourceVersion { get; set; }
+    public string? FundingInputJson { get; set; }
+    public string? FundingFindingsJson { get; set; }
     public string? ErrorCode { get; set; }
     public DateTimeOffset RequestedAt { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
@@ -564,6 +568,7 @@ public sealed partial class EditorialDbContext
         b.Entity<ChiefDiscoveryRun>().HasIndex(x => new { x.RequestedByAccountId, x.IdempotencyKey }).IsUnique();
         b.Entity<ChiefDiscoveryRun>().HasIndex(x => new { x.WorkspaceId, x.ProjectId, x.RequestedAt });
         b.Entity<ChiefDiscoveryRun>().HasIndex(x => new { x.Status, x.RequestedAt });
+        b.Entity<ChiefDiscoveryRun>().HasIndex(x => x.FundingSourceRunId);
         b.Entity<ChiefDiscoveryRun>().Property(x => x.RequestHash).HasMaxLength(64).IsFixedLength();
         b.Entity<ChiefDiscoveryRun>().Property(x => x.Query).HasMaxLength(300);
         b.Entity<ChiefDiscoveryRun>().Property(x => x.Status).HasMaxLength(24);

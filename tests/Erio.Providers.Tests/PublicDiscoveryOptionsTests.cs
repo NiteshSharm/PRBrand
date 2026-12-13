@@ -7,6 +7,53 @@ namespace Erio.Providers.Tests;
 public sealed class PublicDiscoveryOptionsTests
 {
     [Fact]
+    public void Financing_only_includes_recognized_lines_with_inline_citations()
+    {
+        const string eligibility = "ELIGIBILITY | The scheme requires an active permit.";
+        const string uncited = "DOCUMENTS | A report would be useful.";
+        const string investor = "EQUITY | Green Fund invests in clean energy assets.";
+        const string terms = "https://lender.example.org/terms.pdf";
+        const string mandate = "https://green.example.org/mandate";
+        var firstLine = eligibility + $" ([Lender]({terms}))";
+        var prefix = firstLine + "\n" + uncited + "\n";
+        var output = prefix + investor + $" ([Green Fund]({mandate}))";
+        using var document = JsonSerializer.SerializeToDocument(new
+        {
+            output = new object[]
+            {
+                new
+                {
+                    type = "web_search_call",
+                    status = "completed",
+                    action = new { sources = new[] { new { url = "https://irrelevant.example.org/" } } }
+                },
+                new
+                {
+                    type = "message",
+                    content = new[]
+                    {
+                        new
+                        {
+                            text = output,
+                            annotations = new[]
+                            {
+                                new { type = "url_citation", url = terms, title = "Lender terms",
+                                    start_index = eligibility.Length + 1, end_index = firstLine.Length },
+                                new { type = "url_citation", url = mandate, title = "Green Fund",
+                                    start_index = prefix.Length + investor.Length + 1, end_index = output.Length }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        var findings = AzureFoundryPublicDiscovery.ParseFundingFindings(document.RootElement);
+        Assert.Collection(findings,
+            x => { Assert.Equal("eligibility", x.Section); Assert.Equal(terms, x.SourceUrl); },
+            x => { Assert.Equal("equity", x.Section); Assert.Equal(mandate, x.SourceUrl); });
+    }
+
+    [Fact]
     public void A_long_live_style_explanation_retains_its_name_and_a_bounded_preview()
     {
         const string url = "https://funding.example.org/project-finance.pdf";

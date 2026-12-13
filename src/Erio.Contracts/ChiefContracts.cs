@@ -41,14 +41,19 @@ public sealed record ChiefResearchRunDto(Guid Id, Guid WorkspaceId, Guid Project
     DateTimeOffset? StartedAt, DateTimeOffset? FinishedAt,
     DateTimeOffset? ReviewedAt, string? ErrorCode, ChiefResearchArtifactDto? Artifact);
 public sealed record ChiefDiscoveryRequest(int ExpectedProjectVersion, string Query,
-    int MaxCandidates, bool SearchConsent);
+    int MaxCandidates, bool SearchConsent, ChiefFundingSelectionRequest? Funding = null);
+public sealed record ChiefFundingSelectionRequest(Guid SourceRunId, int ExpectedSourceRunVersion,
+    string Url, string? PublicProjectFacts = null);
+public sealed record ChiefFundingFindingDto(string Section, string Text, string SourceUrl, string SourceTitle);
+public sealed record ChiefFundingDiligenceDto(string TargetName, string TargetUrl,
+    ChiefFundingFindingDto[] Findings);
 public sealed record ChiefDiscoveryVersionRequest(int ExpectedVersion);
 public sealed record ChiefDiscoveryCandidateDto(string Url, string Title, DateTimeOffset FoundAt,
     bool FetchAvailable, string? ResearchNote = null);
 public sealed record ChiefDiscoveryRunDto(Guid Id, Guid WorkspaceId, Guid ProjectId,
     string Query, int MaxCandidates, string Status, int Version, int Attempts,
     ChiefDiscoveryCandidateDto[] Candidates, string? ErrorCode,
-    DateTimeOffset RequestedAt, DateTimeOffset? FinishedAt);
+    DateTimeOffset RequestedAt, DateTimeOffset? FinishedAt, ChiefFundingDiligenceDto? Funding = null);
 public sealed record ChiefScoutStartRequest(int ExpectedProjectVersion, string TargetName,
     string SeedUrl, int MaxPages, bool FetchConsent);
 public sealed record ChiefScoutVersionRequest(int ExpectedVersion);

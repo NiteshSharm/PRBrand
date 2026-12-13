@@ -167,6 +167,77 @@ public sealed class ChiefDiscoveryTests
     }
 
     [Fact]
+    public async Task Funding_diligence_uses_the_consented_saved_option_and_preserves_cited_findings()
+    {
+        await using var fixture = await SqlApiFixture.CreateAsync();
+        using var founder = await fixture.LoginAsync(DemoIds.Admin);
+        using var editor = await fixture.LoginAsync(DemoIds.Editor);
+        var project = await CreateProjectAsync(founder);
+        var path = $"/api/workspaces/{project.WorkspaceId}/projects/{project.Id}/discovery-runs";
+        var provider = new FundingDiscovery();
+        async Task ProcessAsync()
+        {
+            await using var db = fixture.Db();
+            Assert.True(await new ChiefDiscoveryService(db, new WorkspaceGate(db),
+                IntelligenceRuntime.Select("deterministic", [], true), provider, fixture.Clock)
+                .ProcessOneAsync(CancellationToken.None));
+        }
+
+        var search = await founder.PostAsync<ChiefDiscoveryRunDto>(path, new ChiefDiscoveryRequest(
+            project.Version, "Find clean energy project financing", 5, true), Guid.NewGuid());
+        await ProcessAsync();
+        var source = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{search.Id}");
+        Assert.False(Assert.Single(source.Candidates).FetchAvailable);
+        var selection = new ChiefFundingSelectionRequest(source.Id, source.Version, FundingDiscovery.Lender,
+            "India, planning stage");
+        var request = new ChiefDiscoveryRequest(project.Version, "Financing diligence", 1, true, selection);
+        await ApiClient.ProblemAsync(await editor.SendAsync(HttpMethod.Post, path, request, Guid.NewGuid()),
+            HttpStatusCode.NotFound);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,
+            request with { SearchConsent = false }, Guid.NewGuid()), HttpStatusCode.BadRequest);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,
+            request with { Funding = selection with { Url = "https://other.example.test/forged.pdf" } }, Guid.NewGuid()),
+            HttpStatusCode.BadRequest);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,
+            request with { Funding = selection with { ExpectedSourceRunVersion = source.Version - 1 } }, Guid.NewGuid()),
+            HttpStatusCode.Conflict, "staleVersion");
+        var other = await CreateProjectAsync(founder);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post,
+            $"/api/workspaces/{other.WorkspaceId}/projects/{other.Id}/discovery-runs",
+            request with { ExpectedProjectVersion = other.Version }, Guid.NewGuid()), HttpStatusCode.NotFound);
+
+        var key = Guid.NewGuid();
+        var queued = await founder.PostAsync<ChiefDiscoveryRunDto>(path, request, key);
+        Assert.Equal(queued.Id, (await founder.PostAsync<ChiefDiscoveryRunDto>(path, request, key)).Id);
+        await ApiClient.ProblemAsync(await founder.SendAsync(HttpMethod.Post, path,
+            request with { Funding = selection with { PublicProjectFacts = "Changed consented text" } }, key),
+            HttpStatusCode.Conflict, "idempotencyConflict");
+        await ProcessAsync();
+        Assert.Equal(new FundingResearchInput("Synthetic lender", FundingDiscovery.Lender, "India, planning stage"),
+            provider.Input);
+        var completed = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{queued.Id}");
+        Assert.Equal("completed", completed.Status);
+        var report = Assert.IsType<ChiefFundingDiligenceDto>(completed.Funding);
+        Assert.Equal(FundingDiscovery.Lender, report.TargetUrl);
+        Assert.Equal(new[] { "eligibility", "application", "documents", "equity", "debt" },
+            report.Findings.Select(x => x.Section));
+        Assert.Equal(FundingDiscovery.Lender + "#page=89", report.Findings[0].SourceUrl);
+        Assert.Contains(report.Findings, x => x.Section == "equity" &&
+            x.SourceUrl == "https://investor.example.test/strategy");
+
+        using var deleted = await founder.SendAsync(HttpMethod.Delete,
+            $"{path}/{source.Id}?expectedVersion={source.Version}");
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        var invalidated = await founder.GetAsync<ChiefDiscoveryRunDto>($"{path}/{queued.Id}");
+        Assert.Equal("invalidated", invalidated.Status);
+        Assert.Null(invalidated.Funding);
+        await using var verification = fixture.Db();
+        var stored = await verification.ChiefDiscoveryRuns.SingleAsync(x => x.Id == queued.Id);
+        Assert.Null(stored.FundingInputJson);
+        Assert.Null(stored.FundingFindingsJson);
+    }
+
+    [Fact]
     public async Task Cancellation_fences_late_search_output()
     {
         await using var fixture = await SqlApiFixture.CreateAsync(configureCapture: x =>
@@ -307,6 +378,30 @@ public sealed class ChiefDiscoveryTests
             entered.SetResult();
             await release.Task.WaitAsync(cancellationToken);
             return [new(IntelligenceRuntime.FixtureWebsiteUrl, "Late result")];
+        }
+    }
+
+    private sealed class FundingDiscovery : IPublicDiscovery
+    {
+        public const string Lender = "https://lender.example.test/terms.pdf";
+        public FundingResearchInput? Input { get; private set; }
+
+        public Task<PublicDiscoveryCandidate[]> SearchAsync(string query, int maximum, CancellationToken ct) =>
+            Task.FromResult<PublicDiscoveryCandidate[]>([new(Lender, "Synthetic lender")]);
+
+        public Task<FundingResearchFinding[]> AssessFundingAsync(FundingResearchInput input, CancellationToken ct)
+        {
+            Input = input;
+            return Task.FromResult<FundingResearchFinding[]>(
+            [
+                new("eligibility", "Confirm the operating permit status.", Lender + "#page=89", "Program rules"),
+                new("application", "Submit an enquiry through the program office.", "https://www.lender.example.test/apply", "Program application"),
+                new("documents", "Provide a full project report.", Lender, "Program rules"),
+                new("equity", "Synthetic Investor invests in renewable projects.", "https://investor.example.test/strategy", "Investor strategy"),
+                new("debt", "Synthetic Credit provides debt for renewable projects.", "https://credit.example.test/loans", "Credit terms"),
+                new("application", "A different site claims to process applications.", "https://other.example.test/form", "Unverified application"),
+                new("equity", "The primary lender is not an alternative.", Lender, "Program rules")
+            ]);
         }
     }
 

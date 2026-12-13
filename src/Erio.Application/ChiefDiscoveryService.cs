@@ -19,9 +19,15 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             var query = Validation.Text(request.Query, "query", 300).Trim();
             if (query.Length < 10 || request.MaxCandidates is < 1 or > 5 || !request.SearchConsent)
                 throw EditorialException.Invalid("Enter a specific query, choose one to five candidates, and consent to public search.");
+            var selection = request.Funding;
+            var facts = selection is null ? "" : Validation.Text(selection.PublicProjectFacts ?? "",
+                "publicProjectFacts", 450, required: false).Trim();
             await RequireProjectAsync(actor.AccountId, workspaceId, projectId, true, ct);
-            var fingerprint = Validation.Hash(JsonSerializer.Serialize(new
-            { workspaceId, projectId, request.ExpectedProjectVersion, query, request.MaxCandidates }));
+            var fingerprint = Validation.Hash(selection is null ? JsonSerializer.Serialize(new
+            { workspaceId, projectId, request.ExpectedProjectVersion, query, request.MaxCandidates })
+                : JsonSerializer.Serialize(new
+                { workspaceId, projectId, request.ExpectedProjectVersion, selection.SourceRunId,
+                    selection.ExpectedSourceRunVersion, selection.Url, facts }));
             await ChiefIdempotencyLock.AcquireDiscoveryAsync(db, actor.AccountId, key, ct);
             var prior = await db.ChiefDiscoveryRuns.SingleOrDefaultAsync(x =>
                 x.RequestedByAccountId == actor.AccountId && x.IdempotencyKey == key, ct);
@@ -57,6 +63,20 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             var grantVersion = await db.ChiefProjectGrants.AsNoTracking().Where(x =>
                 x.WorkspaceId == workspaceId && x.ProjectId == projectId && x.AccountId == actor.AccountId)
                 .Select(x => x.Version).SingleAsync(ct);
+            FundingResearchInput? funding = null;
+            if (selection is not null)
+            {
+                var source = await FindAsync(workspaceId, projectId, selection.SourceRunId, ct);
+                if (source.Status != "completed" || source.FundingSourceRunId is not null ||
+                    !await RequesterAuthorityCurrentAsync(source, ct))
+                    throw EditorialException.Conflict("fundingSourceUnavailable", "Refresh research options and choose a saved result.");
+                Validation.Version(selection.ExpectedSourceRunVersion, source.Version);
+                var selected = ReadCandidates(source).SingleOrDefault(x =>
+                    string.Equals(x.Url, selection.Url, StringComparison.Ordinal));
+                if (selected is null)
+                    throw EditorialException.Invalid("Choose a saved option from this search.");
+                funding = new(selected.Title, selected.Url, facts);
+            }
             var run = new ChiefDiscoveryRun
             {
                 Id = Guid.NewGuid(),
@@ -65,8 +85,11 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                 RequestedByAccountId = actor.AccountId,
                 IdempotencyKey = key,
                 RequestHash = fingerprint,
-                Query = query,
-                MaxCandidates = request.MaxCandidates,
+                Query = funding is null ? query : "Financing diligence",
+                MaxCandidates = funding is null ? request.MaxCandidates : 1,
+                FundingSourceRunId = selection?.SourceRunId,
+                FundingSourceVersion = selection?.ExpectedSourceRunVersion,
+                FundingInputJson = funding is null ? null : JsonSerializer.Serialize(funding),
                 MembershipVersion = memberVersion,
                 GrantVersion = grantVersion,
                 RequestedAt = clock.GetUtcNow()
@@ -107,6 +130,10 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             Validation.Version(expectedVersion, run.Version);
             await ChiefIdempotencyLock.AcquireDiscoveryAsync(db, run.RequestedByAccountId,
                 run.IdempotencyKey, ct);
+            var dependentRuns = await db.ChiefDiscoveryRuns.Where(x => x.WorkspaceId == workspaceId &&
+                x.ProjectId == projectId && x.FundingSourceRunId == run.Id && x.Status != "invalidated")
+                .ToArrayAsync(ct);
+            foreach (var dependent in dependentRuns) Invalidate(dependent);
             db.ChiefDiscoveryRuns.Remove(run);
             Audit(actor.AccountId, run, "chief.discovery.deleted", actor.CorrelationId);
             db.AuditEvents.Add(new AuditEvent
@@ -203,7 +230,7 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                     run.StartedAt = clock.GetUtcNow();
                     run.Attempts++;
                     run.Version++;
-                    return new Claim(run.Id, run.Version, run.Attempts, run.Query, run.MaxCandidates);
+                    return new Claim(run.Version, run.Attempts, run.Query, run.MaxCandidates, FundingInput(run));
                 }, ct);
         }
         catch (EditorialException e) when (e.Status is 403 or 404)
@@ -213,16 +240,30 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         }
         if (claim is null) return true;
         PublicDiscoveryCandidate[]? hits = null;
+        FundingResearchFinding[]? findings = null;
         string? failure = null;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(90));
-            hits = await provider.SearchAsync(claim.Query, claim.MaxCandidates, timeout.Token);
-            if (hits is null || hits.Length > claim.MaxCandidates)
-                throw new ProviderOutputException("discoveryInvalidOutput");
-            hits = hits.Where(ValidCandidate).DistinctBy(x => x.Url, StringComparer.OrdinalIgnoreCase).ToArray();
-            if (hits.Length == 0) failure = "discoveryNoUsableCandidates";
+            if (claim.Funding is { } funding)
+            {
+                findings = await provider.AssessFundingAsync(funding, timeout.Token);
+                if (findings is null || findings.Length > 20)
+                    throw new ProviderOutputException("discoveryInvalidOutput");
+                findings = findings.Where(x => ValidFinding(x, funding))
+                    .DistinctBy(x => (x.Section, x.Text)).GroupBy(x => x.Section)
+                    .SelectMany(group => group.Take(4)).ToArray();
+                if (findings.Length == 0) failure = "fundingNoCitedFindings";
+            }
+            else
+            {
+                hits = await provider.SearchAsync(claim.Query, claim.MaxCandidates, timeout.Token);
+                if (hits is null || hits.Length > claim.MaxCandidates)
+                    throw new ProviderOutputException("discoveryInvalidOutput");
+                hits = hits.Where(x => ValidCandidate(x)).DistinctBy(x => x.Url, StringComparer.OrdinalIgnoreCase).ToArray();
+                if (hits.Length == 0) failure = "discoveryNoUsableCandidates";
+            }
         }
         catch (ProviderFailureException e) { failure = e.Code; }
         catch (ProviderOutputException e) { failure = e.Code; }
@@ -243,10 +284,13 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
                     else if (failure is not null) Fail(run, failure);
                     else
                     {
-                        run.CandidatesJson = JsonSerializer.Serialize(hits!.Select(x =>
-                            new StoredCandidate(x.Url, x.Title, clock.GetUtcNow(),
-                                x.ResearchNote is { Length: > 0 and <= 400 } note &&
-                                Validation.ValidUtf16(note) && !note.Any(char.IsControl) ? note : null)).ToArray());
+                        if (hits is not null)
+                            run.CandidatesJson = JsonSerializer.Serialize(hits.Select(x =>
+                                new StoredCandidate(x.Url, x.Title, clock.GetUtcNow(),
+                                    x.ResearchNote is { Length: > 0 and <= 400 } note &&
+                                    Validation.ValidUtf16(note) && !note.Any(char.IsControl) ? note : null)).ToArray());
+                        if (findings is not null)
+                            run.FundingFindingsJson = JsonSerializer.Serialize(findings);
                         run.Status = "completed";
                         run.FinishedAt = clock.GetUtcNow();
                         run.Version++;
@@ -259,14 +303,15 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         return true;
     }
 
-    private static bool ValidCandidate(PublicDiscoveryCandidate hit)
+    private static bool ValidCandidate(PublicDiscoveryCandidate hit, bool allowPdfPageReference = false)
     {
         if (hit is null || hit.Url is null || hit.Title is null ||
             hit.Url.Length > 2000 || hit.Title.Length is < 1 or > 200 ||
             !Validation.ValidUtf16(hit.Url) || !Validation.ValidUtf16(hit.Title) ||
             !Uri.TryCreate(hit.Url, UriKind.Absolute, out var uri) ||
             uri.Scheme != "https" || !uri.IsDefaultPort || uri.UserInfo.Length != 0 ||
-            uri.Fragment.Length != 0 || uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
+            (uri.Fragment.Length != 0 && !(allowPdfPageReference && IsPdfPageReference(uri))) ||
+            uri.Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".internal", StringComparison.OrdinalIgnoreCase) ||
             uri.Host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase) ||
             Uri.CheckHostName(uri.Host) != UriHostNameType.Dns || !uri.Host.Contains('.') ||
@@ -274,7 +319,42 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         return true;
     }
 
+    private static bool IsPdfPageReference(Uri uri) =>
+        uri.AbsolutePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) &&
+        uri.Fragment.StartsWith("#page=", StringComparison.OrdinalIgnoreCase) &&
+        uri.Fragment.Length is >= 7 and <= 12 && uri.Fragment[6..].All(char.IsAsciiDigit);
+
+    private static bool ValidFinding(FundingResearchFinding finding, FundingResearchInput input)
+    {
+        if (finding is null || !FundingResearchSections.IsKnown(finding.Section) ||
+            finding.Text is not { Length: >= 12 and <= 400 } ||
+            !Validation.ValidUtf16(finding.Text) || finding.Text.Any(char.IsControl) ||
+            !ValidCandidate(new(finding.SourceUrl, finding.SourceTitle), allowPdfPageReference: true) ||
+            finding.SourceTitle.Any(char.IsControl)) return false;
+        var sourceHost = new Uri(finding.SourceUrl).IdnHost;
+        var targetHost = new Uri(input.OptionUrl).IdnHost;
+        if (FundingResearchSections.IsTargetEvidence(finding.Section))
+            return SamePublicHost(sourceHost, targetHost);
+        return !SamePublicHost(sourceHost, targetHost);
+    }
+
+    private static bool SamePublicHost(string first, string second) =>
+        string.Equals(WithoutWww(first), WithoutWww(second), StringComparison.OrdinalIgnoreCase);
+
+    private static string WithoutWww(string host) =>
+        host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
+
     private async Task<bool> AuthorityCurrentAsync(ChiefDiscoveryRun run, CancellationToken ct)
+    {
+        if (!await RequesterAuthorityCurrentAsync(run, ct)) return false;
+        if (run.FundingSourceRunId is not { } sourceId) return true;
+        var source = await db.ChiefDiscoveryRuns.AsNoTracking().SingleOrDefaultAsync(x =>
+            x.Id == sourceId && x.WorkspaceId == run.WorkspaceId && x.ProjectId == run.ProjectId &&
+            x.Status == "completed" && x.Version == run.FundingSourceVersion, ct);
+        return run.FundingInputJson is not null && source is not null && await RequesterAuthorityCurrentAsync(source, ct);
+    }
+
+    private async Task<bool> RequesterAuthorityCurrentAsync(ChiefDiscoveryRun run, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         return await db.ChiefProjects.AsNoTracking().AnyAsync(x => x.WorkspaceId == run.WorkspaceId &&
@@ -308,13 +388,23 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
 
     private ChiefDiscoveryRunDto Dto(ChiefDiscoveryRun run)
     {
-        var candidates = run.Status == "completed"
-            ? JsonSerializer.Deserialize<StoredCandidate[]>(run.CandidatesJson) ?? [] : [];
+        var candidates = run.Status == "completed" ? ReadCandidates(run) : [];
+        var findings = run.Status == "completed" && run.FundingFindingsJson is { } json
+            ? JsonSerializer.Deserialize<FundingResearchFinding[]>(json) ?? [] : [];
+        var input = FundingInput(run);
+        var funding = input is null ? null : new ChiefFundingDiligenceDto(input.OptionName, input.OptionUrl,
+            findings.Select(x => new ChiefFundingFindingDto(x.Section, x.Text, x.SourceUrl, x.SourceTitle)).ToArray());
         return new(run.Id, run.WorkspaceId, run.ProjectId, run.Query, run.MaxCandidates,
             run.Status, run.Version, run.Attempts,
             candidates.Select(x => new ChiefDiscoveryCandidateDto(x.Url, x.Title, x.FoundAt,
-                runtime.ApprovedWebsite(x.Url), x.ResearchNote)).ToArray(), run.ErrorCode, run.RequestedAt, run.FinishedAt);
+                runtime.ApprovedWebsite(x.Url), x.ResearchNote)).ToArray(), run.ErrorCode, run.RequestedAt, run.FinishedAt, funding);
     }
+
+    private static StoredCandidate[] ReadCandidates(ChiefDiscoveryRun run) =>
+        JsonSerializer.Deserialize<StoredCandidate[]>(run.CandidatesJson) ?? [];
+
+    private static FundingResearchInput? FundingInput(ChiefDiscoveryRun run) =>
+        run.FundingInputJson is { } json ? JsonSerializer.Deserialize<FundingResearchInput>(json) : null;
 
     private async Task<ChiefDiscoveryRunDto> ReadDtoAsync(ChiefDiscoveryRun run, CancellationToken ct)
     {
@@ -336,6 +426,8 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
         run.Status = "invalidated";
         run.ErrorCode = "authorizationOrProjectChanged";
         run.CandidatesJson = "[]";
+        run.FundingInputJson = null;
+        run.FundingFindingsJson = null;
         run.FinishedAt = DateTimeOffset.UtcNow;
         run.Version++;
     }
@@ -378,6 +470,6 @@ public sealed class ChiefDiscoveryService(EditorialDbContext db, WorkspaceGate g
             CorrelationId = correlation
         });
 
-    private sealed record Claim(Guid Id, int Version, int Attempt, string Query, int MaxCandidates);
+    private sealed record Claim(int Version, int Attempt, string Query, int MaxCandidates, FundingResearchInput? Funding);
     private sealed record StoredCandidate(string Url, string Title, DateTimeOffset FoundAt, string? ResearchNote);
 }

@@ -1132,7 +1132,7 @@ public sealed class ChiefService(EditorialDbContext db, WorkspaceGate workspaceG
             if (latestScout is not null) scouts.Add(latestScout);
             if (project.Status != "active") continue;
             var search = await db.ChiefDiscoveryRuns.AsNoTracking().Where(x =>
-                x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id)
+                x.WorkspaceId == project.WorkspaceId && x.ProjectId == project.Id && x.FundingSourceRunId == null)
                 .OrderByDescending(x => x.RequestedAt).ThenByDescending(x => x.Id)
                 .Select(x => new
                 {

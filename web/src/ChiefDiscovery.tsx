@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, type ChiefProjectDto } from './api'
+import { api, type ChiefDiscoveryRunDto, type ChiefProjectDto } from './api'
 import { useRemote, useTask } from './hooks'
 import { ErrorNotice, Loading, SafeSourceLink, TaskFeedback } from './ui'
 import './ChiefDiscovery.css'
@@ -8,6 +8,8 @@ function researchFailure(code: string | null) {
   switch (code) {
     case 'discoveryNoUsableCandidates':
       return 'Researcher found no usable sources. Try a more specific query.'
+    case 'fundingNoCitedFindings':
+      return 'Researcher could not verify any details with usable citations. Try the check again.'
     case 'discoveryNotConfigured':
     case 'discoveryWebSearchUnavailable':
     case 'discoveryAuthenticationFailed':
@@ -20,6 +22,65 @@ function researchFailure(code: string | null) {
   }
 }
 
+const fundingSections = [
+  ['eligibility', 'Eligibility', 'Confirm the published criteria with the funder.'],
+  [
+    'application',
+    'Where to apply',
+    'An official application or contact route could not be verified.',
+  ],
+  ['documents', 'Documents to prepare', 'A published checklist could not be verified.'],
+  [
+    'compatibility',
+    'Combining debt and equity',
+    'Ask the lender about outside equity and co-funding terms.',
+  ],
+  ['equity', 'Equity investors', 'No equity investor was verified for this brief.'],
+  ['debt', 'Other lenders', 'No alternative lender was verified for this brief.'],
+] as const
+
+function FinancingBrief({ funding }: { funding: NonNullable<ChiefDiscoveryRunDto['funding']> }) {
+  const [selectedSection, setSelectedSection] =
+    useState<(typeof fundingSections)[number][0]>('eligibility')
+  const section = fundingSections.find(([id]) => id === selectedSection) ?? fundingSections[0]
+  const findings = funding.findings.filter((finding) => finding.section === selectedSection)
+
+  return (
+    <div className="chief-financing-brief">
+      <p className="subtle">
+        Preliminary research · confirm eligibility and current terms with the funder.
+      </p>
+      <div className="chief-financing-sections" role="group" aria-label="Financing brief sections">
+        {fundingSections.map(([id, label]) => (
+          <button
+            className={id === selectedSection ? 'button' : 'button secondary'}
+            key={id}
+            type="button"
+            aria-pressed={id === selectedSection}
+            onClick={() => setSelectedSection(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <section className="chief-financing-findings" aria-label={section[1]}>
+        {findings.length ? (
+          <ul>
+            {findings.map((finding) => (
+              <li key={finding.text}>
+                <p>{finding.text}</p>
+                <SafeSourceLink url={finding.sourceUrl}>{finding.sourceTitle}</SafeSourceLink>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="subtle">{section[2]}</p>
+        )}
+      </section>
+    </div>
+  )
+}
+
 export function ChiefDiscovery({
   project,
   onChooseWebsite,
@@ -29,8 +90,12 @@ export function ChiefDiscovery({
 }) {
   const [query, setQuery] = useState('')
   const [consent, setConsent] = useState(false)
+  const [selected, setSelected] = useState<{ runId: string; url: string } | null>(null)
+  const [fundingFacts, setFundingFacts] = useState('')
+  const [fundingConsent, setFundingConsent] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const key = useRef<string | null>(null)
+  const fundingKey = useRef<string | null>(null)
   const task = useTask()
   const load = useCallback(
     (signal: AbortSignal) => api.chiefDiscoveryRuns(project.workspaceId, project.id, signal),
@@ -120,15 +185,29 @@ export function ChiefDiscovery({
       )}
       {remote.status === 'ready' &&
         remote.data.map((run) => (
-          <section className="chief-discovery-run" key={run.id} aria-label={`Search: ${run.query}`}>
+          <section
+            className="chief-discovery-run"
+            key={run.id}
+            aria-label={
+              run.funding ? `Financing brief: ${run.funding.targetName}` : `Search: ${run.query}`
+            }
+          >
             <div className="chief-discovery-run-head">
-              <strong>{run.query}</strong>
+              <strong>
+                {run.funding ? `Financing brief · ${run.funding.targetName}` : run.query}
+              </strong>
               <span className="chief-discovery-state">
-                {run.status === 'completed' ? `${run.candidates.length} options` : run.status}
+                {run.status === 'completed' && !run.funding
+                  ? `${run.candidates.length} options`
+                  : run.status}
               </span>
             </div>
             {(run.status === 'queued' || run.status === 'running') && (
-              <p className="subtle">Searching public websites…</p>
+              <p className="subtle">
+                {run.funding
+                  ? 'Checking published financing terms and alternatives…'
+                  : 'Searching public websites…'}
+              </p>
             )}
             {run.status === 'failed' && (
               <p className="subtle">{researchFailure(run.errorCode ?? null)}</p>
@@ -138,13 +217,14 @@ export function ChiefDiscovery({
                 This search is no longer available with the current project access.
               </p>
             )}
-            {run.status === 'completed' && run.candidates.length === 0 && (
+            {run.status === 'completed' && run.funding && <FinancingBrief funding={run.funding} />}
+            {run.status === 'completed' && !run.funding && run.candidates.length === 0 && (
               <p className="subtle">No usable website was found. Try a more specific query.</p>
             )}
             {run.candidates.length > 0 && (
               <ul className="chief-discovery-candidates">
                 {run.candidates.map((candidate) => (
-                  <li key={candidate.url}>
+                  <li key={candidate.url} className="chief-discovery-candidate">
                     <div>
                       <strong>{candidate.title}</strong>
                       {candidate.researchNote && <p>{candidate.researchNote}</p>}
@@ -157,17 +237,112 @@ export function ChiefDiscovery({
                           : 'Unverified search result'}
                       </small>
                     </div>
-                    {candidate.fetchAvailable ? (
-                      <button
-                        className="button secondary"
-                        type="button"
-                        onClick={() => onChooseWebsite(candidate.url, candidate.title)}
-                      >
-                        Investigate this option
-                      </button>
-                    ) : (
-                      <small>This URL cannot be fetched safely</small>
-                    )}
+                    <div className="chief-discovery-actions">
+                      {project.canManage && project.canExecute && (
+                        <button
+                          className="button"
+                          type="button"
+                          disabled={task.busy || active}
+                          aria-expanded={
+                            selected?.runId === run.id && selected.url === candidate.url
+                          }
+                          onClick={() => {
+                            fundingKey.current = null
+                            setFundingFacts('')
+                            setFundingConsent(false)
+                            setSelected({ runId: run.id, url: candidate.url })
+                          }}
+                        >
+                          Check financing fit
+                        </button>
+                      )}
+                      {candidate.fetchAvailable && (
+                        <button
+                          className="button secondary"
+                          type="button"
+                          onClick={() => onChooseWebsite(candidate.url, candidate.title)}
+                        >
+                          Investigate this option
+                        </button>
+                      )}
+                    </div>
+                    {selected?.runId === run.id &&
+                      selected.url === candidate.url &&
+                      project.canManage &&
+                      project.canExecute && (
+                        <form
+                          className="chief-discovery-form chief-financing-form"
+                          onSubmit={(event) => {
+                            event.preventDefault()
+                            const idempotencyKey = fundingKey.current ?? crypto.randomUUID()
+                            fundingKey.current = idempotencyKey
+                            void task.run(
+                              () =>
+                                api.startChiefDiscoveryRun(
+                                  project.workspaceId,
+                                  project.id,
+                                  {
+                                    expectedProjectVersion: project.version,
+                                    query: 'Financing diligence',
+                                    maxCandidates: 1,
+                                    searchConsent: fundingConsent,
+                                    funding: {
+                                      sourceRunId: run.id,
+                                      expectedSourceRunVersion: run.version,
+                                      url: candidate.url,
+                                      publicProjectFacts: fundingFacts.trim(),
+                                    },
+                                  },
+                                  idempotencyKey,
+                                ),
+                              () => {
+                                setSelected(null)
+                                reload()
+                              },
+                            )
+                          }}
+                        >
+                          <label htmlFor="financing-project-facts">
+                            Public project facts (optional)
+                          </label>
+                          <textarea
+                            id="financing-project-facts"
+                            value={fundingFacts}
+                            maxLength={450}
+                            rows={3}
+                            placeholder="Country, project stage, capacity, and debt or equity needed"
+                            onChange={(event) => {
+                              setFundingFacts(event.target.value)
+                              setFundingConsent(false)
+                              fundingKey.current = null
+                            }}
+                          />
+                          <label className="checkbox-row">
+                            <input
+                              type="checkbox"
+                              checked={fundingConsent}
+                              onChange={(event) => setFundingConsent(event.target.checked)}
+                            />
+                            Send this option and the facts above for public research
+                          </label>
+                          <div className="chief-discovery-actions">
+                            <button
+                              className="button"
+                              type="submit"
+                              disabled={!fundingConsent || active || task.busy}
+                            >
+                              Start financing check
+                            </button>
+                            <button
+                              className="button secondary"
+                              type="button"
+                              onClick={() => setSelected(null)}
+                            >
+                              Close
+                            </button>
+                          </div>
+                        </form>
+                      )}
                   </li>
                 ))}
               </ul>
@@ -187,7 +362,7 @@ export function ChiefDiscovery({
                   )
                 }
               >
-                Stop search
+                {run.funding ? 'Stop financing check' : 'Stop search'}
               </button>
             )}
             {run.status === 'failed' &&
@@ -208,7 +383,7 @@ export function ChiefDiscovery({
                     )
                   }
                 >
-                  Retry search
+                  {run.funding ? 'Retry financing check' : 'Retry search'}
                 </button>
               )}
             {project.canManage && (
@@ -235,14 +410,16 @@ export function ChiefDiscovery({
                         )
                       }
                     >
-                      Confirm delete search history
+                      {run.funding
+                        ? 'Confirm delete financing brief'
+                        : 'Confirm delete search history'}
                     </button>
                     <button
                       className="button secondary"
                       type="button"
                       onClick={() => setConfirmDeleteId(null)}
                     >
-                      Keep search
+                      {run.funding ? 'Keep financing brief' : 'Keep search'}
                     </button>
                   </>
                 ) : (
@@ -251,7 +428,7 @@ export function ChiefDiscovery({
                     type="button"
                     onClick={() => setConfirmDeleteId(run.id)}
                   >
-                    Delete search history
+                    {run.funding ? 'Delete financing brief' : 'Delete search history'}
                   </button>
                 )}
               </div>
